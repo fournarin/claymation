@@ -35,13 +35,22 @@
     import { mountStage } from '../../stage/stage.js';
 
     const q = new URLSearchParams(location.search);
-    const stage = await mountStage({ scene: './scene.js', params: q });
-    const live = stage.live;
     const $ = (id) => document.getElementById(id);
+    const card = (html) => { $('cardText').innerHTML = html; $('card').hidden = !html; };
+    let stage;
+    try {
+      stage = await mountStage({ scene: './scene.js', params: q });
+    } catch (e) {
+      // Say so on the card rather than rolling clay forever (WebGL can be off: old devices, locked-down browsers).
+      card(/webgl/i.test(e.message)
+        ? '<h1>Pad Hop</h1>This game draws with WebGL, which this browser has turned off.<br>Try another browser, or turn on hardware acceleration.'
+        : '<h1>Pad Hop</h1>The game could not load.<br>Reload the page to try again.');
+      throw e;
+    }
+    const live = stage.live;
     let best = Number(localStorage.getItem('pad-hop-best') || 0);
     $('best').textContent = best;
 
-    const card = (html) => { $('cardText').innerHTML = html; $('card').hidden = !html; };
     const touch = matchMedia('(pointer: coarse)').matches;
     const help = touch ? 'Tap to hop forward.<br>Swipe left, right or back.' : '<b>↑</b> to hop forward, <b>← → ↓</b> to step.<br>Space or W A S D work too.';
     if (!live.demo) card(`<h1>Pad Hop</h1>Cross the pond on the lily pads.<br>${help}`);

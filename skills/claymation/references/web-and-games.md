@@ -89,6 +89,7 @@ The full-window viewer `assets/stage/index.html?scene=<url>` uses all of this. I
    - Touch is a tap or a swipe on the canvas.
    - The score and the start and end cards are HTML over the canvas, with `aria-live` on the score. Keep the best score in `localStorage`.
    - A game is driven by the player, so it plays even under reduced motion.
+   - Wrap `mountStage` in `try`/`catch` and put the reason on the start card. Some browsers have WebGL turned off, and without this the page shows its loading card forever.
 
 Input lands on the next stop-motion frame, which is at most 1/12 s later. The rules should therefore queue a press made during a hop, rather than drop it. Make headless renders and stills of a game in demo mode (`meta.demo`, or always when `headless`), so the frog moves on its own.
 
