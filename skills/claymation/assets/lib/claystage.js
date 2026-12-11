@@ -23,6 +23,9 @@ export async function createStage(mod, { renderer, width, height, headless = fal
   const camera = new THREE.PerspectiveCamera(30, width / height, 0.25, 80);
   const set = kit.claySet(scene, { ...(meta.set || {}), light: meta.light });
   kit.setupRenderer(renderer, set);
+  // Shadows change only when the scene moves, so they are worked out again on a new pose, not on every redraw
+  // (an orbit, a resize, a held frame).
+  renderer.shadowMap.autoUpdate = false;
   const clock = new kit.Clock({ fps: meta.fps });
   const ctx = { THREE, kit, scene, camera, set, renderer, aspect: width / height, width, height, headless, meta };
   const live = (await mod.build(ctx)) || {};
@@ -30,7 +33,7 @@ export async function createStage(mod, { renderer, width, height, headless = fal
 
   const time = (seconds) => (meta.loop && meta.seconds > 0 ? ((seconds % meta.seconds) + meta.seconds) % meta.seconds : seconds);
   const render = () => { if (lens) lens.render(clock.frame); else renderer.render(scene, camera); };
-  const pose = () => live.update?.(clock.t, clock.frame, clock);
+  const pose = () => { live.update?.(clock.t, clock.frame, clock); renderer.shadowMap.needsUpdate = true; };
 
   return {
     meta, scene, camera, set, clock, live, lens, ctx,
@@ -53,6 +56,7 @@ export async function createStage(mod, { renderer, width, height, headless = fal
       ctx.aspect = w / h; ctx.width = w; ctx.height = h;
       camera.aspect = w / h; camera.updateProjectionMatrix();
       live.resize?.(w / h);
+      renderer.shadowMap.needsUpdate = true;      // a scene may move pieces to fit a new shape of screen
       lens?.setSize();
     },
   };

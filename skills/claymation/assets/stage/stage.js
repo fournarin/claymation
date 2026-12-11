@@ -6,19 +6,29 @@
 //
 // Options: canvas (made for you, full page, if absent), params (URLSearchParams: t, fps, light, orbit, nolens, demo, ui),
 // overrides (meta fields to replace, e.g. { lens: { blur: 0 } }),
-// note and button elements for the loading text and the pause button, pixelRatio cap (default 2).
+// note and button elements for the loading text and the pause button, pixelRatio cap (default 2), and maxPixels,
+// the most pixels a frame may have (default 2.2 million, about 1920x1150).
+//
+// Speed: clay is heavy to shade (a physical material with finger marks worked out per pixel, soft shadows and a
+// lens), so a frame is never drawn at more than maxPixels, however sharp the screen; the lens and grain hide the
+// difference. If frames still run long on a slow GPU, the page lowers its resolution a step at a time until they
+// fit. Orbit redraws once per screen refresh at most, and reuses the shadows, which only change when the scene moves.
 // Returns the stage from claystage.js plus play(), pause(), sample(u, v) and dispose().
 
 import * as THREE from 'three';
 import { createStage } from '../lib/claystage.js';
 
-export async function mountStage({ scene, canvas, params = new URLSearchParams(), overrides: extra = {}, note = null, button = null, pixelRatio = 2 } = {}) {
+export async function mountStage({ scene, canvas, params = new URLSearchParams(), overrides: extra = {}, note = null, button = null, pixelRatio = 2, maxPixels = 2.2e6 } = {}) {
   const mod = typeof scene === 'string' ? await import(new URL(scene, document.baseURI).href) : scene;
   const fullPage = !canvas;
   if (!canvas) { canvas = document.createElement('canvas'); document.body.prepend(canvas); }
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: false });
-  const dpr = () => Math.min(window.devicePixelRatio || 1, pixelRatio);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
   const size = () => [canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight];
+  let quality = 1;   // lowered by the frame timer below when the GPU cannot keep up
+  const dpr = () => {
+    const [w, h] = size();
+    return Math.min(window.devicePixelRatio || 1, pixelRatio, Math.sqrt(maxPixels / Math.max(1, w * h))) * quality;
+  };
   renderer.setPixelRatio(dpr());
   renderer.setSize(...size(), false);
 
@@ -34,14 +44,14 @@ export async function mountStage({ scene, canvas, params = new URLSearchParams()
   const stage = await createStage(mod, { renderer, width: w, height: h, overrides });
   if (fullPage && mod.meta?.set?.backdrop != null) document.body.style.background = '#' + new THREE.Color(mod.meta.set.backdrop).getHexString();
 
-  let controls = null;
+  let controls = null, dirty = false;
   if (params.has('orbit')) {
     const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
     controls = new OrbitControls(stage.camera, canvas);
     controls.target.copy(new THREE.Vector3(0, 0, -1).applyQuaternion(stage.camera.quaternion).multiplyScalar(stage.camera.position.length()).add(stage.camera.position));
     controls.maxPolarAngle = Math.PI * 0.48;
     controls.update();
-    controls.addEventListener('change', () => stage.redraw());
+    controls.addEventListener('change', () => { dirty = true; });
   }
 
   // Motion: hold one frame for ?t= or for people who ask their system for reduced motion.
@@ -50,11 +60,24 @@ export async function mountStage({ scene, canvas, params = new URLSearchParams()
   let playing = still == null && !calm.matches;
   stage.shoot(still ?? stage.meta.still ?? stage.meta.seconds * 0.4);
 
-  let last = performance.now(), raf = 0;
+  // The frame timer: a frame the GPU struggles with delays the next screen refresh. If most of the last few drawn
+  // frames were followed by a refresh more than 45 ms late, draw at a lower resolution (never below 0.55 of it).
+  let last = performance.now(), raf = 0, drawnAt = 0, late = [];
   const loop = (now) => {
     raf = requestAnimationFrame(loop);
     const dt = Math.min((now - last) / 1000, 0.25); last = now;   // a background tab must not jump ahead
-    if (playing) stage.step(dt);
+    if (drawnAt) {
+      if (!document.hidden && now - drawnAt < 1000) late.push(now - drawnAt > 45);
+      drawnAt = 0;
+      if (late.length >= 8) {
+        if (late.filter(Boolean).length >= 5 && quality > 0.56) { quality = Math.max(0.55, quality * 0.8); fit(); }
+        late = [];
+      }
+    }
+    let drew = playing && stage.step(dt);
+    if (dirty && !drew) { stage.redraw(); drew = true; }
+    dirty = false;
+    if (drew) drawnAt = now;
   };
   raf = requestAnimationFrame(loop);
 
@@ -90,5 +113,5 @@ export async function mountStage({ scene, canvas, params = new URLSearchParams()
     return `rgb(${px[0]} ${px[1]} ${px[2]})`;
   };
   const dispose = () => { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('keydown', onKey); controls?.dispose(); renderer.dispose(); };
-  return Object.assign(stage, { renderer, controls, play, pause, sample, dispose });
+  return Object.assign(stage, { renderer, controls, play, pause, sample, dispose, quality: () => quality });
 }

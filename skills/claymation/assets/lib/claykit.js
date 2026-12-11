@@ -290,6 +290,10 @@ float clayFbm(vec3 p){ return clayNoise(p) * 0.55 + clayNoise(p * 2.03 + 7.1) * 
 const GLSL_DETAIL = /* glsl */`
 // Fingerprints: a few loops of fine ridges, stretched and warped like a real print, fading out at their edge.
 float clayPrints(vec3 p){
+  // Ridges finer than about two pixels would shimmer into moire, so they fade out with distance instead. Where
+  // they have faded out completely, or a piece has no prints, skip the search below: it is the costliest part.
+  float perPixel = length(fwidth(p)) * 1.8 * 120.0 / 6.2831;
+  if (uClayPrints <= 0.0 || perPixel >= 0.16) return 0.0;
   vec3 c = floor(p); vec3 f = fract(p); float best = 9.0; vec3 bestCell = vec3(0.0); vec3 bestD = vec3(0.0);
   for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
     vec3 g = vec3(float(i), float(j), float(k));
@@ -302,8 +306,6 @@ float clayPrints(vec3 p){
   vec3 ax = vec3(cos(a), sin(a) * 0.6, sin(a));
   vec3 q = bestD + ax * dot(bestD, ax) * 0.8;                 // stretch one way: loops, not targets
   float whorl = length(q) + 0.05 * clayNoise(p * 5.0) + 0.02 * clayNoise(p * 13.0);
-  // Ridges finer than about two pixels would shimmer into moire, so they fade out with distance instead.
-  float perPixel = length(fwidth(p)) * 1.8 * 120.0 / 6.2831;
   float ridge = (0.5 + 0.5 * sin(whorl * 120.0)) * (1.0 - smoothstep(0.07, 0.16, perPixel));
   float breakup = smoothstep(-0.25, 0.45, clayNoise(p * 7.0 + 2.0));
   return ridge * breakup * present * (1.0 - smoothstep(0.22, 0.48, best));
