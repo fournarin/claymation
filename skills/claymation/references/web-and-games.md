@@ -1,0 +1,98 @@
+# Web pages and games
+
+A clay scene runs in the browser on the same code as the headless renderer (`claystage.js`), so what you check headless is what the page shows. The page only renders when a new stop-motion frame is due (12 times a second), which keeps laptops cool and keeps the stop-motion look.
+
+## Files to copy into a site
+
+```
+your-site/
+  clay/lib/claykit.js  claypost.js  claystage.js     (from assets/lib/)
+  clay/stage/stage.js                                (from assets/stage/)
+  clay/scenes/your-scene.js
+  index.html
+```
+
+Keep `lib/` and `stage/` side by side, because `stage.js` imports `../lib/claystage.js`. Every page needs this import map before its module script:
+
+```html
+<script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+  } }
+</script>
+```
+
+Keep three at 0.162.0, the version the headless renderer uses, so both draw the same. In a bundled app (Vite, Next and so on), `npm i three@0.162.0` and import the files directly instead of using the import map. ES modules do not load from `file://`, so serve the folder: `npx serve`, `python3 -m http.server`, or the app's dev server.
+
+## `mountStage(options)`
+
+```js
+import { mountStage } from './clay/stage/stage.js';
+const stage = await mountStage({
+  scene: './clay/scenes/your-scene.js',     // URL (relative to the page) or an imported module
+  canvas: document.querySelector('#hero'),  // omit for a full-window stage
+  params: new URLSearchParams(location.search),
+  overrides: { lens: { vignette: 0 } },     // replace meta fields
+  note: loadingText, button: pauseButton,   // optional elements
+  pixelRatio: 2,                            // cap on device pixel ratio
+});
+```
+
+The result is the stage (`meta`, `scene`, `camera`, `set`, `clock`, `live` (what `build` returned), `shoot(t)`, `step(dt)`, `redraw()`, `resize(w, h)`) plus:
+
+- `play()` and `pause()`
+- `sample(u, v)`: the rendered colour at a point, as CSS `rgb()`
+- `dispose()`
+- `renderer` and `controls`
+
+Sculpting takes a second or two (`--stats` shows how long), so show a short loading note and let the page paint before it starts. `mountStage` waits one frame for you.
+
+URL options work on any page that passes `params`:
+
+| Option | Effect |
+| --- | --- |
+| `?t=1.5` | hold the frame at 1.5 s (for screenshots) |
+| `?fps=24` | change the stop-motion rate |
+| `?light=golden` | another light preset |
+| `?nolens` | turn off the lens |
+| `?orbit` | drag to look around (redraws without moving time) |
+| `?demo` | games play themselves |
+| `?ui=0` | hide the pause button |
+
+Keys: Space pauses and plays, and `s` saves the current frame as a PNG.
+
+The full-window viewer `assets/stage/index.html?scene=<url>` uses all of this. It is the quickest way to show a user any scene in their browser.
+
+## A scene as a page's hero
+
+`assets/pages/landing/` shows the pattern:
+
+- **Blend the set into the page.** Turn the vignette off (`overrides: { lens: { vignette: 0 } }`) and fade the canvas edges with a radial `mask-image`. Then set the page background to the rendered backdrop colour: `document.documentElement.style.setProperty('--sky', stage.sample(0.5, 0.06))`. Light and tone mapping change the backdrop colour a little, so sample it rather than reusing `meta.set.backdrop`.
+- **Give the scene a role and a label** (`role="img" aria-label="..."`) that describes what is shown.
+- **Play only when it can be seen.** An `IntersectionObserver` pauses the stage off screen.
+- **Respect reduced motion.** `mountStage` starts paused on a good still frame (`meta.still`, or 40% through the loop) when the system asks for reduced motion. Do not override that with your own `play()`.
+- **Give a pause button.** WCAG 2.2.2 requires a way to pause anything that moves for more than 5 seconds. Remember that the user paused, so scrolling away and back does not restart it.
+- **Frame for every screen shape.** A hero is often tall on phones and wide on desktops. Give `kit.frame` a `tallDir` and a narrower `width` for tall screens, and check both with `--size reel` and `--size hd`.
+- **Dress the page to match.** Use rounded type and buttons that look pressed from clay: a soft inset highlight on top and a darker solid "lip" shadow below that collapses when pressed. Use the scene's own colours.
+
+## Games
+
+`assets/games/pad-hop/` is a complete endless hopper, built in three layers. Keep that split for any game:
+
+1. **`logic.js`: the rules, with no three.js.** A class with `input(cmd, t)`, `step(t)` and `pose(t)`. It is deterministic from a seed (use a small seeded random like mulberry32, never `Math.random` inside the rules) and has an `autopilot` for demos. Test it in node: determinism, that every level can be solved, edge cases, and that the autopilot survives a long run. See `tests/pad-hop.test.mjs` in the repository.
+2. **`scene.js`: the clay view.** `meta.loop: false`, so the stage poses every frame in order. `update(t)` steps the rules to `t`, then poses the clay to match. Sculpt a few variants once and clone them. Build world pieces as they come into view and drop them when they leave. Hide the far edge with `scene.fog` in the backdrop colour, and carry `set.root` (lights and shadow box) along with the camera. Expose a small API from `build`: `game`, `press(cmd)`, `restart(seed)`, `demo`.
+3. **`index.html`: input and HUD in HTML.**
+   - Keys use `e.code`, in a capture listener, so the stage's own Space shortcut does not fire.
+   - Touch is a tap or a swipe on the canvas.
+   - The score and the start and end cards are HTML over the canvas, with `aria-live` on the score. Keep the best score in `localStorage`.
+   - A game is driven by the player, so it plays even under reduced motion.
+
+Input lands on the next stop-motion frame, which is at most 1/12 s later. The rules should therefore queue a press made during a hop, rather than drop it. Make headless renders and stills of a game in demo mode (`meta.demo`, or always when `headless`), so the frog moves on its own.
+
+## Performance
+
+- Run `node scripts/render.mjs scene.js --stats`. Aim for a build under about 6 s on a laptop, under about 2 M triangles, and under about 400 meshes.
+- Repeated pieces should be clones of two or three sculpted variants. Big flat pieces should use low `detail`.
+- Renders happen only on new frames (12 a second), so a heavy scene costs less than it would at 60 fps. Phones still have to carry it, so cap `pixelRatio` at 2 (the default) and keep the lens on, because it is cheap.
+- Call `stage.dispose()` when a single-page app leaves the page.

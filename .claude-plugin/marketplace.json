@@ -1,0 +1,11 @@
+{
+  "name": "claymation",
+  "owner": { "name": "fournarin" },
+  "plugins": [
+    {
+      "name": "claymation",
+      "source": "./",
+      "description": "Stop-motion clay scenes, loops, web pages and games in three.js."
+    }
+  ]
+}

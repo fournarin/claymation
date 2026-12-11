@@ -1,0 +1,4 @@
+node_modules/
+out/
+gallery/.frames-*/
+.DS_Store
