@@ -8,12 +8,12 @@
 export const meta = {
   size: [1280, 720], seconds: 4, fps: 12, light: 'morning',
   set: { backdrop: 0x9fd3ea, size: 6, back: 2.2, shadowSize: 3.4 },
-  lens: { focus: 0.5, band: 0.3, blur: 2, vignette: 0.22 },
+  lens: { focus: 0.5, band: 0.3, blur: 2.6, vignette: 0.22 },
 };
 
 export function build({ THREE, kit, scene, camera, aspect }) {
   const { sd, op, piece } = kit;
-  const fit = (a) => kit.frame(camera, a, { target: [0, 2.32, 0], dir: [0, 0.22, 1], tallDir: [0, 0.2, 1], width: a >= 1 ? 6.0 : 4.8, height: 4.95, fov: 30, tallFov: 40 });
+  const fit = (a) => kit.frame(camera, a, { target: [0.15, 2.05, 0], dir: [0, 0.22, 1], tallDir: [0, 0.2, 1], width: a >= 1 ? 6.0 : 4.9, height: 4.1, fov: 30, tallFov: 40 });
   fit(aspect);
 
   // The whole hill is a floating island: lifted off the table on a hidden rod, with its soil and rocks
@@ -31,7 +31,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   // ---- Underneath: a lumpy cone of soil tapering to a point, with grey stones pressed into it and roots
   // poking out, all modelled hanging down from the hill's foot.
   const under = op.blend(0.3, op.intersect(sd.ellipsoid(0, 0.02, 0, HX * 0.98, 0.62, HZ * 0.98), sd.box(0, -0.6, 0, 3, 0.62, 3, 0)), sd.cone(0.2, -1.3, 0.1, 0.05, 0.45, 0.85), sd.ellipsoid(-0.7, -0.35, 0.15, 0.75, 0.45, 0.7), sd.ellipsoid(0.85, -0.3, -0.1, 0.65, 0.4, 0.6));
-  island.add(piece(under, [-2.35, -1.4, -1.75, 2.35, 0.08, 1.75], 0x845739, { seed: 12, lumps: 2.2, dents: 8, detail: 40, floor: null, material: { scale: 3, detail: 1.4 } }));
+  island.add(piece(under, [-2.35, -1.4, -1.75, 2.35, 0.08, 1.75], 0x845739, { seed: 12, lumps: 2.2, dents: 8, detail: 32, floor: null, material: { scale: 3, detail: 1.4 } }));
   const stone = [0, 1].map((k) => piece(sd.ellipsoid(0, 0, 0, 0.17 - k * 0.05, 0.11 - k * 0.03, 0.14 - k * 0.04), [-0.2, -0.14, -0.17, 0.2, 0.14, 0.17], [0xa39a8e, 0x8b847a][k], { seed: 13 + k, lumps: 1.4, dents: 1, detail: 70, floor: null }));
   [[-1.25, -0.22, 1.12, 0], [0.55, -0.42, 1.02, 1], [1.55, -0.2, 0.85, 0], [-0.35, -0.62, 0.78, 1], [0.3, -0.95, 0.42, 0], [-1.7, -0.08, 0.62, 1], [1.05, -0.6, 0.55, 1], [-0.9, -0.5, 0.75, 0]].forEach(([x, y, z, k], i) => { const m = stone[k].clone(); m.position.set(x, y, z); m.rotation.set(i, i * 2, 0); island.add(m); });
   const root = piece(sd.coil([[0, 0, 0], [0.05, -0.15, 0.03], [-0.03, -0.32, 0.06], [0.04, -0.46, 0.05], [0.0, -0.56, 0.08]], 0.028, 0.01), [-0.1, -0.62, -0.06, 0.12, 0.05, 0.14], 0x6e4a33, { seed: 15, lumps: 0, dents: 0, detail: 140, floor: null });
@@ -95,10 +95,13 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   scene.add(balloon);
 
   // ---- Clouds: puffs of white clay, hung in the air at different depths.
-  const cloud = (seed, w) => piece(op.intersect(op.blend(0.12, sd.sphere(0, 0, 0, 0.26 * w), sd.sphere(-0.3 * w, -0.06, 0.02, 0.2 * w), sd.sphere(0.3 * w, -0.05, -0.02, 0.21 * w), sd.sphere(0.1 * w, 0.1 * w, 0.05, 0.2 * w)), sd.box(0, 0.25, 0, 2, 0.34 * w + 0.17, 2, 0)),
-    [-0.6 * w, -0.2, -0.32 * w, 0.6 * w, 0.42 * w, 0.32 * w], 0xfbf7f2, { seed, lumps: 0.6, dents: 1, detail: 60, floor: null, material: { shine: 0.2 } });
-  const clouds = [[-2.45, 3.3, -1.1, 1.1, 0], [2.45, 2.65, -0.7, 1, 2], [1.35, 4.15, -1.7, 0.7, 4], [-2.0, 0.85, -1.2, 0.8, 1], [2.1, 0.55, -0.9, 0.65, 3]].map(([x, y, z, w, ph], i) => {
-    const c = cloud(40 + i, w); c.castShadow = false; c.position.set(x, y, z); c.userData = { x, ph }; scene.add(c); return c;
+  const cloud = (seed, w, detail = 60) => piece(op.intersect(op.blend(0.12, sd.sphere(0, 0, 0, 0.26 * w), sd.sphere(-0.3 * w, -0.06, 0.02, 0.2 * w), sd.sphere(0.3 * w, -0.05, -0.02, 0.21 * w), sd.sphere(0.1 * w, 0.1 * w, 0.05, 0.2 * w)), sd.box(0, 0.25, 0, 2, 0.34 * w + 0.17, 2, 0)),
+    [-0.6 * w, -0.2, -0.32 * w, 0.6 * w, 0.42 * w, 0.32 * w], 0xfbf7f2, { seed, lumps: 0.6, dents: 1, detail, floor: null, material: { shine: 0.2 } });
+  const clouds = [[-2.45, 3.15, -1.1, 1.1, 0], [3.0, 2.25, -1.3, 0.85, 2], [-1.05, 3.5, -1.8, 0.7, 4], [-2.0, 0.85, -1.2, 0.8, 1], [2.1, 0.55, -0.9, 0.65, 3],
+    // two big ones right in front of the lens, low down: they blur into soft white and the island floats behind them
+    // (they need no fine sculpt: detail 28 below)
+    [-2.6, 0.95, 1.9, 1.8, 5], [2.85, 1.15, 1.7, 1.6, 6]].map(([x, y, z, w, ph], i) => {
+    const c = cloud(40 + i, w, i > 4 ? 28 : 60); c.castShadow = false; c.position.set(x, y, z); c.userData = { x, ph }; scene.add(c); return c;
   });
 
   // Chimney smoke: puffs of pale clay that swell and rise, replaced frame by frame. Three in flight at once.
@@ -128,11 +131,11 @@ export function build({ THREE, kit, scene, camera, aspect }) {
       });
       birds.forEach((g, i) => {
         const p = (t / 4 + i * 0.12) % 1;
-        g.position.set(-3.6 + p * 7.2, 3.55 + i * 0.28 + 0.06 * Math.sin(p * 18), -0.4 - i * 0.35);
+        g.position.set(-3.6 + p * 7.2, 2.95 + i * 0.22 + 0.06 * Math.sin(p * 18), -0.4 - i * 0.35);   // below the top edge, where pages sample the sky
         g.rotation.set(0.35, 1.0, 0);
         for (const [k, w] of g.userData.w.entries()) w.rotation.z = (k ? -1 : 1) * ((frame + i) % 2 ? 0.55 : -0.25);
       });
-      balloon.position.set(-0.25 + 0.05 * Math.sin(a + 0.6), 2.15 + LIFT + 0.09 * Math.sin(a), -0.35);
+      balloon.position.set(1.8 + 0.05 * Math.sin(a + 0.6), 1.6 + LIFT + 0.09 * Math.sin(a), 0.05);
       balloon.rotation.set(0.03 * Math.sin(a + 1.2), 0.2 + 0.1 * Math.sin(a + 2), 0.05 * Math.sin(a + 0.9));
       for (const c of clouds) c.position.x = c.userData.x + 0.08 * Math.sin(a + c.userData.ph);
     },

@@ -46,7 +46,11 @@ export function build({ THREE, kit, scene, camera, aspect }) {
 
   // Moss: a soft green skin over the top of the log, in three overlapping patches, rougher than the bark.
   const mossRegion = op.union(sd.ellipsoid(-0.55, Y + R, 0.05, 0.55, 0.22, 0.32), sd.ellipsoid(0.15, Y + R, -0.05, 0.45, 0.2, 0.3), sd.ellipsoid(0.75, Y + R - 0.05, 0.12, 0.3, 0.2, 0.26));
-  const moss = piece(op.skin(trunk, mossRegion, 0.045, 0.04), [-1.15, Y + 0.1, -R - 0.05, 1.1, Y + R + 0.1, R + 0.05], 0x7fae4e, { seed: 14, lumps: 1.8, dents: 3, detail: 70, floor: null, material: { detail: 1.8, prints: 0.2 } });
+  // Real moss is a mat of tiny cushions, so the skin is pushed in and out by a fine noise: it catches the light
+  // in little bumps instead of reading as a flat green sheet. A deeper olive keeps it from glowing.
+  const mossSkin = op.skin(trunk, mossRegion, 0.05, 0.04);
+  const mossF = (x, y, z) => mossSkin(x, y, z) - 0.014 * (kit.noise3(x * 18, y * 18, z * 18, 5) + 0.5 * kit.noise3(x * 41, y * 41, z * 41, 6));
+  const moss = piece(mossF, [-1.15, Y + 0.1, -R - 0.06, 1.1, Y + R + 0.12, R + 0.06], 0x5f8c38, { seed: 14, lumps: 1.2, dents: 3, detail: 90, floor: null, material: { detail: 1.6, prints: 0.1, shine: 0.1 } });
   world.add(moss);
 
   // Two little mushrooms growing at the foot of the log.
@@ -114,7 +118,8 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   const rnd = (k) => { const v = Math.sin(k * 12.9898) * 43758.5453; return v - Math.floor(v); };
   for (let k = 0; k < 22; k++) {
     const x = -4.6 + 9.2 * rnd(k + 1), z = -1.5 - 3.6 * rnd(k + 51);
-    const l = leaves[k % 3].clone(); l.position.set(x, 0, z); l.rotation.y = k * 2.39; l.scale.setScalar(0.9 + 0.3 * ((k * 0.7) % 1)); scene.add(l);
+    const c = k % 3 === 2 && x > -0.3 && x < 1.9 ? 1 : k % 3;   // no bright yellow right behind the snail's pale head
+    const l = leaves[c].clone(); l.position.set(x, 0, z); l.rotation.y = k * 2.39; l.scale.setScalar(0.9 + 0.3 * ((k * 0.7) % 1)); scene.add(l);
   }
 
   // Clover: three heart-shaped leaflets on a stem; one patch of five, cloned.

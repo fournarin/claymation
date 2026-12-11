@@ -117,6 +117,12 @@ export function build({ THREE, kit, scene, camera, aspect }) {
     else if (z > -1.4 || i % 2) place(daisy, x, z, 0.9 + (i % 4) * 0.12, r);
   }
 
+  // Foreground: big grass tufts and a daisy or two right under the lens, at the two bottom corners. They blur into
+  // soft green shapes, so the eye reads the pond through them as if peeking from the grass. Clones cost nothing.
+  [[-2.6, 2.15, 3.2, 0.3], [-2.05, 2.35, 2.7, 1.9], [-1.5, 2.45, 2.0, 4.0], [-3.0, 1.95, 2.6, 2.7], [2.55, 2.15, 3.0, 1.1], [2.0, 2.4, 2.5, 3.3], [2.95, 1.9, 2.6, 5.2], [1.45, 2.5, 1.9, 0.7]]
+    .forEach(([x, z, sc, r], k) => place(tufts[k % 2], x, z, sc, r));
+  [[-2.3, 2.0, 2.2, 0.4], [2.3, 2.05, 2.0, 2.1], [-1.75, 2.55, 1.8, 1.2]].forEach(([x, z, sc, r]) => place(daisy, x, z, sc, r));
+
   // A dragonfly that patrols the pond: a thin blue body and two pairs of wings that flick on alternate frames.
   const fly = new THREE.Group();
   fly.add(piece(sd.coil([[0, 0, -0.2], [0, 0.005, 0], [0, 0, 0.1]], 0.022, 0.012), [-0.05, -0.05, -0.25, 0.05, 0.05, 0.15], 0x2f7fb8, { seed: 230, lumps: 0.1, dents: 0, detail: 120, floor: null }));

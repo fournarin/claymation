@@ -68,7 +68,7 @@ The full-window viewer `assets/stage/index.html?scene=<url>` uses all of this. I
 
 `assets/pages/landing/` shows the pattern:
 
-- **Blend the set into the page.** Turn the vignette off (`overrides: { lens: { vignette: 0 } }`) and fade the canvas edges with a radial `mask-image`. Then set the page background to the rendered backdrop colour: `document.documentElement.style.setProperty('--sky', stage.sample(0.5, 0.06))`. Light and tone mapping change the backdrop colour a little, so sample it rather than reusing `meta.set.backdrop`.
+- **Blend the set into the page.** Turn the vignette off (`overrides: { lens: { vignette: 0 } }`) and fade the canvas edges with a radial `mask-image`. Then set the page background to the rendered backdrop colour: `document.documentElement.style.setProperty('--sky', stage.sample(0.5, 0.06))`. Light and tone mapping change the backdrop colour a little, so sample it rather than reusing `meta.set.backdrop`. Keep that strip of sky clear: nothing that moves (birds, a bobbing balloon, a drifting cloud) may pass through the point you sample, or the page can load with a brown sky.
 - **Give the scene a role and a label** (`role="img" aria-label="..."`) that describes what is shown.
 - **Play only when it can be seen.** An `IntersectionObserver` pauses the stage off screen.
 - **Respect reduced motion.** `mountStage` starts paused on a good still frame (`meta.still`, or 40% through the loop) when the system asks for reduced motion. Do not override that with your own `play()`.
