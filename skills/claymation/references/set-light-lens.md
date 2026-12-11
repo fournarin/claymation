@@ -18,7 +18,7 @@ Inside `build`, `ctx.set` has `{ root, key, fill, rim, backdrop, exposure, setLi
 
 ## Depth: build a world, not a subject on a table
 
-A subject alone on a plain sweep reads as a product shot. It is fine for a still life (the breakfast example), but most scenes look far richer with three layers:
+A subject alone on a plain sweep reads as a product shot. Even a still life gains from a surface under it and a few things behind it (the breakfast example: a plank table, a jam jar and a vase of daisies out of focus). Most scenes look far richer with three layers:
 
 - **Foreground:** a few things close to the camera, low in the frame, that the lens blurs: reeds, grass tufts, pebbles, fallen leaves. They frame the subject and give the set scale.
 - **Middle:** the subject, in the focus band, with its ground dressed around it so it sits in a place.
@@ -29,6 +29,7 @@ Cheap ways to build the layers:
 - **Ground:** a `PlaneGeometry` with vertex colours under a shared `kit.clay(c, { vertexColors: true })` material, coloured in patches with `kit.noise3` (grass and bare earth, moss and leaf litter). It costs nothing to sculpt.
 - **Big background shapes:** plain three.js geometry (half spheres for hills, a `LatheGeometry` for a trunk with a root flare) under the clay material. They are out of focus, so they do not need sculpting.
 - **Repeats:** sculpt one leaf, fern frond, daisy or pebble and clone it many times with different turns and sizes, in two or three colours. See lily-pond and snail-log.
+- **Foreground for free:** clone the tufts, daisies or clouds you already sculpted, scale them up two to three times and stand them at the bottom corners, just inside the frame. The lens turns them into soft shapes to look past (lily-pond's grass, balloon-hill's low clouds). Big blurred pieces can be sculpted at low detail too.
 - **Fill the frame.** Check the tall and the wide render separately. Each needs its own target and width, and each should have something worth looking at in every part of the frame, not a strip of empty floor.
 - **Something alive in the back.** A dragonfly, birds, chimney smoke or drifting clouds moving on twos make the world feel lived in, at very little cost.
 

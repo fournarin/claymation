@@ -48,7 +48,7 @@ export function build({ THREE, kit, scene, camera, set, aspect, meta: m, headles
   };
   const PAD_R = 0.56;
   const pads = [0x7dbd5a, 0x5f9f47, 0x9cc75e].map((c, i) =>
-    piece(padShape(PAD_R), [-PAD_R - 0.1, -0.08, -PAD_R - 0.1, PAD_R + 0.1, 0.08, PAD_R + 0.1], c, { seed: 50 + i, lumps: 0.8, dents: 3, detail: 56, floor: null }));
+    piece(padShape(PAD_R), [-PAD_R - 0.1, -0.08, -PAD_R - 0.1, PAD_R + 0.1, 0.08, PAD_R + 0.1], c, { seed: 50 + i, lumps: 0.8, dents: 3, detail: 44, floor: null }));
   const bud = piece(op.blend(0.03, sd.ellipsoid(0, 0.09, 0, 0.07, 0.11, 0.07), sd.cone(0, 0.17, 0, 0.05, 0.005, 0.09)), [-0.1, -0.02, -0.1, 0.1, 0.3, 0.1], 0xee9ab4, { seed: 60, dents: 0, detail: 100, floor: null });
 
   // Side banks: a long rolled slab of mud each side, hiding where pads wrap round. Built with kit.strip, one
@@ -65,7 +65,7 @@ export function build({ THREE, kit, scene, camera, set, aspect, meta: m, headles
   // Each row's piece runs in world z (start = the row's far edge), so the lumps and marks continue across rows;
   // the row group sits at -i * ROW, so the mesh is moved back by +i * ROW to cancel it.
   const sideBank = (i, s) => {
-    const m = new THREE.Mesh(kit.strip(sideProfile, ROW, { start: -i * ROW - ROW / 2, seed: s > 0 ? 70 : 71, lumps: 0.05, size: 0.45 }), mudMat);
+    const m = new THREE.Mesh(kit.strip(sideProfile, ROW, { start: -i * ROW - ROW / 2, seed: s > 0 ? 70 : 71, lumps: 0.05, size: 0.45, spacing: 0.07 }), mudMat);
     m.position.set(s * (EDGE + 0.25), 0, i * ROW); m.scale.x = s; m.castShadow = m.receiveShadow = true;
     // A layer of grass pressed over the flat top, made from the same lumps (same seed and size) so it follows the
     // mud exactly and sits on it, leaving the rolled lip at the water's edge bare.
@@ -75,12 +75,12 @@ export function build({ THREE, kit, scene, camera, set, aspect, meta: m, headles
   };
   
 
-  const grass = piece(op.union(...[0, 1, 2, 3, 4].map((k) => sd.cone(k * 0.06 - 0.12, 0, Math.sin(k * 2) * 0.04, 0.035, 0.004, 0.16 + (k % 2) * 0.08))), [-0.2, -0.02, -0.1, 0.2, 0.28, 0.1], 0x75b257, { seed: 71, lumps: 0.3, dents: 0, detail: 110 });
+  const grass = piece(op.union(...[0, 1, 2, 3, 4].map((k) => sd.cone(k * 0.06 - 0.12, 0, Math.sin(k * 2) * 0.04, 0.035, 0.004, 0.16 + (k % 2) * 0.08))), [-0.2, -0.02, -0.1, 0.2, 0.28, 0.1], 0x75b257, { seed: 71, lumps: 0.3, dents: 0, detail: 64 });
   const reed = [0, 1, 2].map((k) => {
     const h = 1.1 + k * 0.25, lean = (k - 1) * 0.12, g = new THREE.Group();
     g.add(piece(sd.coil([[0, 0, 0], [lean * 0.3, h * 0.5, 0], [lean, h, 0.02]], 0.035, 0.022), [-0.3, -0.05, -0.2, 0.3, h + 0.1, 0.2], 0x5f9a45, { seed: 80 + k, lumps: 0.5, dents: 0, detail: 56 }));
     if (k !== 1) {
-      const head = piece(sd.capsule([0, 0, 0], [0, 0.3, 0], 0.065, 0.06), [-0.1, -0.1, -0.1, 0.1, 0.4, 0.1], 0x7a4b2e, { seed: 84 + k, dents: 1, detail: 80, floor: null });
+      const head = piece(sd.capsule([0, 0, 0], [0, 0.3, 0], 0.065, 0.06), [-0.1, -0.1, -0.1, 0.1, 0.4, 0.1], 0x7a4b2e, { seed: 84 + k, dents: 1, detail: 60, floor: null });
       head.position.set(lean * 0.95, h - 0.4, 0); head.rotation.z = -lean * 0.5; g.add(head);
     }
     return g;
