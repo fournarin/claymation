@@ -39,15 +39,15 @@ function fakePage({ width = 320, height = 180, reducedMotion = false } = {}) {
   let now = 0;
   globalThis.performance = { now: () => now };
   // Run animation frames: advance the fake clock by ms, one 60 Hz tick at a time.
-  const run = (ms) => { for (let t = 0; t < ms; t += 1000 / 60) { now += 1000 / 60; const cbs = frames.splice(0); cbs.forEach((cb) => cb(now)); } };
+  const run = (ms, step = 1000 / 60) => { for (let t = 0; t < ms; t += step) { now += step; const cbs = frames.splice(0); cbs.forEach((cb) => cb(now)); } };
   const flush = async () => { for (let i = 0; i < 5; i++) { const cbs = frames.splice(0); cbs.forEach((cb) => cb(now)); await new Promise((r) => setTimeout(r, 0)); } };
   const key = (k) => (listeners.keydown || []).forEach((fn) => fn({ key: k, code: k === ' ' ? 'Space' : 'Key' + k.toUpperCase(), target: {}, preventDefault() {} }));
   return { gl, canvas, run, flush, key, observers };
 }
 
-async function mount(page, params = '', scene = '../scenes/starter.js') {
+async function mount(page, params = '', scene = '../scenes/starter.js', options = {}) {
   const { mountStage } = await import(pathToFileURL(path.join(root, 'assets', 'stage', 'stage.js')).href);
-  const p = mountStage({ scene, params: new URLSearchParams(params) });
+  const p = mountStage({ scene, params: new URLSearchParams(params), ...options });
   await page.flush();
   return p;
 }
@@ -113,6 +113,36 @@ test('?orbit adds controls that redraw without moving time', async () => {
   const f = stage.clock.frame;
   stage.controls.dispatchEvent({ type: 'change' });
   assert.equal(stage.clock.frame, f);
+  stage.dispose();
+});
+
+test('a frame never has more than maxPixels, however sharp the screen', async () => {
+  const page = fakePage();
+  const stage = await mount(page, '', '../scenes/starter.js', { maxPixels: 320 * 180 });
+  assert.equal(stage.renderer.getPixelRatio(), 1, 'a 320x180 view on a 2x screen is drawn at 320x180 under that cap');
+  stage.dispose();
+});
+
+test('frames that run long lower the resolution, a step at a time', async () => {
+  const page = fakePage();
+  const stage = await mount(page);
+  const before = stage.renderer.getPixelRatio();
+  page.run(500);
+  assert.equal(stage.quality(), 1, 'smooth refreshes keep full resolution');
+  page.run(2000, 70);   // every refresh 70 ms apart: the GPU is not keeping up
+  assert.ok(stage.quality() < 1 && stage.quality() >= 0.55, `quality ${stage.quality()}`);
+  assert.ok(stage.renderer.getPixelRatio() < before);
+  stage.dispose();
+});
+
+test('orbit redraws once per screen refresh and keeps the shadows it has', async () => {
+  const page = fakePage();
+  const stage = await mount(page, 'orbit&t=0.5');
+  let draws = 0; const redraw = stage.redraw; stage.redraw = () => { draws++; redraw(); };
+  for (let i = 0; i < 5; i++) stage.controls.dispatchEvent({ type: 'change' });
+  page.run(1000 / 60);
+  assert.equal(draws, 1);
+  assert.equal(stage.renderer.shadowMap.needsUpdate, false, 'moving the camera does not redo the shadows');
   stage.dispose();
 });
 

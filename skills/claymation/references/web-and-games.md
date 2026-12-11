@@ -36,6 +36,7 @@ const stage = await mountStage({
   overrides: { lens: { vignette: 0 } },     // replace meta fields
   note: loadingText, button: pauseButton,   // optional elements
   pixelRatio: 2,                            // cap on device pixel ratio
+  maxPixels: 2.2e6,                         // cap on pixels per frame, however sharp the screen
 });
 ```
 
@@ -43,6 +44,7 @@ The result is the stage (`meta`, `scene`, `camera`, `set`, `clock`, `live` (what
 
 - `play()` and `pause()`
 - `sample(u, v)`: the rendered colour at a point, as CSS `rgb()`
+- `quality()`: 1, or less once slow frames made the stage lower its resolution
 - `dispose()`
 - `renderer` and `controls`
 
@@ -94,5 +96,6 @@ Input lands on the next stop-motion frame, which is at most 1/12 s later. The ru
 
 - Run `node scripts/render.mjs scene.js --stats`. Aim for a build under about 6 s on a laptop, under about 2 M triangles, and under about 400 meshes.
 - Repeated pieces should be clones of two or three sculpted variants. Big flat pieces should use low `detail`.
-- Renders happen only on new frames (12 a second), so a heavy scene costs less than it would at 60 fps. Phones still have to carry it, so cap `pixelRatio` at 2 (the default) and keep the lens on, because it is cheap.
+- Renders happen only on new frames (12 a second), so a heavy scene costs less than it would at 60 fps. The cost that grows fastest is pixels: clay is shaded per pixel (finger marks, sheen, soft shadows), and a full window on a sharp laptop screen is 5 to 8 million of them. So the stage draws at most `maxPixels` (2.2 million by default) whatever the screen, and lowers its resolution a step at a time when frames still run long. The lens blur and grain hide the difference. Leave both on, and lower `maxPixels` for a small decorative hero rather than raise it.
+- Orbit and resizes redraw without working the shadows out again; a new pose does. A scene that moves pieces outside `update` should set `renderer.shadowMap.needsUpdate = true` itself.
 - Call `stage.dispose()` when a single-page app leaves the page.
