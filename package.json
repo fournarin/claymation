@@ -5,7 +5,9 @@
   "scripts": {
     "setup": "npm install --prefix skills/claymation",
     "test": "node --test tests/*.test.mjs",
-    "gallery": "node scripts/gallery.mjs"
+    "gallery": "node scripts/gallery.mjs",
+    "reel": "node scripts/reel.mjs",
+    "figures": "node scripts/figures.mjs"
   },
   "engines": { "node": ">=20" }
 }
