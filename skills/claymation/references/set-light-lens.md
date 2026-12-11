@@ -12,8 +12,27 @@ The stage builds this for you from `meta.set` and `meta.light`. It is a sweep ba
 | `sweep` | `true` | `false` for a flat floor only |
 | `back` | `size × 0.45` | how far back the floor runs before it curves up |
 | `shadowSize` | `size × 0.7` | half-width of the shadow box. Raise it if shadows cut off at the edge of a big set; lower it for crisper shadows on a small one |
+| `pool` | 1 | strength of the pool of light on the sweep behind the subject, falling off to darker edges as a studio lamp throws on paper. 0 for an evenly lit backdrop. It is gentler at night |
 
 Inside `build`, `ctx.set` has `{ root, key, fill, rim, backdrop, exposure, setLight(name) }`. You can hide the backdrop for an outdoor scene (`set.backdrop.visible = false`, then a `scene.background` colour and `scene.fog` in the same colour). You can move `set.root` to carry the lights and the shadow box along with a travelling camera, as pad-hop does.
+
+## Depth: build a world, not a subject on a table
+
+A subject alone on a plain sweep reads as a product shot. It is fine for a still life (the breakfast example), but most scenes look far richer with three layers:
+
+- **Foreground:** a few things close to the camera, low in the frame, that the lens blurs: reeds, grass tufts, pebbles, fallen leaves. They frame the subject and give the set scale.
+- **Middle:** the subject, in the focus band, with its ground dressed around it so it sits in a place.
+- **Back:** larger, simpler shapes that the lens blurs: hills, tree trunks, ferns, clouds. Make them paler, bluer and less contrasty the farther away they are, as distance does to colour. That one rule does more for depth than any amount of blur.
+
+Cheap ways to build the layers:
+
+- **Ground:** a `PlaneGeometry` with vertex colours under a shared `kit.clay(c, { vertexColors: true })` material, coloured in patches with `kit.noise3` (grass and bare earth, moss and leaf litter). It costs nothing to sculpt.
+- **Big background shapes:** plain three.js geometry (half spheres for hills, a `LatheGeometry` for a trunk with a root flare) under the clay material. They are out of focus, so they do not need sculpting.
+- **Repeats:** sculpt one leaf, fern frond, daisy or pebble and clone it many times with different turns and sizes, in two or three colours. See lily-pond and snail-log.
+- **Fill the frame.** Check the tall and the wide render separately. Each needs its own target and width, and each should have something worth looking at in every part of the frame, not a strip of empty floor.
+- **Something alive in the back.** A dragonfly, birds, chimney smoke or drifting clouds moving on twos make the world feel lived in, at very little cost.
+
+A world built this way often runs past the end of the sweep. Raise `size` and `back` so the backdrop sits behind the last layer, and set `shadowSize` to the area the shadows really need.
 
 Pick the backdrop colour from the subject's world, desaturated: a pale sky blue for outdoors, warm cream or peach for a kitchen or toy-box look, a soft green for a garden. A saturated backdrop fights the subject.
 

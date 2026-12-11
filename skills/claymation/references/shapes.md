@@ -57,6 +57,7 @@ const mesh = kit.piece(shape, [x0, y0, z0, x1, y1, z1], 0xd8453b, {
 | `boil` | 0.004 | how far the surface shifts between frames. 0 to switch it off |
 | `shine` | 0.35 | 0 is chalky new clay, 1 is clay handled warm and smooth (water, eyes' whites, glazed food) |
 | `tint` | 0.5 | how uneven the colour is |
+| `wax` | 1 | how much light the clay lets in: shadows stay saturated and edges facing away from the light glow a little, as real plasticine does. 0 for chalky, opaque clay (stone, dry mud); about 0.3 for big background surfaces |
 | `vertexColors` | false | must be `true` on a material you share between pieces, to keep the baked contact shading |
 
 The marks follow the piece's own coordinates, so they stay stuck to the piece as it moves. Pass a colour to `piece` and it makes a material for you. To share one material between many pieces, make it with `kit.clay(c, { vertexColors: true })`. Without `vertexColors` a piece silently loses its contact shading and looks flat.
@@ -90,6 +91,8 @@ The geometry sits at its real z (from `start` to `start + length`), and the lump
 10. **Seams on purpose.** Where two different pieces meet (a head on a body of another colour, a hat), let them overlap a little so they press into each other. A visible gap reads as two separate objects.
 11. **Flat bottoms.** Anything that sits on the floor should be cut flat a little below 0 (`op.intersect(f, sd.box(...))` or let the floor hide it) and have `floor: 0` for its contact shading. A piece standing on another piece, or in the air, gets `floor: null`.
 12. **Big flat pieces get low detail.** A ground slab or a pond of 5 × 5 at detail 48 is a million samples and a heavy mesh. Use detail 20 to 30 and add surface interest with the material (`detail`, `scale`).
+13. **Many repeats of one detail: look up the nearest.** A shape built from a dozen carved grooves, scales or tiles tests every one of them at every sample, and the sculpt slows to seconds. When the repeats sit in a pattern, work out which one or two are nearest (by angle round a log, by grid cell on a roof) and test only those. The snail's log does this for its eleven bark grooves and sculpts three times as fast.
+14. **The ground and far shapes need no sculpting.** A plane with vertex colours, or plain three.js geometry under the clay material, is free to build. Out of focus at the back of the set, nobody can tell. See "Depth" in `set-light-lens.md`.
 
 ## Recipes
 

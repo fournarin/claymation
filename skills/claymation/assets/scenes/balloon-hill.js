@@ -1,26 +1,41 @@
-// "A hot-air balloon bobbing over a little clay hill with a cottage and a tree, clouds drifting by. Loops."
-// Shows: a landscape built as a tabletop set (the hill is a mound on the floor, the clouds hang in the air
-// as a set builder would hang them), striped panels made by splitting one shape into alternating slices
+// "A hot-air balloon bobbing beside a little floating clay island with a cottage and a tree, birds and clouds drifting by. Loops."
+// Shows: a landscape built as a tabletop set (the hill is an island lifted off the floor on a lumpy underside of
+// soil, stones and roots; the clouds hang in the air as a set builder would hang them), chimney smoke and birds
+// as replacement-style loops, striped panels made by splitting one shape into alternating slices
 // (so the seams show, like pressed-together strips of clay), small props cloned around (flowers), and a
 // gentle idle loop suited to a web page's hero. Used by the landing-page template.
 
 export const meta = {
   size: [1280, 720], seconds: 4, fps: 12, light: 'morning',
-  set: { backdrop: 0x9fd3ea, size: 6, back: 2.2 },
+  set: { backdrop: 0x9fd3ea, size: 6, back: 2.2, shadowSize: 3.4 },
   lens: { focus: 0.5, band: 0.3, blur: 2, vignette: 0.22 },
 };
 
 export function build({ THREE, kit, scene, camera, aspect }) {
   const { sd, op, piece } = kit;
-  const fit = (a) => kit.frame(camera, a, { target: [0, 1.15, 0], dir: [0, 0.32, 1], tallDir: [0, 0.26, 1], width: a >= 1 ? 6.2 : 4.6, height: 4.1, fov: 30, tallFov: 40 });
+  const fit = (a) => kit.frame(camera, a, { target: [0, 2.25, 0], dir: [0, 0.22, 1], tallDir: [0, 0.2, 1], width: a >= 1 ? 6.6 : 4.8, height: 5.3, fov: 30, tallFov: 40 });
   fit(aspect);
+
+  // The whole hill is a floating island: lifted off the table on a hidden rod, with its soil and rocks
+  // hanging below, so the set reads as a little world in the air.
+  const LIFT = 1.55;
+  const island = new THREE.Group(); island.position.y = LIFT; scene.add(island);
 
   // ---- The hill: a mound of grass clay with a band of soil pressed round its foot.
   const HX = 2.2, HZ = 1.6, HY = 1.05, H0 = -0.4;
   const mound = op.intersect(sd.ellipsoid(0, H0, 0, HX, HY, HZ), sd.box(0, 0.5, 0, 3, 0.5, 3, 0));
   const ground = (x, z) => H0 + HY * Math.sqrt(Math.max(0, 1 - (x / HX) ** 2 - (z / HZ) ** 2));
-  scene.add(piece(mound, [-2.35, -0.05, -1.75, 2.35, 0.75, 1.75], 0x8cc66a, { seed: 1, lumps: 1.2, dents: 5, detail: 40, material: { scale: 3 } }));
-  scene.add(piece(op.skin(mound, sd.box(0, 0, 0, 3, 0.13, 3, 0), 0.035, 0.03), [-2.4, -0.05, -1.8, 2.4, 0.25, 1.8], 0x9a6b4a, { seed: 2, lumps: 0.8, dents: 0, detail: 48, floor: null }));
+  island.add(piece(mound, [-2.35, -0.05, -1.75, 2.35, 0.75, 1.75], 0x8cc66a, { seed: 1, lumps: 1.2, dents: 5, detail: 40, material: { scale: 3 } }));
+  island.add(piece(op.skin(mound, sd.box(0, 0, 0, 3, 0.13, 3, 0), 0.035, 0.03), [-2.4, -0.05, -1.8, 2.4, 0.25, 1.8], 0x9a6b4a, { seed: 2, lumps: 0.8, dents: 0, detail: 48, floor: null }));
+
+  // ---- Underneath: a lumpy cone of soil tapering to a point, with grey stones pressed into it and roots
+  // poking out, all modelled hanging down from the hill's foot.
+  const under = op.blend(0.3, op.intersect(sd.ellipsoid(0, 0.02, 0, HX * 0.98, 0.62, HZ * 0.98), sd.box(0, -0.6, 0, 3, 0.62, 3, 0)), sd.cone(0.2, -1.3, 0.1, 0.05, 0.45, 0.85), sd.ellipsoid(-0.7, -0.35, 0.15, 0.75, 0.45, 0.7), sd.ellipsoid(0.85, -0.3, -0.1, 0.65, 0.4, 0.6));
+  island.add(piece(under, [-2.35, -1.4, -1.75, 2.35, 0.08, 1.75], 0x845739, { seed: 12, lumps: 2.2, dents: 8, detail: 40, floor: null, material: { scale: 3, detail: 1.4 } }));
+  const stone = [0, 1].map((k) => piece(sd.ellipsoid(0, 0, 0, 0.17 - k * 0.05, 0.11 - k * 0.03, 0.14 - k * 0.04), [-0.2, -0.14, -0.17, 0.2, 0.14, 0.17], [0xa39a8e, 0x8b847a][k], { seed: 13 + k, lumps: 1.4, dents: 1, detail: 70, floor: null }));
+  [[-1.25, -0.22, 1.12, 0], [0.55, -0.42, 1.02, 1], [1.55, -0.2, 0.85, 0], [-0.35, -0.62, 0.78, 1], [0.3, -0.95, 0.42, 0], [-1.7, -0.08, 0.62, 1], [1.05, -0.6, 0.55, 1], [-0.9, -0.5, 0.75, 0]].forEach(([x, y, z, k], i) => { const m = stone[k].clone(); m.position.set(x, y, z); m.rotation.set(i, i * 2, 0); island.add(m); });
+  const root = piece(sd.coil([[0, 0, 0], [0.05, -0.15, 0.03], [-0.03, -0.32, 0.06], [0.04, -0.46, 0.05], [0.0, -0.56, 0.08]], 0.028, 0.01), [-0.1, -0.62, -0.06, 0.12, 0.05, 0.14], 0x6e4a33, { seed: 15, lumps: 0, dents: 0, detail: 140, floor: null });
+  [[-0.95, -0.3, 0.92, 0.55], [1.1, -0.32, 0.75, 0.45], [0.2, -1.05, 0.25, 0.7]].forEach(([x, y, z, k], i) => { const m = root.clone(); m.position.set(x, y, z); m.rotation.set(0, i * 1.7, 0.4 * (i - 1)); m.scale.setScalar(k); island.add(m); });
 
   // ---- A cottage near the top: cream walls, a gable roof (a box turned on its edge, cut flat below),
   // a door, two lit windows and a chimney.
@@ -33,20 +48,20 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   for (const x of [-0.19, 0.19]) house.add(piece(sd.box(x, 0.33, 0.262, 0.065, 0.065, 0.02, 0.02), [x - 0.09, 0.24, 0.22, x + 0.09, 0.42, 0.3], 0xffe39a, { seed: 7, dents: 0, detail: 160, floor: null, material: { shine: 0.8 } }));
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 8), kit.bead(0xffd27a)); knob.position.set(0.05, 0.13, 0.29); house.add(knob);
   house.position.set(0.45, ground(0.45, -0.1) - 0.04, -0.1); house.rotation.y = -0.35;
-  scene.add(house);
+  island.add(house);
 
   // ---- A round tree: a short trunk and a canopy of three blended balls.
   const tree = new THREE.Group();
   tree.add(piece(sd.capsule([0, 0, 0], [0.03, 0.5, 0], 0.08, 0.055), [-0.12, -0.05, -0.12, 0.15, 0.6, 0.12], 0x8a5a3c, { seed: 9, dents: 0, detail: 90 }));
   tree.add(piece(op.blend(0.12, sd.sphere(0, 0.78, 0, 0.3), sd.sphere(-0.2, 0.62, 0.05, 0.22), sd.sphere(0.2, 0.64, -0.04, 0.23)), [-0.48, 0.35, -0.36, 0.48, 1.12, 0.36], 0x5aa848, { seed: 10, dents: 3, detail: 70, floor: null }));
   tree.position.set(-0.85, ground(-0.85, 0.15) - 0.04, 0.15);
-  scene.add(tree);
+  island.add(tree);
 
   // ---- A winding path from the door down the front of the hill: a flattened pale coil on the surface.
   // op.scale squashes about y = 0, so the points are lifted by 1 / 0.45 first to land on the surface.
   const path = [];
   for (let i = 0; i <= 14; i++) { const u = i / 14, x = 0.5 + Math.sin(u * 3.2) * 0.35 - u * 0.3, z = 0.22 + u * 1.2; path.push([x, (ground(x, z) + 0.01) / 0.45, z]); }
-  scene.add(piece(op.scale(sd.coil(path, 0.09), 1, 0.45, 1), [-0.2, -0.05, 0.1, 1.2, 0.8, 1.7], 0xead6ad, { seed: 11, lumps: 0.4, dents: 0, detail: 60, floor: null }));
+  island.add(piece(op.scale(sd.coil(path, 0.09), 1, 0.45, 1), [-0.2, -0.05, 0.1, 1.2, 0.8, 1.7], 0xead6ad, { seed: 11, lumps: 0.4, dents: 0, detail: 60, floor: null }));
 
   // ---- Flowers: one sculpted flower, cloned round the hill in a few colours.
   const flower = (c, seed) => {
@@ -61,7 +76,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   for (let i = 0; i < 16; i++) {
     const a = i * 2.4 + 0.3, r = 0.42 + (i % 4) * 0.1, x = Math.cos(a) * HX * r, z = Math.sin(a) * HZ * r + 0.1;
     if (Math.hypot(x - 0.45, z + 0.1) < 0.45 || Math.hypot(x + 0.85, z - 0.15) < 0.35) continue;   // not inside the house or tree
-    const f = kinds[i % 3].clone(); f.position.set(x, ground(x, z) - 0.02, z); f.rotation.y = a; f.scale.setScalar(0.9 + (i % 3) * 0.15); scene.add(f);
+    const f = kinds[i % 3].clone(); f.position.set(x, ground(x, z) - 0.02, z); f.rotation.y = a; f.scale.setScalar(0.9 + (i % 3) * 0.15); island.add(f);
   }
 
   // ---- The balloon: one teardrop split into eight alternating slices (red and cream), so the seams read as
@@ -82,16 +97,42 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   // ---- Clouds: puffs of white clay, hung in the air at different depths.
   const cloud = (seed, w) => piece(op.intersect(op.blend(0.12, sd.sphere(0, 0, 0, 0.26 * w), sd.sphere(-0.3 * w, -0.06, 0.02, 0.2 * w), sd.sphere(0.3 * w, -0.05, -0.02, 0.21 * w), sd.sphere(0.1 * w, 0.1 * w, 0.05, 0.2 * w)), sd.box(0, 0.25, 0, 2, 0.34 * w + 0.17, 2, 0)),
     [-0.6 * w, -0.2, -0.32 * w, 0.6 * w, 0.42 * w, 0.32 * w], 0xfbf7f2, { seed, lumps: 0.6, dents: 1, detail: 60, floor: null, material: { shine: 0.2 } });
-  const clouds = [[-2.15, 2.35, -1.1, 1.1, 0], [2.2, 1.85, -0.7, 1, 2], [1.15, 2.85, -1.7, 0.7, 4]].map(([x, y, z, w, ph], i) => {
+  const clouds = [[-2.45, 3.3, -1.1, 1.1, 0], [2.45, 2.65, -0.7, 1, 2], [1.35, 4.15, -1.7, 0.7, 4], [-2.0, 0.85, -1.2, 0.8, 1], [2.1, 0.55, -0.9, 0.65, 3]].map(([x, y, z, w, ph], i) => {
     const c = cloud(40 + i, w); c.castShadow = false; c.position.set(x, y, z); c.userData = { x, ph }; scene.add(c); return c;
+  });
+
+  // Chimney smoke: puffs of pale clay that swell and rise, replaced frame by frame. Three in flight at once.
+  const chimney = new THREE.Vector3(0.16, 1.03, -0.08).applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.35).add(house.position);
+  const puff = piece(op.blend(0.03, sd.sphere(0, 0, 0, 0.07), sd.sphere(0.06, 0.02, 0.01, 0.05), sd.sphere(-0.05, 0.03, -0.01, 0.05), sd.sphere(0.01, 0.06, 0.02, 0.045)), [-0.12, -0.08, -0.08, 0.12, 0.12, 0.08], 0xf1ede6, { seed: 50, lumps: 0.3, dents: 0, detail: 160, floor: null, material: { shine: 0.2 } });
+  const puffs = [0, 1, 2].map(() => { const m = puff.clone(); island.add(m); return m; });
+
+  // Two little birds crossing the sky: a body and two wings that flap on alternate frames.
+  const birdMat = kit.clay(0x3d3a45, { detail: 0.4, shine: 0.3 });
+  const wingGeo = new THREE.SphereGeometry(1, 16, 8); wingGeo.scale(0.1, 0.012, 0.04); wingGeo.translate(0.09, 0, 0);
+  const birds = [0, 1].map((i) => {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10).scale(0.035, 0.03, 0.06), birdMat); g.add(body);
+    const w = [-1, 1].map((s) => { const m = new THREE.Mesh(wingGeo, birdMat); m.scale.x = s; g.add(m); return m; });
+    g.userData.w = w; g.scale.setScalar(2.2); scene.add(g); return g;
   });
 
   return {
     resize: fit,
     // A 4 s idle: the balloon rises and sinks a hand's width and leans with it, clouds sway back and forth.
-    update(t) {
+    update(t, frame) {
       const a = (t / 4) * Math.PI * 2;
-      balloon.position.set(-0.25 + 0.05 * Math.sin(a + 0.6), 2.15 + 0.09 * Math.sin(a), -0.35);
+      puffs.forEach((m, i) => {
+        const p = ((t / 4) * 3 + i / 3) % 1;      // each puff takes 4/3 s from the chimney to gone
+        m.position.set(chimney.x + 0.16 * p + 0.03 * Math.sin(p * 9 + i), chimney.y + 0.04 + p * 0.38, chimney.z - 0.05 * p);
+        m.scale.setScalar((0.55 + p * 1.1) * (p > 0.8 ? 1 - (p - 0.8) * 3 : 1)); m.visible = p < 0.95; m.rotation.set(i + p, p * 2, 0);
+      });
+      birds.forEach((g, i) => {
+        const p = (t / 4 + i * 0.12) % 1;
+        g.position.set(-3.6 + p * 7.2, 3.55 + i * 0.28 + 0.06 * Math.sin(p * 18), -0.4 - i * 0.35);
+        g.rotation.set(0.35, 1.0, 0);
+        for (const [k, w] of g.userData.w.entries()) w.rotation.z = (k ? -1 : 1) * ((frame + i) % 2 ? 0.55 : -0.25);
+      });
+      balloon.position.set(-0.25 + 0.05 * Math.sin(a + 0.6), 2.15 + LIFT + 0.09 * Math.sin(a), -0.35);
       balloon.rotation.set(0.03 * Math.sin(a + 1.2), 0.2 + 0.1 * Math.sin(a + 2), 0.05 * Math.sin(a + 0.9));
       for (const c of clouds) c.position.x = c.userData.x + 0.08 * Math.sin(a + c.userData.ph);
     },

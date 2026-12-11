@@ -31,12 +31,12 @@ Then ask for things like:
 
 ## Gallery
 
-Every example below is one scene file in [`skills/claymation/assets`](skills/claymation/assets), rendered by the skill's own renderer, and the prompt is the first line of each file. The snail was the test of a fresh install: an agent made it from its prompt by following the skill, in five rounds of render and fix. Stills render at any size up to 4K, and the same scenes play live in the browser.
+Every example below is one scene file in [`skills/claymation/assets`](skills/claymation/assets), rendered by the skill's own renderer, and the prompt is the first line of each file. The snail began as the test of a fresh install: an agent made it from its prompt by following the skill, in five rounds of render and fix. It got its wood (ferns, trunks, leaf litter) in a later pass on depth, which is now part of the skill. Stills render at any size up to 4K, and the same scenes play live in the browser.
 
 | | |
 | --- | --- |
-| <img src="gallery/breakfast.webp" width="420" alt="A clay breakfast: fried egg on toast, strawberries and a steaming mug on a coiled placemat"><br>*"A clay breakfast on a coiled placemat: fried egg on toast, strawberries, a mug of coffee with steam."* | <img src="gallery/balloon-hill.webp" width="420" alt="A red and cream clay hot-air balloon bobbing over a hill with a cottage and a tree"><br>*"A hot-air balloon bobbing over a little clay hill with a cottage and a tree, clouds drifting by. Loops."* |
-| <img src="gallery/pad-hop.webp" width="420" alt="Pad Hop: a clay frog hopping across drifting lily pads, playing itself"><br>**Pad Hop**, a playable game: *"A frog crosses an endless pond by hopping onto drifting lily pads."* | <img src="gallery/snail-log.webp" width="300" alt="A clay snail on a mossy log poking out its eye stalks, in a tall 9:16 frame"><br>*"A clay snail on a mossy log pokes out its eye stalks and looks around, then tucks them back. A 4 second loop for a reel."* |
+| <img src="gallery/breakfast.webp" width="420" alt="A clay breakfast: fried egg on toast, strawberries and a steaming mug on a coiled placemat"><br>*"A clay breakfast on a coiled placemat: fried egg on toast, strawberries, a mug of coffee with steam."* | <img src="gallery/balloon-hill.webp" width="420" alt="A red and cream clay hot-air balloon bobbing beside a floating island with a cottage and a tree"><br>*"A hot-air balloon bobbing beside a little floating clay island with a cottage and a tree, birds and clouds drifting by. Loops."* |
+| <img src="gallery/pad-hop.webp" width="420" alt="Pad Hop: a clay frog hopping across drifting lily pads, playing itself"><br>**Pad Hop**, a playable game: *"A frog crosses an endless pond by hopping onto drifting lily pads."* | <img src="gallery/snail-log.webp" width="300" alt="A clay snail on a mossy log among ferns and fallen leaves, poking out its eye stalks, in a tall 9:16 frame"><br>*"A clay snail on a mossy log in a little wood pokes out its eye stalks and looks around, then tucks them back. A 4 second loop for a reel."* |
 
 ## What makes it look like clay
 

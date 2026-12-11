@@ -124,8 +124,8 @@ test('the game mounts on the same stage, takes presses on its frame clock and dr
   assert.ok(live.press('left'));
   assert.equal(live.game.state, 'playing');
   page.run(200);
-  const frog = stage.scene.children.find((o) => o.isGroup && o.scale.x > 0.8 && o.scale.x < 0.9);
-  assert.ok(frog && frog.position.y > 0.3, 'mid-hop the frog is off the ground');
+  const frog = stage.scene.getObjectByName('frog');
+  assert.ok(frog && frog.position.y > 0.5, 'mid-hop the frog is off the ground (the shore grass is at 0.3)');
   page.run(600);
   assert.ok(Math.abs(live.game.at.x + 1) < 1e-9, 'one step left on the shore');
   stage.dispose();

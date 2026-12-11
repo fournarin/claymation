@@ -32,7 +32,7 @@ try {
   }
   if (!only.length || only.includes('social')) {
     console.log('\nsocial preview');
-    execFileSync(process.execPath, [path.join(skill, 'scripts/render.mjs'), path.join(skill, 'assets/scenes/breakfast.js'), '--still', '1.2', '--size', '1280x640', '--out', path.join(tmp, 'social')], { stdio: 'inherit' });
+    execFileSync(process.execPath, [path.join(skill, 'scripts/render.mjs'), path.join(skill, 'assets/scenes/lily-pond.js'), '--still', '0.3', '--size', '1280x640', '--out', path.join(tmp, 'social')], { stdio: 'inherit' });
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(tmp, 'social.png'), '-q:v', '3', path.join(out, 'social-preview.jpg')]);
   }
 } finally {
