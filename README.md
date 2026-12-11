@@ -10,7 +10,7 @@ An agent skill for Claude Code, Codex, Cursor and other coding agents. All three
 <a href="https://threejs.org"><img src="https://img.shields.io/badge/three.js-0.162-33291f" alt="three.js 0.162"></a>
 </p>
 
-<p align="center"><img src="gallery/reel.webp" width="960" alt="A showreel of five clay scenes, each made from a one-line prompt: a frog on a lily pond, a breakfast table, a floating island at night, a playable frog game and a snail on a mossy log"></p>
+<p align="center"><img src="gallery/reel.webp" width="960" alt="A showreel of five clay scenes from the repo, each captioned with the one-line request it answers: a frog on a lily pond, a breakfast table, a floating island at night, a playable frog game and a snail on a mossy log"></p>
 
 <p align="center">
 <a href="https://fournarin.github.io/claymation/games/pad-hop/"><b>Play Pad Hop in your browser</b></a> &nbsp;·&nbsp;
