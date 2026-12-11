@@ -1,21 +1,38 @@
 <h1 align="center">claymation</h1>
 
-<p align="center"><b>An agent skill that makes stop-motion clay scenes, loops, web pages and games in three.js.</b><br>
-Plasticine with finger marks, frames that boil, movement on twos, a tabletop set and a macro lens.</p>
+<p align="center"><b>Type a sentence. Get a stop-motion clay film, web page or game.</b><br>
+An agent skill for Claude Code, Codex, Cursor and other coding agents. All three.js code: no 3D models, no image or video AI.</p>
 
-<p align="center"><img src="gallery/lily-pond.webp" width="720" alt="A clay frog hopping between lily pads on a little clay pond"></p>
+<p align="center">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-c2703d" alt="MIT license"></a>
+<a href="skills/claymation/SKILL.md"><img src="https://img.shields.io/badge/Agent%20Skill-SKILL.md-5f8c38" alt="Agent Skill"></a>
+<a href="#install"><img src="https://img.shields.io/badge/install-npx%20skills%20add-e5533d" alt="Install with npx skills add"></a>
+<a href="https://threejs.org"><img src="https://img.shields.io/badge/three.js-0.162-33291f" alt="three.js 0.162"></a>
+</p>
 
-<p align="center"><i>"A frog hopping between lily pads on a little clay pond, stop-motion, seamless loop."</i></p>
+<p align="center"><img src="gallery/reel.webp" width="960" alt="A showreel of five clay scenes, each made from a one-line prompt: a frog on a lily pond, a breakfast table, a floating island at night, a playable frog game and a snail on a mossy log"></p>
+
+<p align="center">
+<a href="https://fournarin.github.io/claymation/games/pad-hop/"><b>Play Pad Hop in your browser</b></a> &nbsp;·&nbsp;
+<a href="https://fournarin.github.io/claymation/">All live demos</a> &nbsp;·&nbsp;
+<a href="#install">Install</a> &nbsp;·&nbsp;
+<a href="#gallery">Gallery</a> &nbsp;·&nbsp;
+<a href="#from-shapes-to-clay">How it looks like clay</a>
+</p>
 
 ---
 
-Ask your coding agent for something in clay, and it sculpts it from soft signed-distance shapes, lights it like a miniature set, and animates it the way stop-motion animators do. Everything is code, so you can change it, re-render it at any size, or put it live on a web page.
+Ask for something in clay, and your agent sculpts it from soft shapes, presses thumb marks into it, lights it like a tabletop set and animates it the way stop-motion animators do: 12 poses a second, with the surface crawling slightly between frames. Then it renders its own work, checks it against a list and fixes what is off before it shows you.
+
+Every frame on this page came out of the skill's own renderer. Because the result is code, you can change it, render it again at any size, or put it live on a web page.
+
+## Install
 
 ```bash
 npx skills add fournarin/claymation
 ```
 
-Or in Claude Code:
+That installs it for Claude Code, Codex, Cursor, OpenCode and the dozens of other agents that [`skills`](https://github.com/vercel-labs/skills) supports. It is tested most with Claude Code, which can also add it as a plugin:
 
 ```
 /plugin marketplace add fournarin/claymation
@@ -31,23 +48,45 @@ Then ask for things like:
 
 ## Gallery
 
-Every example below is one scene file in [`skills/claymation/assets`](skills/claymation/assets), rendered by the skill's own renderer, and the prompt is the first line of each file. The snail began as the test of a fresh install: an agent made it from its prompt by following the skill, in five rounds of render and fix. It got its wood (ferns, trunks, leaf litter) in a later pass on depth, which is now part of the skill. Stills render at any size up to 4K, and the same scenes play live in the browser.
+Each example is one scene file in [`skills/claymation/assets`](skills/claymation/assets), and its prompt is the first line of the file. The snail began as the test of a fresh install: an agent made it from the prompt alone by following the skill, in five rounds of render and fix.
 
 | | |
 | --- | --- |
 | <img src="gallery/breakfast.webp" width="420" alt="A clay breakfast on a wooden table: fried egg on toast, strawberries, a steaming mug, a butter knife, a jar of jam and a vase of daisies"><br>*"A clay breakfast on a wooden table: fried egg on toast, strawberries, a mug of coffee with steam, jam and daisies."* | <img src="gallery/balloon-hill.webp" width="420" alt="A red and cream clay hot-air balloon bobbing beside a floating island with a cottage and a tree"><br>*"A hot-air balloon bobbing beside a little floating clay island with a cottage and a tree, birds and clouds drifting by. Loops."* |
-| <img src="gallery/pad-hop.webp" width="420" alt="Pad Hop: a clay frog hopping across drifting lily pads, playing itself"><br>**Pad Hop**, a playable game: *"A frog crosses an endless pond by hopping onto drifting lily pads."* | <img src="gallery/snail-log.webp" width="300" alt="A clay snail on a mossy log among ferns and fallen leaves, poking out its eye stalks, in a tall 9:16 frame"><br>*"A clay snail on a mossy log in a little wood pokes out its eye stalks and looks around, then tucks them back. A 4 second loop for a reel."* |
+| <img src="gallery/pad-hop.webp" width="420" alt="Pad Hop: a clay frog hopping across drifting lily pads, playing itself"><br>**Pad Hop**, a game you can [play](https://fournarin.github.io/claymation/games/pad-hop/): *"A frog crosses an endless pond by hopping onto drifting lily pads."* | <img src="gallery/snail-log.webp" width="300" alt="A clay snail on a mossy log among ferns and fallen leaves, poking out its eye stalks, in a tall 9:16 frame"><br>*"A clay snail on a mossy log in a little wood pokes out its eye stalks and looks around, then tucks them back. A 4 second loop for a reel."* |
 
-## What makes it look like clay
+## From shapes to clay
 
-A model only reads as clay when several things are true together. Drop one and it looks like plastic CG.
+<p align="center"><img src="gallery/breakdown.jpg" width="960" alt="The same clay frog three times: smooth plastic-looking shapes, then the same shapes pressed with lumps and dents, then with the clay surface, set light and lens"></p>
 
-- **Pressed shapes.** Pieces are signed-distance shapes, melted together at the joins, then sculpted into meshes with lumps and thumb dents baked in. Nothing is perfectly round.
-- **A waxy, matte material.** The surface carries finger smudges, fingerprints and tool pits, and the colour is uneven. Only the eyes and buttons are glossy beads.
-- **Stop-motion time.** Poses change 12 times a second ("on twos"). Between frames every surface shifts slightly, as if the animator touched it. That shift is called the boil.
-- **A miniature set.** There is a paper-sweep backdrop, a warm key light with soft contact shadows baked into each piece, and a tilt-shift macro lens with grain.
+The same frame three times, rendered by [`scripts/figures.mjs`](scripts/figures.mjs). Most 3D stops at the first one. A model only reads as clay when several things are true together, and the skill teaches the agent all of them:
 
-The skill teaches the agent all of this, plus the lessons that took many rounds of fixing: how wide a blend can be before a leg melts, how to press a belly patch onto a body, why a rim should be a rolled coil, and why the near plane must not come close. It also makes the agent render its work and check it against a list before it calls anything done.
+- **Pressed shapes.** Pieces are signed-distance shapes, melted together at the joins and sculpted into meshes with lumps and thumb dents. Nothing is perfectly round.
+- **A waxy, matte surface.** Finger smudges, prints and tool pits, uneven colour, and soft contact shadow baked into every piece. Only eyes and beads shine.
+- **Stop-motion time.** Poses change 12 times a second ("on twos"), and between frames every surface shifts a little, as if touched again. Animators call that the boil.
+- **A miniature set.** A paper backdrop, a warm key light and a tilt-shift macro lens with grain, so it looks a hand's width tall.
+
+It also carries the lessons that took many rounds of fixing: how wide a blend can be before a leg melts, how to press a belly patch onto a body, why a rim should be a rolled coil, why the near plane must stay away, and how to dress a set in depth so it never looks like a model on a plate.
+
+## One scene, any light, any size
+
+<p align="center"><img src="gallery/relight.jpg" width="960" alt="The floating balloon island three times: in studio light, in golden evening light and at night"></p>
+
+Relight any scene with one word, and render it as a PNG still up to 4K, or as an MP4, WebP or GIF loop in 16:9, square or a 9:16 reel. The same file plays live in the browser, as a full-window scene, as the hero of a [landing page](https://fournarin.github.io/claymation/pages/landing/) that blends into the page, or as a game.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A["your sentence"] --> B["shapes<br>(signed distance)"]
+  B --> C["sculpted mesh<br>lumps, dents, shadow"]
+  C --> D["clay material<br>set light, lens"]
+  D --> E["render and check<br>against the list"]
+  E -- "something is off" --> B
+  E -- "looks right" --> F["loop, still, page or game"]
+```
+
+The agent writes one small scene file using the kit in [`assets/lib`](skills/claymation/assets/lib), renders stills and a contact sheet of poses headless, looks at them, and goes back to fix what the checklist in [`SKILL.md`](skills/claymation/SKILL.md) catches: plastic shine, melted joins, a floating foot, a frame that is too empty.
 
 ## What is inside
 
@@ -57,7 +96,7 @@ skills/claymation/
   references/              shapes, motion, set-light-lens, web-and-games: detail it reads as needed
   assets/lib/              claykit.js (shapes, sculpting, materials, set, clock), claypost.js (lens),
                            claystage.js (one stage for the browser and the headless renderer)
-  assets/scenes/           starter.js and three worked scenes
+  assets/scenes/           starter.js and four worked scenes
   assets/games/pad-hop/    a complete game: pure rules, clay view, HTML input and HUD
   assets/pages/landing/    a landing page with a live clay hero that blends into the page
   assets/stage/            mountStage() for any page, and a full-window viewer
@@ -66,7 +105,7 @@ skills/claymation/
 
 ## Running the examples yourself
 
-The browser needs nothing installed. Serve the assets folder and open a page:
+The browser needs nothing installed. Open the [live demos](https://fournarin.github.io/claymation/), or serve the assets folder and open a page:
 
 ```bash
 cd skills/claymation/assets && npx serve .
@@ -75,7 +114,7 @@ cd skills/claymation/assets && npx serve .
 
 Add `?orbit` to look around, `?t=1.5` to hold a frame, and `?light=golden` (or `night`) to relight. Space pauses, and `s` saves a PNG.
 
-Headless rendering (what the agent uses to check its work) needs Node 20+ and ffmpeg:
+Headless rendering, which the agent uses to check its work, needs Node 20+ and ffmpeg:
 
 ```bash
 npm run setup                                   # three 0.162.0, headless-gl, pngjs
@@ -83,7 +122,13 @@ node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/breakf
 node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/lily-pond.js --webp --size square
 ```
 
-On Linux without a display, put `xvfb-run -a` in front. `npm run gallery` re-renders everything above.
+On Linux without a display, put `xvfb-run -a` in front. `npm run gallery` renders the gallery again, `npm run reel` the showreel and `npm run figures` the pictures above and the social preview.
+
+## Good to know
+
+- **headless-gl builds native code.** If it will not install on your machine (it can fail on some macOS setups or a brand-new Node), the agent says so and gives you the browser viewer to look at instead. Everything still works in the browser.
+- **three.js is pinned to 0.162.0**, the last release that runs on headless-gl's WebGL1. The pages load the same version.
+- **Sculpting runs on the CPU**, so a detailed scene takes a few seconds to build before the first frame.
 
 ## Tests
 
@@ -91,12 +136,8 @@ On Linux without a display, put `xvfb-run -a` in front. `npm run gallery` re-ren
 xvfb-run -a npm test
 ```
 
-The tests cover:
-
-- the game rules: determinism, every level solvable, and the autopilot surviving 40+ rows
-- the browser stage, run under a stand-in DOM with a real WebGL context: playing on twos, pause, held frames, reduced motion, resizing to tall screens, orbit, the game's input
-- the landing page's own script: matching the sky, playing only on screen, the pause button
+The tests cover the game rules (determinism, every level solvable, the autopilot surviving 40+ rows), the browser stage under a stand-in DOM with a real WebGL context (playing on twos, pause, held frames, reduced motion, tall screens, orbit, the game's input) and the landing page's own script (matching the sky, playing only on screen, the pause button).
 
 ## License
 
-MIT
+MIT. If claymation made you something you like, a star helps other people find it.

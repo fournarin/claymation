@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>claymation: stop-motion clay in three.js, live</title>
+  <meta name="description" content="Live demos of claymation, an agent skill that makes stop-motion clay scenes, loops, web pages and games in three.js.">
+  <meta property="og:image" content="gallery/social-preview.jpg">
+  <!-- The index of the GitHub Pages site. The workflow in .github/workflows/pages.yml puts it next to the skill's
+       assets folder, so every link here opens the same files the skill ships. -->
+  <style>
+    :root { --bg: #f3e6d4; --ink: #33291f; --soft: #6b5a49; --cream: #fffaf2; --lip: #dcc6a6; --red: #e5533d; --red-lip: #b83a28;
+            --round: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 500 17px/1.55 var(--round); }
+    a { color: inherit; }
+    main { max-width: 1080px; margin: 0 auto; padding: 48px 22px 64px; }
+    h1 { font-size: clamp(42px, 7vw, 72px); line-height: 1; letter-spacing: -.03em; margin: 0 0 12px; font-weight: 900; }
+    .lead { font-size: 20px; color: var(--soft); max-width: 44ch; margin: 0 0 26px; }
+    .btn { display: inline-block; padding: 13px 22px; border-radius: 999px; font-weight: 800; text-decoration: none; margin: 0 10px 12px 0; }
+    .btn.primary { background: var(--red); color: #fff; box-shadow: inset 0 2px 0 #fff4, 0 5px 0 var(--red-lip), 0 9px 18px #0002; }
+    .btn.quiet { background: var(--cream); box-shadow: inset 0 2px 0 #fff, 0 5px 0 var(--lip), 0 9px 18px #0001; }
+    .btn:active { transform: translateY(4px); }
+    .btn:focus-visible, .card a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+    h2 { font-size: 26px; margin: 46px 0 16px; font-weight: 900; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 22px; }
+    .card { background: var(--cream); border-radius: 26px; overflow: hidden; box-shadow: inset 0 3px 0 #fff, 0 7px 0 var(--lip), 0 14px 26px #0001; }
+    .card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #e8d6bd; }
+    .card div { padding: 16px 20px 18px; }
+    .card h3 { margin: 0 0 4px; font-size: 20px; font-weight: 900; }
+    .card p { margin: 0 0 10px; color: var(--soft); font-size: 15px; font-style: italic; }
+    .card nav a { font-weight: 800; margin-right: 14px; font-size: 15px; }
+    pre { background: var(--cream); border-radius: 18px; padding: 16px 20px; overflow-x: auto; box-shadow: inset 0 3px 0 #fff, 0 5px 0 var(--lip); font-size: 15px; }
+    footer { margin-top: 40px; color: var(--soft); font-size: 15px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>claymation</h1>
+  <p class="lead">An agent skill that turns a sentence into stop-motion clay: scenes, loops, web pages and games, all in three.js code. Everything below runs live in your browser.</p>
+  <a class="btn primary" href="games/pad-hop/">Play Pad Hop</a>
+  <a class="btn quiet" href="pages/landing/">See a landing page with a clay hero</a>
+  <a class="btn quiet" href="https://github.com/fournarin/claymation">Get the skill on GitHub</a>
+
+  <h2>Scenes</h2>
+  <p>Each opens in the viewer. In Orbit you can drag to look around the set. Space pauses, and <b>s</b> saves a PNG.</p>
+  <div class="grid">
+    <article class="card"><img src="gallery/lily-pond.webp" alt="A clay frog hopping between lily pads on a little clay pond" loading="lazy">
+      <div><h3>Lily pond</h3><p>"A frog hopping between lily pads on a little clay pond, stop-motion, seamless loop."</p>
+      <nav><a href="stage/?scene=../scenes/lily-pond.js">Open</a><a href="stage/?scene=../scenes/lily-pond.js&amp;light=golden">Golden hour</a><a href="stage/?scene=../scenes/lily-pond.js&amp;orbit">Orbit</a></nav></div></article>
+    <article class="card"><img src="gallery/breakfast.webp" alt="A clay breakfast on a wooden table: egg on toast, strawberries, a steaming mug, jam and daisies" loading="lazy">
+      <div><h3>Breakfast</h3><p>"A clay breakfast on a wooden table: fried egg on toast, strawberries, a mug of coffee with steam, jam and daisies."</p>
+      <nav><a href="stage/?scene=../scenes/breakfast.js">Open</a><a href="stage/?scene=../scenes/breakfast.js&amp;light=golden">Golden hour</a><a href="stage/?scene=../scenes/breakfast.js&amp;orbit">Orbit</a></nav></div></article>
+    <article class="card"><img src="gallery/balloon-hill.webp" alt="A clay hot-air balloon bobbing beside a floating island with a cottage and a tree" loading="lazy">
+      <div><h3>Balloon island</h3><p>"A hot-air balloon bobbing beside a little floating clay island with a cottage and a tree, birds and clouds drifting by."</p>
+      <nav><a href="stage/?scene=../scenes/balloon-hill.js">Open</a><a href="stage/?scene=../scenes/balloon-hill.js&amp;light=night">At night</a><a href="stage/?scene=../scenes/balloon-hill.js&amp;orbit">Orbit</a></nav></div></article>
+    <article class="card"><img src="gallery/snail-log.webp" alt="A clay snail on a mossy log among ferns and fallen leaves" loading="lazy">
+      <div><h3>Snail on a log</h3><p>"A clay snail on a mossy log in a little wood pokes out its eye stalks and looks around, then tucks them back."</p>
+      <nav><a href="stage/?scene=../scenes/snail-log.js">Open</a><a href="stage/?scene=../scenes/snail-log.js&amp;light=golden">Golden hour</a><a href="stage/?scene=../scenes/snail-log.js&amp;orbit">Orbit</a></nav></div></article>
+  </div>
+
+  <h2>Make your own</h2>
+  <pre><code>npx skills add fournarin/claymation</code></pre>
+  <p>Then ask your coding agent for something in clay, like <i>"a clay cat asleep on a windowsill while rain runs down the glass, as a 6 second loop."</i></p>
+  <footer>MIT licensed. Made with three.js 0.162. <a href="https://github.com/fournarin/claymation">github.com/fournarin/claymation</a></footer>
+</main>
+</body>
+</html>

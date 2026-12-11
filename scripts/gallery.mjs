@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Re-render the README gallery into gallery/: an animated WebP for every example, plus the
-// 1280x640 social preview image (upload it in the repository's settings).
+// Re-render the README gallery into gallery/: an animated WebP for every example. The showreel is
+// scripts/reel.mjs, and the explainer pictures and the social preview are scripts/figures.mjs.
 //   npm run gallery            (on Linux with no display: xvfb-run -a npm run gallery)
 //   npm run gallery -- lily-pond pad-hop   (only these)
 import { execFileSync } from 'node:child_process';
@@ -29,11 +29,6 @@ try {
     console.log(`\n${s.name}`);
     run('--webp', '--width', String(s.width || 640), '--out', path.join(tmp, s.name));
     fs.copyFileSync(path.join(tmp, `${s.name}.webp`), path.join(out, `${s.name}.webp`));
-  }
-  if (!only.length || only.includes('social')) {
-    console.log('\nsocial preview');
-    execFileSync(process.execPath, [path.join(skill, 'scripts/render.mjs'), path.join(skill, 'assets/scenes/lily-pond.js'), '--still', '0.3', '--size', '1280x640', '--out', path.join(tmp, 'social')], { stdio: 'inherit' });
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(tmp, 'social.png'), '-q:v', '3', path.join(out, 'social-preview.jpg')]);
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
