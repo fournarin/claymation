@@ -43,6 +43,7 @@ jobs:
           cp -r skills/claymation/assets/. _site/
           cp -r gallery _site/gallery
           cp site/index.html _site/index.html
+          node site/share.mjs _site
       - uses: actions/configure-pages@v5
         if: steps.pages.outputs.on == 'true'
       - uses: actions/upload-pages-artifact@v3
