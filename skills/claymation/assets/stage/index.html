@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clay stage</title>
+  <!-- Serve this folder over http (file:// blocks modules): npx serve .  or  python3 -m http.server
+       Then open  /stage/?scene=../scenes/lily-pond.js   Options: &t=1.5 (hold one frame)  &fps=8  &light=golden
+       &orbit (drag to look around)  &nolens  &ui=0 (hide the button). Keys: space pause, s save a PNG. -->
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+    } }
+  </script>
+  <style>
+    html, body { margin: 0; height: 100%; background: #ead2bd; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+    #note { position: fixed; inset: 0; display: grid; place-items: center; font: 500 15px/1.4 ui-rounded, system-ui, sans-serif;
+            color: #6b4e3d; letter-spacing: .02em; pointer-events: none; transition: opacity .4s; }
+    #play { position: fixed; right: 16px; bottom: 16px; width: 44px; height: 44px; border-radius: 50%; border: 0;
+            background: #fff8f0cc; color: #6b4e3d; font-size: 16px; cursor: pointer; opacity: .55; transition: opacity .2s; }
+    #play:hover, #play:focus-visible { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="note">Rolling the clay…</div>
+  <button id="play" type="button" aria-label="Pause" hidden>❚❚</button>
+  <script type="module">
+    import { mountStage } from './stage.js';
+    const q = new URLSearchParams(location.search);
+    mountStage({ scene: q.get('scene') || '../scenes/lily-pond.js', params: q,
+                 note: document.getElementById('note'), button: document.getElementById('play') })
+      .catch((e) => { document.getElementById('note').textContent = 'Could not load the scene: ' + e.message; console.error(e); });
+  </script>
+</body>
+</html>

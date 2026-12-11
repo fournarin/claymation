@@ -1,0 +1,104 @@
+# Shapes: modelling in clay
+
+Every clay piece starts as a signed distance function: `(x, y, z) => distance`, negative inside. You build one from primitives (`kit.sd`), combine them with operators (`kit.op`), and turn the result into a mesh with `kit.piece`. Units are world units. A character is about 1 tall and a set is about 6 wide, so think in "a hand-sized model is 1".
+
+## Primitives: `kit.sd`
+
+| Call | Shape |
+| --- | --- |
+| `sphere(cx, cy, cz, r)` | ball |
+| `ellipsoid(cx, cy, cz, rx, ry, rz)` | squashed or stretched ball. Most bodies, heads, leaves and pebbles |
+| `capsule(a, b, ra, rb = ra)` | a rolled coil from point `a` to point `b`, tapering from `ra` to `rb`. Limbs, beaks, stems, horns |
+| `box(cx, cy, cz, hx, hy, hz, r)` | rounded block (half sizes). Keep `r > 0`, because clay never has a sharp edge |
+| `torus(cx, cy, cz, R, r)` | donut lying flat in xz |
+| `cylinder(cx, cy, cz, radius, halfHeight, r)` | rounded puck standing on y. Plates, coins, stems, towers |
+| `cone(cx, cy, cz, rb, rt, h)` | rounded cone from the base at `cy` up `h`. Noses, beaks, spikes, tree tops |
+| `coil(points, r0, r1 = r0)` | a snake of clay along a path, tapering. Tails, rims, handles, ropes, hair strands, steam trails |
+| `spiral(cx, cy, cz, r0, r1, tube, gap = 0)` | flat spiral of rolled clay. Cinnamon rolls, snail shells, coiled mats, pot bases |
+
+## Operators: `kit.op`
+
+| Call | What it does |
+| --- | --- |
+| `union(...f)` | hard union: pieces touching with a visible seam |
+| `blend(k, ...f)` | pieces melted together, with the join smoothed over a width of `k` (a thumb-smoothed join) |
+| `carve(k, a, b)` | `a` with `b` scooped out, rolled edge `k`. Mouths, nostrils, holes, tool lines, veins, notches |
+| `intersect(a, b)` | keep only where both are. Cut a shape flat (`intersect(f, box)`), take a slice |
+| `skin(base, region, thickness, k)` | a patch pressed onto `base`, cut to `region`. Bellies, cheeks, stripes, icing, labels, a soil band |
+| `inflate(f, r)` | fatten every surface by `r` |
+| `move(f, dx, dy, dz)` | translate |
+| `rotateX/Y/Z(f, a)` | rotate about the origin (radians) |
+| `scale(f, sx, sy, sz)` | stretch about the origin |
+| `squash(f, sy, y0 = 0)` | volume-keeping squash or stretch about height `y0` |
+
+## Making the mesh
+
+```js
+const mesh = kit.piece(shape, [x0, y0, z0, x1, y1, z1], 0xd8453b, {
+  seed: 7,        // different per piece: lumps and dents differ, even on two copies of one shape
+  lumps: 1,       // uneven pressure all over (0 = none, 0.3 = smooth and careful, 1.5 = rough)
+  dents: 2,       // thumb presses
+  detail: 48,     // grid cells per world unit
+  floor: 0,       // local y of the ground, for the darkening where it meets the floor; null if it sits on nothing
+  material: {},   // options for kit.clay (below)
+  ao: 1,          // baked contact shading strength
+});
+```
+
+`kit.sculpt(shape, bounds, { detail, ao, aoReach, floor })` returns only the geometry, if you need it. `kit.handmade(shape, { seed, size, amount, dents, dentSize, bounds })` adds the lumps on its own.
+
+### The clay material: `kit.clay(colour, opts)`
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `detail` | 1 | depth of the finger marks (0 smooth, 2 rough) |
+| `prints` | 0.6 | how many fingerprints show (0 to 1) |
+| `scale` | 4 | marks per world unit. Lower it for small pieces seen close up, raise it for big ones seen from far away |
+| `boil` | 0.004 | how far the surface shifts between frames. 0 to switch it off |
+| `shine` | 0.35 | 0 is chalky new clay, 1 is clay handled warm and smooth (water, eyes' whites, glazed food) |
+| `tint` | 0.5 | how uneven the colour is |
+| `vertexColors` | false | must be `true` on a material you share between pieces, to keep the baked contact shading |
+
+The marks follow the piece's own coordinates, so they stay stuck to the piece as it moves. Pass a colour to `piece` and it makes a material for you. To share one material between many pieces, make it with `kit.clay(c, { vertexColors: true })`. Without `vertexColors` a piece silently loses its contact shading and looks flat.
+
+`kit.bead(colour, { gloss })` is the glossy material for eyes, buttons, berries and gems. `kit.eye(radius, { white, pupil, pupilSize })` returns a group with a clay white and a bead pupil, looking along +z. Its pupil is in `eye.userData.pupil`, so you can move it to make the eye look somewhere.
+
+### Long runs: `kit.strip(profile, length, opts)`
+
+Banks, roads, garden walls, kerbs, the edge of a table: anything long would need a huge sculpt grid. A strip sweeps a cross section along z instead.
+
+```js
+const profile = kit.roundedProfile(0.8, 0.25);           // [[x, y], ...] width 0.8, height 0.25, rolled top
+const geo = kit.strip(profile, 4, { start: -2, lumps: 0.025, size: 0.3, seed: 1, shade: 0.3, spacing: 0.04 });
+const bank = new THREE.Mesh(geo, kit.clay(0x9a7a58, { vertexColors: true }));
+bank.castShadow = bank.receiveShadow = true;
+```
+
+The geometry sits at its real z (from `start` to `start + length`), and the lumps follow world position. So strips laid end to end join with no seam, which is how pad-hop lays an endless bank as the camera travels. Mirror a strip for the other side with `mesh.scale.x = -1`. Write your own profile for other cross sections: draw from one bottom edge, over the top, to the other bottom edge.
+
+## Lessons (each one cost a round of fixing)
+
+1. **Blend width.** Keep `k` in `blend` smaller than the thinnest part being joined. With k = 0.2 on a leg of radius 0.08, the leg melts into a puddle. A quarter of the smaller piece is a good start.
+2. **Patches are skins.** A belly modelled as a separate ellipsoid half-buried in the body shows lumpy edges and z-fighting. Use `op.skin(body, region, 0.03 to 0.06)`, with the same `body` function as the base piece, and make it its own piece in its own colour. Thickness must be more than the base's lumps, or the base pokes through.
+3. **Cells across thin parts.** `detail` is cells per world unit. A part needs at least 4 cells across its thinnest width, so a whisker of radius 0.01 needs detail of about 200. Sculpt thin parts as their own small piece with high detail, not as part of a big low-detail piece.
+4. **Bounds hold the shape after every transform.** The mesh is cut off at the bounds. After `op.move`, `op.rotateY` or `op.scale`, check where the shape ended up and give it some air (about 0.05).
+5. **`op.scale` and `op.squash` work about the origin** (squash about `y0`). Model the shape at the origin, scale it, then move it. Otherwise it slides away as it scales. A path that should lie flat after `op.scale(f, 1, 0.45, 1)` must have its points' y divided by 0.45 first.
+6. **Rims are coils.** A cup rim, the edge of a pond or a pie crust looks hand-made as a rolled coil laid along the edge (`sd.coil` on a circle of points) and blended or placed on top. A torus looks machined.
+7. **Steam and smoke are separate puffs.** Use three to five small blobs along a wobbly path, each its own piece, moved on twos. Not one long smooth tube.
+8. **Repeat, don't re-sculpt.** For many copies (seeds on bread, flowers, pads, pebbles), sculpt two or three variants and `clone()` them, with a different rotation and scale each. Sculpting time and memory stay low, and the variety still reads.
+9. **One colour, one piece.** Two colours in one sculpt is impossible, by design. A red cap with white spots is a cap piece plus spot pieces. Real clay is made that way too.
+10. **Seams on purpose.** Where two different pieces meet (a head on a body of another colour, a hat), let them overlap a little so they press into each other. A visible gap reads as two separate objects.
+11. **Flat bottoms.** Anything that sits on the floor should be cut flat a little below 0 (`op.intersect(f, sd.box(...))` or let the floor hide it) and have `floor: 0` for its contact shading. A piece standing on another piece, or in the air, gets `floor: null`.
+12. **Big flat pieces get low detail.** A ground slab or a pond of 5 × 5 at detail 48 is a million samples and a heavy mesh. Use detail 20 to 30 and add surface interest with the material (`detail`, `scale`).
+
+## Recipes
+
+- **Face.** The head is an ellipsoid. Eyes are `kit.eye`, placed so they press slightly into the head, set a little apart and turned out a touch (`rotation.y = ±0.15`). The mouth is `op.carve(0.02, head, capsule)` along a smile curve. Cheeks are `op.skin` patches in pink. The nose is a small ball blended on.
+- **Character body.** An ellipsoid torso, with limbs as capsules blended in at `k` about a quarter of their radius. Feet are flattened ellipsoids, their own piece in their own colour. Put the group's origin at the feet, so that `kit.squash` squashes about the ground.
+- **Plants.** Leaves are ellipsoids cut flat with `op.intersect`, a vein carved in, and squashed. Stems are coils. Grass is a union of cones in one piece. Give each blade at least 0.04 across at the base and a rounded tip (top radius about 0.012). Thinner blades read as dark spikes, not clay. Trees are a trunk capsule plus three or four overlapping balls for the canopy.
+- **Water.** A flat, high-`shine` slab (`material: { shine: 0.75, scale: 2.5 }`) with pale stroke coils pressed onto the top as swirls. Ripples are thin torus rings that grow and fade on twos.
+- **Food.** Bread is a box blended with an ellipsoid, with the crumb as a skin of another colour on the cut face, `lumps: 1.4`. Fruit is a ball with pits carved in, a coil stem and a leaf piece. Fried egg white is a flattened blob with a high-shine yolk on top.
+- **Logs and branches.** A rounded cylinder turned on its side (`op.rotateZ(sd.cylinder(...), π/2)`) with bark grooves carved along it as coils, cut flat underneath. Press the cut end on as a pale skin with a darker spiral for the rings, and moss on top as a rough green skin (snail-log).
+- **Shells and swirls.** `sd.spiral` turned upright with `op.rotateX(f, π/2)` and thickened with `op.scale(f, 1, 1, 1.35)` is a snail shell. Lying flat, it is a cinnamon roll or a coiled mat.
+- **Buildings.** Walls are a rounded box. A gable roof is a rotated box cut flat with `intersect`. Windows and doors are carved holes with a thin coil frame and a coloured pane piece behind. Add a bead door knob.
+- **Striped or segmented objects (a balloon, a beach ball, an umbrella).** Split one shape into alternating slices by intersecting it with a function that is positive or negative by angle. Make one piece per colour, with the same base shape.
