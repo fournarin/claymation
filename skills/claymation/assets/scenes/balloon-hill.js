@@ -13,7 +13,7 @@ export const meta = {
 
 export function build({ THREE, kit, scene, camera, aspect }) {
   const { sd, op, piece } = kit;
-  const fit = (a) => kit.frame(camera, a, { target: [0, 2.25, 0], dir: [0, 0.22, 1], tallDir: [0, 0.2, 1], width: a >= 1 ? 6.6 : 4.8, height: 5.3, fov: 30, tallFov: 40 });
+  const fit = (a) => kit.frame(camera, a, { target: [0, 2.32, 0], dir: [0, 0.22, 1], tallDir: [0, 0.2, 1], width: a >= 1 ? 6.0 : 4.8, height: 4.95, fov: 30, tallFov: 40 });
   fit(aspect);
 
   // The whole hill is a floating island: lifted off the table on a hidden rod, with its soil and rocks
