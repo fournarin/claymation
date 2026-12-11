@@ -84,15 +84,15 @@ Read `references/shapes.md` before modelling anything non-trivial. The short ver
 You must look at what you made. Render a still and a contact sheet, and view them as images:
 
 ```bash
-cd <skill folder> && npm install            # once: three 0.162.0, gl (headless WebGL), pngjs
-xvfb-run -a node scripts/render.mjs path/to/scene.js --still 1.5 --out out/name   # drop xvfb-run on macOS/Windows
-xvfb-run -a node scripts/render.mjs path/to/scene.js --sheet 6 --out out/name     # 6 poses across the loop
-xvfb-run -a node scripts/render.mjs path/to/scene.js --stats                      # build time, meshes, triangles
+cd <skill folder> && npm install            # once: three 0.162.0, gl (headless WebGL), pngjs. Needs Node 22+
+node scripts/render.mjs path/to/scene.js --still 1.5 --out out/name   # no display needed, also on Linux
+node scripts/render.mjs path/to/scene.js --sheet 6 --out out/name     # 6 poses across the loop
+node scripts/render.mjs path/to/scene.js --stats                      # build time, meshes, triangles
 ```
 
 Then check every item of the checklist below. Crop and zoom into joins, eyes and edges with ImageMagick (`convert in.png -crop 400x300+600+200 +repage -scale 200% zoom.png`). Expect two or three rounds. The first render is never the one to deliver.
 
-If the headless renderer cannot run (no `gl` build for the platform, no display server), say so. Then deliver the browser viewer and ask the user to look: `assets/stage/index.html?scene=<url of the scene>`, served over http.
+If `gl` will not load and you are on npm 12 or newer, run `npm install-scripts approve gl` and then `npm rebuild gl` in the skill folder. If the headless renderer still cannot run (Node older than 22, or no `gl` build for the platform), say so. Then deliver the browser viewer and ask the user to look: `assets/stage/index.html?scene=<url of the scene>`, served over http.
 
 ### 5. Deliver
 

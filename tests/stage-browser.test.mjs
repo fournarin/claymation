@@ -1,6 +1,6 @@
 // Runs the browser page's stage.js under a stand-in DOM with a real (headless) WebGL context, so the page's
 // own code path is tested: loading a scene by URL, the frame clock, pause, resize, orbit and reduced motion.
-// Run with: xvfb-run -a node --test tests/
+// Run with: npm test (no display needed)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';

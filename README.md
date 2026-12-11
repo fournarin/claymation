@@ -114,7 +114,7 @@ cd skills/claymation/assets && npx serve .
 
 Add `?orbit` to look around, `?t=1.5` to hold a frame, and `?light=golden` (or `night`) to relight. Space pauses, and `s` saves a PNG.
 
-Headless rendering, which the agent uses to check its work, needs Node 20+ and ffmpeg:
+Headless rendering, which the agent uses to check its work, needs Node 22+ (ffmpeg too, for video). It needs no display or GPU:
 
 ```bash
 npm run setup                                   # three 0.162.0, headless-gl, pngjs
@@ -122,18 +122,18 @@ node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/breakf
 node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/lily-pond.js --webp --size square
 ```
 
-On Linux without a display, put `xvfb-run -a` in front. `npm run gallery` renders the gallery again, `npm run reel` the showreel and `npm run figures` the pictures above and the social preview.
+`npm run gallery` renders the gallery again, `npm run reel` the showreel and `npm run figures` the pictures above and the social preview.
 
 ## Good to know
 
-- **headless-gl builds native code.** If it will not install on your machine (it can fail on some macOS setups or a brand-new Node), the agent says so and gives you the browser viewer to look at instead. Everything still works in the browser.
+- **The renderer uses headless-gl 10** (a release candidate), which ships ready-made builds for Node 22, 24 and 26 on Linux, macOS and Windows. The older 8.x has none for Node 24 or newer. If it still will not load, the agent says so and gives you the browser viewer to look at instead. Everything still works in the browser.
 - **three.js is pinned to 0.162.0**, the last release that runs on headless-gl's WebGL1. The pages load the same version.
 - **Sculpting runs on the CPU**, so a detailed scene takes a few seconds to build before the first frame.
 
 ## Tests
 
 ```bash
-xvfb-run -a npm test
+npm test
 ```
 
 The tests cover the game rules (determinism, every level solvable, the autopilot surviving 40+ rows), the browser stage under a stand-in DOM with a real WebGL context (playing on twos, pause, held frames, reduced motion, tall screens, orbit, the game's input) and the landing page's own script (matching the sky, playing only on screen, the pause button).

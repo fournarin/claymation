@@ -5,9 +5,9 @@
 //                              [--size hd|fullhd|4k|square|post|reel|small|1280x720] [--seconds 4] [--fps 12]
 //                              [--light golden] [--nolens] [--grain 0] [--ss 2] [--stats]
 //
-// Needs Node 18+ and the packages in ../package.json (run `npm install` in the skill folder once). headless-gl
+// Needs Node 22+ and the packages in ../package.json (run `npm install` in the skill folder once). headless-gl
 // is WebGL1, so everything is pinned to three 0.162.0, the last release that still supports it; the browser
-// pages pin the same version. On Linux without a display, run it under xvfb-run. ffmpeg on PATH for
+// pages pin the same version. It needs no display: on Linux it renders on the CPU. ffmpeg on PATH for
 // --mp4, --webp and --gif.
 //
 // A scene is an ES module that exports `meta` and `build(ctx)`; see ../assets/scenes/ for worked examples.
@@ -25,7 +25,11 @@ const SIZES = { hd: [1280, 720], fullhd: [1920, 1080], '4k': [3840, 2160], squar
 
 globalThis.self = globalThis;
 const THREE = await import('three');
-const { default: createGL } = await import('gl');
+const NO_GL = 'Run `npm install` in the skill folder (Node 22 or newer). With npm 12, if gl still will not load, run\n'
+  + '`npm install-scripts approve gl` and then `npm rebuild gl` there. If it still fails, view the scene in the browser\n'
+  + 'instead: assets/stage/index.html?scene=<scene url>, served over http.';
+let createGL;
+try { ({ default: createGL } = await import('gl')); } catch (e) { console.error(`Could not load headless WebGL (gl): ${e.message}\n${NO_GL}`); process.exit(1); }
 const { PNG } = await import('pngjs');
 const { createStage, DEFAULT_META } = await import('../assets/lib/claystage.js');
 
@@ -44,8 +48,9 @@ const out = opt('out', path.join('out', path.basename(scenePath, '.js')));
 fs.mkdirSync(path.dirname(out), { recursive: true });
 
 const RW = W * ss, RH = H * ss;
-const gl = createGL(RW, RH, { preserveDrawingBuffer: true, antialias: false });
-if (!gl) { console.error('No WebGL context. On Linux without a display, run: xvfb-run -a node render.mjs ...'); process.exit(1); }
+let gl = null;
+try { gl = createGL(RW, RH, { preserveDrawingBuffer: true, antialias: false }); } catch (e) { console.error(`No WebGL context: ${e.message}`); }
+if (!gl) { console.error(`Could not make a WebGL context.\n${NO_GL}`); process.exit(1); }
 const canvas = { width: RW, height: RH, style: {}, addEventListener() {}, removeEventListener() {}, getContext: () => gl };
 const renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: false, powerPreference: 'high-performance' });
 renderer.setSize(RW, RH, false);

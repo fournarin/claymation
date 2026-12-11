@@ -509,8 +509,12 @@ export function claySet(scene, setOpts = {}) {
   const mat = clay(backdrop, { detail: 0.5, prints: 0.15, scale: 1.2, boil: 0.0015, shine: 0.1, tint: 0.35, wax: 0.3, vertexColors: true });
   const wall = new THREE.Mesh(geom, mat); wall.receiveShadow = true; root.add(wall);
   if (floor != null) {
-    const fm = new THREE.Mesh(new THREE.CircleGeometry(size * 0.62, 96).rotateX(-Math.PI / 2), clay(floor, { detail: 0.8, scale: 2.2, shine: 0.15 }));
-    fm.position.y = 0.002; fm.receiveShadow = true; root.add(fm);
+    // The mat lies a hair above the sweep. It must not boil (the jitter would push it under the sweep) and it
+    // is drawn with a polygon offset, because a 16-bit depth buffer cannot separate two surfaces this close.
+    const fmat = clay(floor, { detail: 0.8, scale: 2.2, shine: 0.15, boil: 0 });
+    Object.assign(fmat, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const fm = new THREE.Mesh(new THREE.CircleGeometry(size * 0.62, 96).rotateX(-Math.PI / 2), fmat);
+    fm.position.y = 0.004; fm.receiveShadow = true; root.add(fm);
   }
   const key = new THREE.DirectionalLight(0xffffff, 1);
   key.castShadow = true;
