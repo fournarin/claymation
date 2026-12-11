@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Cut the README showreel: a few seconds of each example with its prompt as a caption, one animated WebP.
-//   xvfb-run -a npm run reel          (writes gallery/reel.webp)
+//   npm run reel          (writes gallery/reel.webp)
 // Every clip is rendered by the skill's own renderer; this script only adds the caption and joins the clips.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

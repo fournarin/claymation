@@ -6,7 +6,7 @@
 //   3. the skill's own render: clay material, set light and macro lens
 // gallery/relight.jpg: one frame of the balloon island under three of the skill's lights.
 // gallery/social-preview.jpg: the 1280x640 card for link previews (upload it in the repository's settings).
-//   xvfb-run -a npm run figures
+//   npm run figures
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

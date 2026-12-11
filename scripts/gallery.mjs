@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Re-render the README gallery into gallery/: an animated WebP for every example. The showreel is
 // scripts/reel.mjs, and the explainer pictures and the social preview are scripts/figures.mjs.
-//   npm run gallery            (on Linux with no display: xvfb-run -a npm run gallery)
+//   npm run gallery
 //   npm run gallery -- lily-pond pad-hop   (only these)
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

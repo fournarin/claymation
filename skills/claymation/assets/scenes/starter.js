@@ -2,7 +2,7 @@
 // The starter: copy this file to begin a new scene. It has one of each kind of piece (a body with a patch
 // pressed on, bead eyes, a two-colour object, small cloned dots, a coil) and one move (a hop), so the material,
 // light and lens can be judged before anything else is built. Render it with:
-//   xvfb-run -a node scripts/render.mjs assets/scenes/starter.js --still 0.5
+//   node scripts/render.mjs assets/scenes/starter.js --still 0.5
 export const meta = { size: [1280, 720], seconds: 2, light: 'studio', set: { backdrop: 0xe9cdb4, size: 5 } };
 
 export function build({ THREE, kit, scene, camera, aspect }) {
