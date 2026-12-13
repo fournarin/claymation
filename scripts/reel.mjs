@@ -50,7 +50,7 @@ try {
   }
   const dst = path.join(root, 'gallery', 'reel.webp');
   sh('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(seq, 's%04d.png'),
-    '-c:v', 'libwebp_anim', '-quality', '86', '-compression_level', '6', '-loop', '0', dst]);
+    '-c:v', 'libwebp_anim', '-quality', '76', '-compression_level', '6', '-loop', '0', dst]);
   console.log(`${k} frames, ${(fs.statSync(dst).size / 1e6).toFixed(1)} MB -> ${dst}`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
