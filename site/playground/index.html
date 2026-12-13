@@ -67,6 +67,8 @@
     #veil.gone { opacity: 0; }
     #controls { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); flex-wrap: wrap; }
     #controls .icon { width: 36px; height: 36px; padding: 0; justify-content: center; font-size: 13px; }
+    #glb { height: 36px; padding: 0 12px; font-size: 13px; }
+    #glb[disabled] { opacity: .55; cursor: progress; }
     #scrub { flex: 1; min-width: 70px; accent-color: var(--red); }
     #clock { font: 600 12px var(--mono); color: var(--soft); min-width: 9.5ch; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     #controls select { padding-top: 7px; padding-bottom: 7px; }
@@ -140,6 +142,7 @@
         </select>
         <label class="toggle" title="Drag the preview to look around the set"><input type="checkbox" id="orbit"> Orbit</label>
         <button class="btn icon" id="snap" type="button" aria-label="Save a PNG of this frame" title="Save a PNG of this frame">⤓</button>
+        <button class="btn" id="glb" type="button" title="Download the scene as a 3D model (.glb) with its loop, for Blender, game engines and AR viewers">GLB</button>
         <button class="btn icon" id="full" type="button" aria-label="Full screen" title="Full screen">⛶</button>
       </div>
     </section>
