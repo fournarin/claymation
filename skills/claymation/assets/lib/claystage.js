@@ -3,6 +3,7 @@
 //
 //   const stage = await createStage(sceneModule, { renderer, width, height });
 //   stage.shoot(1.5);                     // pose the scene at 1.5 s and render that frame
+//   stage.pose(1.5);                      // pose it without rendering (to export a model)
 //   if (stage.step(dt)) { ... }           // advance real time; renders only when a new stop-motion frame is due
 //   stage.resize(w, h);                   // after the canvas changes size
 //
@@ -10,8 +11,12 @@
 // ctx holds { THREE, kit, scene, camera, set, renderer, aspect, width, height, headless, meta }.
 
 import * as THREE from 'three';
-import * as kit from './claykit.js';
+import * as claykit from './claykit.js';
+import * as claytext from './claytext.js';
 import { clayLens } from './claypost.js';
+
+// Scenes get the whole kit, letters and logos included, as ctx.kit.
+const kit = { ...claykit, ...claytext };
 
 export const DEFAULT_META = { size: [1280, 720], fps: 12, seconds: 4, loop: true, light: 'studio', set: {}, lens: {} };
 
@@ -35,15 +40,19 @@ export async function createStage(mod, { renderer, width, height, headless = fal
   const render = () => { if (lens) lens.render(clock.frame); else renderer.render(scene, camera); };
   const pose = () => { live.update?.(clock.t, clock.frame, clock); renderer.shadowMap.needsUpdate = true; };
 
+  const poseAt = (seconds) => {
+    const target = time(seconds);
+    if (!meta.loop) for (let f = Math.max(clock.frame + 1, 0); f < Math.round(target * clock.fps); f++) { clock.set(f / clock.fps); pose(); }
+    clock.set(target); pose();
+  };
+
   return {
     meta, scene, camera, set, clock, live, lens, ctx,
     // Pose and render the frame at `seconds` (wrapped into the loop when meta.loop). A scene with loop: false
     // is a simulation (a game, a physics toy), so every frame up to `seconds` is posed in order first.
-    shoot(seconds) {
-      const target = time(seconds);
-      if (!meta.loop) for (let f = Math.max(clock.frame + 1, 0); f < Math.round(target * clock.fps); f++) { clock.set(f / clock.fps); pose(); }
-      clock.set(target); pose(); render();
-    },
+    shoot(seconds) { poseAt(seconds); render(); },
+    // Pose the scene at `seconds` without rendering (to export a model, or to read where things are).
+    pose: poseAt,
     // Advance by dt real seconds. Returns true when a new frame was posed and rendered.
     step(dt) {
       if (!clock.tick(dt)) return false;

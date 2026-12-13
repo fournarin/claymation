@@ -77,6 +77,21 @@ bank.castShadow = bank.receiveShadow = true;
 
 The geometry sits at its real z (from `start` to `start + length`), and the lumps follow world position. So strips laid end to end join with no seam, which is how pad-hop lays an endless bank as the camera travels. Mirror a strip for the other side with `mesh.scale.x = -1`. Write your own profile for other cross sections: draw from one bottom edge, over the top, to the other bottom edge.
 
+## Words and logos: `kit.text`, `kit.logo`
+
+```js
+const word = kit.text('HELLO', [0xd8574a, 0xeea64a, 0x7fae58], { size: 0.8 });   // a Group, one mesh per letter
+word.children[1].position.y = 0.3;                                                 // the E hops
+const sign = kit.text('OPEN\nDAILY', 0xf4e9d6, { style: 'slab', size: 0.4, align: 'left' });
+const heart = kit.logo('M12 21C5 15 2 11 2 7.5A4.5 4.5 0 0 1 12 5a4.5 4.5 0 0 1 10 2.5C22 11 19 15 12 21z', 0xe8848f, { size: 0.6, depth: 0.22 });
+```
+
+- Styles: `coil` rolls each stroke from a snake of clay (the default, and the most clay-like), `slab` cuts the letter from a pressed sheet, `puffy` is a slab rounded right over. `weight` is the stroke radius as a share of the cap height (0.09 sturdy, 0.05 thin, 0.14 chunky).
+- Everything stands upright in the xy plane facing +z, base on y = 0. Each letter's origin is the middle of its foot, so `kit.hop` and `kit.squash` work on letters as on characters. To lay a word on the floor, turn the group: `rotation.x = -Math.PI / 2`.
+- Letters are hand-placed: each tilts and sits a little off the line (`wobble`, 0 for dead straight). Colours given as a list go to the letters in turn.
+- The font has A to Z, 0 to 9 and `. , ! ? ' " - + : / & # * ( )`; lower case is drawn as upper case. Anything else (Thai, a brand mark, a hand-lettered word) goes through `kit.logo`: the user converts it to an SVG path in any vector editor. Pass `fillRule: 'nonzero'` for text converted from a font if its letters come out with holes. Lines thinner than about 0.03 world units are too fine for clay: thicken them with `inflate`.
+- `kit.textShape` and `kit.logoShape` return the distance functions instead of meshes. Carve a cutter's hole with one (`clay-letters.js` cuts the heart out of a sheet of clay this way), or press a label onto a piece with `op.skin`.
+
 ## Lessons (each one cost a round of fixing)
 
 1. **Blend width.** Keep `k` in `blend` smaller than the thinnest part being joined. With k = 0.2 on a leg of radius 0.08, the leg melts into a puddle. A quarter of the smaller piece is a good start.
