@@ -21,6 +21,9 @@ const PAGES = [
   { file: 'stage/index.html', url: 'stage/', image: 'gallery/social-preview.jpg', badge: true,
     title: 'A stop-motion clay scene, live in three.js',
     desc: 'Made with claymation, an open-source agent skill that makes stop-motion clay scenes, web pages and games in three.js.' },
+  { file: 'playground/index.html', url: 'playground/', image: 'gallery/social-preview.jpg', badge: false,
+    title: 'claymation playground: edit a clay scene live',
+    desc: 'Change the code of a stop-motion clay scene and watch it re-sculpt in your browser, then share it as a link.' },
   { file: 'pages/landing/index.html', url: 'pages/landing/', image: 'gallery/social-preview.jpg', badge: true },
 ];
 

@@ -1,0 +1,372 @@
+// The playground: a code editor on the left, the scene on the right, re-sculpted when the code changes.
+//
+// The scene runs in preview.html inside an iframe, and every run gets a fresh iframe, so a run starts from a clean
+// WebGL context and a broken scene never takes the editor down with it. While a new run sculpts, the last good
+// one stays on screen; if the new code fails, it stays there and the error points at the line.
+//
+// Sharing: the code lives in the page's URL, deflated and base64url-encoded after #code=, so a link is the whole
+// scene and nothing is stored on a server. A demo that hasn't been edited is just #example=lily-pond.
+import {
+  EditorView, basicSetup, keymap, EditorState, Compartment, indentWithTab, javascript,
+  HighlightStyle, syntaxHighlighting, setDiagnostics, tags as t,
+} from './vendor/codemirror.js';
+import { pack, unpack } from './link.js';
+
+const $ = (id) => document.getElementById(id);
+const EXAMPLES = ['starter', 'lily-pond', 'breakfast', 'balloon-hill', 'snail-log'];
+const store = {
+  get: (k, d = null) => { try { return localStorage.getItem('claymation.playground.' + k) ?? d; } catch { return d; } },
+  set: (k, v) => { try { localStorage.setItem('claymation.playground.' + k, v); } catch { /* private mode */ } },
+};
+const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+$('run-key').textContent = mac ? '⌘ ↵' : 'Ctrl ↵';
+
+// ---------------------------------------------------------------------------------------------------------------
+// Links: the scene in the URL hash (see link.js).
+
+const sources = {};   // example name -> its text, as fetched
+async function example(name) {
+  if (!sources[name]) {
+    const res = await fetch(`../scenes/${name}.js`);
+    if (!res.ok) throw new Error(`could not fetch the ${name} scene (${res.status})`);
+    sources[name] = await res.text();
+  }
+  return sources[name];
+}
+const exampleOf = (code) => EXAMPLES.find((n) => sources[n] === code) || '';
+
+// What the hash asks for: { code, example, light, orbit }. Falls back to the last draft, then to the starter.
+async function fromHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const view = { light: h.get('light') || '', orbit: h.has('orbit') };
+  try {
+    if (h.get('code')) return { ...view, code: await unpack(h.get('code')) };
+    if (EXAMPLES.includes(h.get('example'))) return { ...view, code: await example(h.get('example')) };
+  } catch (err) {
+    toast('That link did not open: ' + err.message);
+  }
+  const draft = store.get('draft');
+  if (draft) return { ...view, code: draft };
+  return { ...view, code: await example('starter') };
+}
+
+async function linkFor(code) {
+  const h = new URLSearchParams();
+  const name = exampleOf(code);
+  if (name) h.set('example', name); else h.set('code', await pack(code));
+  if ($('light').value) h.set('light', $('light').value);
+  if ($('orbit').checked) h.set('orbit', '');
+  return '#' + h.toString().replace(/orbit=(&|$)/, 'orbit$1');
+}
+async function saveLink() {
+  const hash = await linkFor(doc());
+  if (hash !== location.hash) history.replaceState(null, '', hash);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The editor.
+
+const clayHighlight = HighlightStyle.define([
+  { tag: t.keyword, color: '#b83a28', fontWeight: '600' },
+  { tag: [t.definitionKeyword, t.moduleKeyword, t.controlKeyword], color: '#b83a28', fontWeight: '600' },
+  { tag: [t.string, t.special(t.string)], color: '#4f7a3a' },
+  { tag: [t.number, t.bool, t.null], color: '#2e6c8e' },
+  { tag: t.comment, color: '#9c8a75', fontStyle: 'italic' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: '#7a4a9e' },
+  { tag: t.definition(t.variableName), color: '#33291f', fontWeight: '600' },
+  { tag: t.propertyName, color: '#5b4632' },
+  { tag: [t.operator, t.punctuation, t.bracket], color: '#7d6a56' },
+]);
+
+const auto = $('auto');
+auto.checked = store.get('auto', '1') === '1';
+auto.onchange = () => { store.set('auto', auto.checked ? '1' : '0'); if (auto.checked && doc() !== lastRun) schedule(); };
+
+let timer = 0, draftTimer = 0;
+const schedule = () => { clearTimeout(timer); timer = setTimeout(run, 1000); };
+const runKeys = keymap.of([
+  { key: 'Mod-Enter', run: () => { run(); return true; } },
+  { key: 'Mod-s', run: () => { run(); return true; } },
+  indentWithTab,
+]);
+
+const view = new EditorView({
+  parent: $('editor'),
+  state: EditorState.create({
+    doc: '',
+    extensions: [
+      runKeys, basicSetup, javascript(), syntaxHighlighting(clayHighlight), EditorState.tabSize.of(2),
+      EditorView.contentAttributes.of({ 'aria-label': 'Scene code' }),
+      EditorView.updateListener.of((u) => {
+        if (!u.docChanged || loading) return;
+        clearTimeout(draftTimer);
+        draftTimer = setTimeout(() => store.set('draft', doc()), 300);
+        $('example').value = exampleOf(doc());
+        view.dispatch(setDiagnostics(view.state, []));
+        if (auto.checked) schedule();
+      }),
+    ],
+  }),
+});
+const doc = () => view.state.doc.toString();
+let loading = false;
+function load(code) {
+  loading = true;
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code }, selection: { anchor: 0 }, scrollIntoView: true });
+  loading = false;
+  $('example').value = exampleOf(code);
+}
+
+// Mark the line an error came from and bring it into view.
+function pointAt(line, col, message) {
+  if (!line || line > view.state.doc.lines) return;
+  const l = view.state.doc.line(line);
+  const from = Math.min(l.to, l.from + Math.max(0, (col || 1) - 1));
+  const to = from < l.to ? l.to : Math.min(view.state.doc.length, from + 1);
+  view.dispatch(setDiagnostics(view.state, [{ from, to, severity: 'error', message }]));
+  view.dispatch({ effects: EditorView.scrollIntoView(from, { y: 'center' }) });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Status line and console strip.
+
+function status(kind, message, where = null) {
+  const box = $('status');
+  box.className = kind;
+  box.querySelector('.msg').textContent = message;
+  box.querySelector('.msg').title = message;
+  box.querySelector('.where')?.remove();
+  if (where?.line) {
+    const b = document.createElement('button');
+    b.className = 'where'; b.type = 'button'; b.textContent = `line ${where.line}`;
+    b.onclick = () => { const l = view.state.doc.line(where.line); view.dispatch({ selection: { anchor: l.from }, scrollIntoView: true }); view.focus(); };
+    box.querySelector('.msg').after(b);
+  }
+}
+let logCount = 0;
+function log(level, text) {
+  const line = document.createElement('div');
+  line.className = level; line.textContent = text;
+  $('logs').append(line);
+  if ($('logs').childElementCount > 200) $('logs').firstChild.remove();
+  $('logs').scrollTop = $('logs').scrollHeight;
+  logCount++;
+  $('logs-toggle').textContent = `Console (${logCount})`;
+}
+function clearLogs() { $('logs').textContent = ''; logCount = 0; $('logs-toggle').textContent = 'Console'; }
+$('logs-toggle').onclick = () => {
+  const open = $('logs').hidden;
+  $('logs').hidden = !open;
+  $('logs-toggle').setAttribute('aria-expanded', String(open));
+};
+
+let toastTimer = 0;
+function toast(text, ms = 2600) {
+  const el = $('toast');
+  el.textContent = text; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Running a scene.
+
+const box = $('stagebox');
+let frame = null;        // the iframe on screen
+let stage = null;        // its stage (from stage.js)
+let meta = null;
+let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lastRun = null, runId = 0;
+
+function params() {
+  const q = new URLSearchParams({ ui: '0' });
+  if ($('light').value) q.set('light', $('light').value);
+  if ($('orbit').checked) q.set('orbit', '');
+  return q.toString();
+}
+
+function run() {
+  clearTimeout(timer);
+  const id = ++runId, code = doc();
+  lastRun = code;
+  status('busy', 'Sculpting…');
+  if (!frame) $('veil').classList.remove('gone');
+  clearLogs();
+  view.dispatch(setDiagnostics(view.state, []));
+  saveLink();
+
+  const next = document.createElement('iframe');
+  next.title = 'Scene preview';
+  next.style.opacity = '0';
+  next.src = 'preview.html';
+  box.append(next);
+
+  const drop = () => { next.remove(); };
+  const failed = (message, where = {}) => {
+    if (id !== runId) return drop();
+    status('error', message, where);
+    pointAt(where.line, where.col, message);
+    $('veil').classList.add('gone');
+    drop();
+  };
+
+  next.onload = async () => {
+    if (id !== runId) return drop();
+    const api = next.contentWindow.claymation;
+    if (!api) return failed('The preview could not load three.js. Check your connection and run again.');
+    let mounted = false;
+    const s = await api.run(code, {
+      params: params(),
+      onReport: (r) => {
+        if (r.type === 'log') return log(r.level, r.message);
+        if (r.type === 'error' && !mounted) return failed(r.message, r);
+        if (r.type === 'error') {   // an error from update() once the scene is on screen: it holds its frame
+          if (next !== frame) return;
+          playing = false; label();
+          status('error', r.message, r);
+          pointAt(r.line, r.col, r.message);
+          log('error', r.message + (r.line ? ` (line ${r.line})` : ''));
+          return;
+        }
+        if (r.type === 'ready') {
+          mounted = true;
+          meta = r.meta;
+          const kind = meta.loop ? `${meta.seconds} s loop` : `${meta.seconds} s`;
+          status('', `${kind} at ${meta.fps} fps · sculpted in ${(r.ms / 1000).toFixed(1)} s`);
+        }
+      },
+    });
+    if (id !== runId || !s) { if (s) s.dispose(); return drop(); }
+    // Swap: the new scene fades in over the old one, then the old iframe goes.
+    const old = frame;
+    frame = next; stage = s;
+    $('scrub').max = String(meta.seconds || 1);
+    if (!playing) { stage.pause(); stage.shoot(Number($('scrub').value) % (meta.seconds || 1)); }
+    label();
+    next.style.transition = 'opacity .25s';
+    requestAnimationFrame(() => { next.style.opacity = '1'; });
+    $('veil').classList.add('gone');
+    setTimeout(() => { if (old) { try { old.contentWindow.claymation?.stage?.dispose(); } catch { /* gone */ } old.remove(); } }, 300);
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Preview controls.
+
+function label() { $('play').textContent = playing ? '❚❚' : '▶'; $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
+$('play').onclick = () => {
+  if (!stage) return;
+  playing = !playing;
+  playing ? stage.play() : stage.pause();
+  label();
+};
+$('scrub').oninput = () => {
+  if (!stage) return;
+  if (playing) { playing = false; stage.pause(); label(); }
+  stage.shoot(Number($('scrub').value));
+};
+// Keep the scrubber and clock in step with the scene.
+(function tick() {
+  requestAnimationFrame(tick);
+  if (!stage) return;
+  const c = stage.clock;
+  if (playing && document.activeElement !== $('scrub')) $('scrub').value = String(c.t);
+  $('clock').textContent = `${c.t.toFixed(2)}s f${Math.max(0, c.frame)}`;
+})();
+
+// Light changes in place: the set's lights are swapped and the frame redrawn, with no re-sculpt.
+$('light').onchange = () => {
+  if (stage) {
+    stage.set.setLight($('light').value || meta.light);
+    stage.renderer.toneMappingExposure = stage.set.exposure;
+    stage.renderer.shadowMap.needsUpdate = true;
+    stage.redraw();
+  }
+  saveLink();
+};
+$('orbit').onchange = () => run();
+
+$('snap').onclick = () => {
+  if (!stage) return;
+  stage.redraw();
+  stage.renderer.domElement.toBlob((b) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = `${exampleOf(doc()) || 'clay'}-${stage.clock.frame}.png`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+};
+if (!box.requestFullscreen) $('full').hidden = true;
+$('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen());
+
+// ---------------------------------------------------------------------------------------------------------------
+// Top bar.
+
+$('run').onclick = run;
+addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'Enter' || e.key === 's')) { e.preventDefault(); run(); }
+});
+
+$('example').onchange = async () => {
+  const name = $('example').value;
+  const current = doc();
+  if (!exampleOf(current) && current.trim() && !confirm(`Replace your code with the ${$('example').selectedOptions[0].text} scene? Your edits are not saved anywhere else.`)) {
+    $('example').value = '';
+    return;
+  }
+  try { load(await example(name)); run(); } catch (err) { toast(err.message); }
+};
+
+$('share').onclick = async () => {
+  await saveLink();
+  const url = location.href;
+  try {
+    await navigator.clipboard.writeText(url);
+    toast(url.length > 8000 ? `Link copied (${(url.length / 1024).toFixed(0)} KB long: some chat apps cut links this size).` : 'Link copied. Whoever opens it gets this exact scene.', 3200);
+  } catch {
+    toast('Copy the link from the address bar: it holds the whole scene.', 3200);
+  }
+};
+
+$('download').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([doc()], { type: 'text/javascript' }));
+  a.download = `${exampleOf(doc()) || 'my-scene'}.js`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+// The splitter between editor and preview: drag it, or focus it and use the arrow keys.
+const split = (pct) => {
+  pct = Math.min(75, Math.max(25, pct));
+  document.documentElement.style.setProperty('--split', pct + '%');
+  store.set('split', String(pct));
+};
+if (store.get('split')) split(Number(store.get('split')));
+$('splitter').onpointerdown = (e) => {
+  const s = $('splitter'), work = $('work').getBoundingClientRect();
+  s.setPointerCapture(e.pointerId); s.classList.add('drag');
+  box.style.pointerEvents = 'none';   // the iframe would swallow the drag
+  s.onpointermove = (m) => split(((m.clientX - work.left - 14) / (work.width - 28)) * 100);
+  s.onpointerup = () => { s.onpointermove = null; s.classList.remove('drag'); box.style.pointerEvents = ''; };
+};
+$('splitter').onkeydown = (e) => {
+  const now = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--split')) || 50;
+  if (e.key === 'ArrowLeft') split(now - 4);
+  if (e.key === 'ArrowRight') split(now + 4);
+};
+
+// Opening a different link (pasted into the address bar, or the back button) loads that scene.
+addEventListener('hashchange', async () => {
+  if (location.hash === (await linkFor(doc()))) return;
+  const want = await fromHash();
+  $('light').value = want.light; $('orbit').checked = want.orbit;
+  load(want.code); run();
+});
+
+// Start.
+Promise.all(EXAMPLES.map((n) => example(n).catch(() => null))).then(async () => {
+  const want = await fromHash();
+  $('light').value = ['studio', 'morning', 'golden', 'overcast', 'night'].includes(want.light) ? want.light : '';
+  $('orbit').checked = want.orbit;
+  load(want.code);
+  run();
+});
