@@ -8,6 +8,7 @@ An agent skill for Claude Code, Codex, Cursor and other coding agents. All three
 <a href="skills/claymation/SKILL.md"><img src="https://img.shields.io/badge/Agent%20Skill-SKILL.md-5f8c38" alt="Agent Skill"></a>
 <a href="#install"><img src="https://img.shields.io/badge/install-npx%20skills%20add-e5533d" alt="Install with npx skills add"></a>
 <a href="https://github.com/fournarin/claymation/actions/workflows/test.yml"><img src="https://github.com/fournarin/claymation/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
+<a href="https://www.npmjs.com/package/claymation"><img src="https://img.shields.io/npm/v/claymation?color=c2703d" alt="npm"></a>
 <a href="https://threejs.org"><img src="https://img.shields.io/badge/three.js-0.162-33291f" alt="three.js 0.162"></a>
 </p>
 
@@ -15,6 +16,7 @@ An agent skill for Claude Code, Codex, Cursor and other coding agents. All three
 
 <p align="center">
 <a href="https://fournarin.github.io/claymation/games/pad-hop/"><b>Play Pad Hop in your browser</b></a> &nbsp;·&nbsp;
+<a href="https://fournarin.github.io/claymation/playground/">Sculpt in the playground</a> &nbsp;·&nbsp;
 <a href="https://fournarin.github.io/claymation/">All live demos</a> &nbsp;·&nbsp;
 <a href="#install">Install</a> &nbsp;·&nbsp;
 <a href="#gallery">Gallery</a> &nbsp;·&nbsp;
@@ -107,6 +109,10 @@ flowchart LR
 ```
 
 The agent writes one small scene file using the kit in [`assets/lib`](skills/claymation/assets/lib), renders stills and a contact sheet of poses headless, looks at them, and goes back to fix what the checklist in [`SKILL.md`](skills/claymation/SKILL.md) catches: plastic shine, melted joins, a floating foot, a frame that is too empty.
+
+Want to see it work, misses included? [`evals/`](evals/README.md) has ten prompts run from scratch the way a new user would, with every round, the final frames, the time each took and what went wrong. The fixes for what it found are in [1.2.0](CHANGELOG.md).
+
+To try the kit without an agent, open the [playground](https://fournarin.github.io/claymation/playground/): edit a scene on the left, watch it re-sculpt on the right, and share it as a link.
 
 ## What is inside
 
