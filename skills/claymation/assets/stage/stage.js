@@ -65,7 +65,9 @@ export async function mountStage({ scene, canvas, params = new URLSearchParams()
   let last = performance.now(), raf = 0, drawnAt = 0, late = [];
   const loop = (now) => {
     raf = requestAnimationFrame(loop);
-    const dt = Math.min((now - last) / 1000, 0.25); last = now;   // a background tab must not jump ahead
+    // A background tab must not jump ahead, and time never runs backwards: after a long sculpt the first frame's
+    // timestamp can be older than the moment sculpting finished.
+    const dt = Math.min(Math.max(0, now - last) / 1000, 0.25); last = now;
     if (drawnAt) {
       if (!document.hidden && now - drawnAt < 1000) late.push(now - drawnAt > 45);
       drawnAt = 0;
