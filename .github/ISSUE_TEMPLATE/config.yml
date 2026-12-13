@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Show what you made
+    url: https://github.com/fournarin/claymation/issues/4
+    about: Post a still, a loop or a link in the showcase thread.
+  - name: Questions and chat
+    url: https://github.com/fournarin/claymation/discussions
+    about: Ask how to do something, or share work in progress.

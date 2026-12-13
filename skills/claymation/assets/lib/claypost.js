@@ -20,14 +20,15 @@ const TILT = {
       float d = max(abs(vUv.y - uFocus) - uBand, 0.0);
       float r = clamp(d * 4.0, 0.0, 1.0) * uBlur;
       vec2 stp = uDir / uRes * r * (uRes.y / 720.0) * 0.75;
-      vec4 sum = texture2D(tDiffuse, vUv) * 0.1964825501511404;
-      sum += texture2D(tDiffuse, vUv + stp * 1.411764705882353) * 0.2969069646728344;
-      sum += texture2D(tDiffuse, vUv - stp * 1.411764705882353) * 0.2969069646728344;
-      sum += texture2D(tDiffuse, vUv + stp * 3.2941176470588234) * 0.09447039785044732;
-      sum += texture2D(tDiffuse, vUv - stp * 3.2941176470588234) * 0.09447039785044732;
-      sum += texture2D(tDiffuse, vUv + stp * 5.176470588235294) * 0.010381362401148057;
-      sum += texture2D(tDiffuse, vUv - stp * 5.176470588235294) * 0.010381362401148057;
-      gl_FragColor = sum;
+      // A Gaussian (sigma 1.95 steps, reaching 5.2 steps) taken in 17 taps. With fewer, wider taps a small bright
+      // spot in the blurred band, such as the highlight on a bead eye, breaks up into a grid of dots.
+      vec4 sum = vec4(0.0); float wsum = 0.0;
+      for (int i = -8; i <= 8; i++) {
+        float x = float(i) * 0.65;
+        float w = exp(-x * x / 7.605);
+        sum += texture2D(tDiffuse, vUv + stp * x) * w; wsum += w;
+      }
+      gl_FragColor = sum / wsum;
     }`,
 };
 

@@ -7,6 +7,7 @@ An agent skill for Claude Code, Codex, Cursor and other coding agents. All three
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-c2703d" alt="MIT license"></a>
 <a href="skills/claymation/SKILL.md"><img src="https://img.shields.io/badge/Agent%20Skill-SKILL.md-5f8c38" alt="Agent Skill"></a>
 <a href="#install"><img src="https://img.shields.io/badge/install-npx%20skills%20add-e5533d" alt="Install with npx skills add"></a>
+<a href="https://github.com/fournarin/claymation/actions/workflows/test.yml"><img src="https://github.com/fournarin/claymation/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
 <a href="https://threejs.org"><img src="https://img.shields.io/badge/three.js-0.162-33291f" alt="three.js 0.162"></a>
 </p>
 
@@ -74,6 +75,23 @@ It also carries the lessons that took many rounds of fixing: how wide a blend ca
 
 Relight any scene with one word, and render it as a PNG still up to 4K, or as an MP4, WebP or GIF loop in 16:9, square or a 9:16 reel. The same file plays live in the browser, as a full-window scene, as the hero of a [landing page](https://fournarin.github.io/claymation/pages/landing/) that blends into the page, or as a game.
 
+## What it is good for
+
+- **A hero for a landing page** that plays live, blends into the page colour, pauses off screen and holds still for reduced motion. See the [landing page demo](https://fournarin.github.io/claymation/pages/landing/).
+- **Loops for social posts and reels**: 9:16, square or 4:5, rendered to MP4 or WebP from the same file.
+- **Small browser games** with a handmade look, like [Pad Hop](https://fournarin.github.io/claymation/games/pad-hop/). The rules stay in a plain module you can test.
+- **A mascot or product as a plasticine figure**, as a still up to 4K in any light.
+
+## Why code, and not a video model
+
+| | claymation | AI image or video |
+| --- | --- | --- |
+| Change one thing | Edit a line, render again. Everything else stays put. | Prompt again and hope the rest holds. |
+| Loops | Close exactly, by construction. | Usually a visible jump. |
+| Size and shape | Any size up to 4K, any aspect, from one file. | Fixed by the model. |
+| On a web page | Runs live: the examples are 0.4 to 1 M triangles. | A video file. |
+| Cost | Free, runs on a laptop CPU. | Per generation. |
+
 ## How it works
 
 ```mermaid
@@ -136,7 +154,11 @@ node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/lily-p
 npm test
 ```
 
-The tests cover the game rules (determinism, every level solvable, the autopilot surviving 40+ rows), the browser stage under a stand-in DOM with a real WebGL context (playing on twos, pause, held frames, reduced motion, tall screens, orbit, the game's input) and the landing page's own script (matching the sky, playing only on screen, the pause button).
+The tests cover sculpting (every piece comes out as a closed mesh, even where its bounds cut it), the game rules (determinism, every level solvable, the autopilot surviving 40+ rows), the browser stage under a stand-in DOM with a real WebGL context (playing on twos, pause, held frames, reduced motion, tall screens, orbit, the game's input) and the landing page's own script (matching the sky, playing only on screen, the pause button).
+
+## Contributing
+
+New scenes, fixes and ideas are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and what to check before a PR, and there are a few [good first issues](https://github.com/fournarin/claymation/labels/good%20first%20issue).
 
 ## License
 

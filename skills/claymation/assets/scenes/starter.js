@@ -3,7 +3,10 @@
 // pressed on, bead eyes, a two-colour object, small cloned dots, a coil) and one move (a hop), so the material,
 // light and lens can be judged before anything else is built. Render it with:
 //   node scripts/render.mjs assets/scenes/starter.js --still 0.5
-export const meta = { size: [1280, 720], seconds: 2, light: 'studio', set: { backdrop: 0xe9cdb4, size: 5 } };
+export const meta = {
+  size: [1280, 720], seconds: 2, light: 'studio', set: { backdrop: 0xe9cdb4, size: 5 },
+  lens: { focus: 0.52, band: 0.24 },                // a wide sharp band: the bird's head stays in it at the top of the hop
+};
 
 export function build({ THREE, kit, scene, camera, aspect }) {
   const { sd, op, piece, eye } = kit;
@@ -28,15 +31,24 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   const mush = new THREE.Group(); mush.add(cap, stem);
   for (let i = 0; i < 5; i++) {
     const a = i * 1.3 + 0.4, dot = piece(sd.ellipsoid(0, 0, 0, 0.07, 0.03, 0.07), [-0.1, -0.05, -0.1, 0.1, 0.05, 0.1], 0xf8f0e0, { seed: 20 + i, lumps: 0.5, dents: 0 });
-    dot.position.set(Math.cos(a) * 0.22, 0.9 - 0.02 * (i % 2), Math.sin(a) * 0.22); dot.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); mush.add(dot);
+    // Press each dot into the cap: sit it on the cap's curve (an ellipsoid 0.42 wide, 0.3 tall) a little sunk in,
+    // tilted to follow the slope, so none of them hovers.
+    const r = 0.2 + 0.03 * (i % 2), capY = 0.62 + 0.3 * Math.sqrt(1 - (r / 0.42) ** 2), tilt = Math.atan(0.3 * r / (0.42 * 0.42 * Math.sqrt(1 - (r / 0.42) ** 2)));
+    dot.position.set(Math.cos(a) * r, capY - 0.014, Math.sin(a) * r); dot.rotation.set(Math.sin(a) * tilt, 0, -Math.cos(a) * tilt); mush.add(dot);
   }
   mush.position.set(-1.55, 0, -0.2); mush.rotation.y = 0.3; scene.add(mush);
 
   const pebble = piece(sd.ellipsoid(0, 0.12, 0, 0.3, 0.14, 0.22), [-0.4, -0.05, -0.3, 0.4, 0.3, 0.3], 0x9a8f86, { seed: 9 });
-  pebble.position.set(1.4, 0, 0.5); scene.add(pebble);
-  const pts = []; for (let i = 0; i <= 14; i++) { const a = i * 0.55; pts.push([Math.cos(a) * (0.32 - i * 0.012), 0.08 + i * 0.035, Math.sin(a) * (0.32 - i * 0.012)]); }
-  const snail = piece(sd.coil(pts, 0.085, 0.05), [-0.45, -0.05, -0.45, 0.45, 0.7, 0.45], 0x8fc46a, { seed: 10 });
-  snail.position.set(1.55, 0, -0.6); scene.add(snail);
+  pebble.position.set(1.15, 0, 0.55); scene.add(pebble);
+  // A snail shell: a coil rolled up on itself, standing on its edge so the spiral faces the camera. The tube
+  // thins as it winds inward, and the bounds cut it flat where it rests on the floor.
+  const pts = [];
+  for (let i = 0; i <= 26; i++) {
+    const a = i * 0.42, r = 0.27 * (1 - i / 34);
+    pts.push([Math.cos(a) * r, 0.36 + Math.sin(a) * r, i * 0.006]);
+  }
+  const snail = piece(sd.coil(pts, 0.12, 0.045), [-0.45, 0, -0.18, 0.45, 0.72, 0.32], 0xc98a4b, { seed: 10, lumps: 0.7 });
+  snail.position.set(1.75, -0.04, -0.25); snail.rotation.y = -0.5; scene.add(snail);
 
   return {
     resize: fit,

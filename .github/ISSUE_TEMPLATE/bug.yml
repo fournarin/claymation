@@ -1,0 +1,28 @@
+name: Something looks wrong or breaks
+description: A render that looks off, an error, or a page that won't load.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got. A render or a screenshot helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: scene
+    attributes:
+      label: Scene or prompt
+      description: The scene file (or the part that matters), or the sentence you gave your agent.
+      render: js
+  - type: input
+    id: env
+    attributes:
+      label: Setup
+      description: OS, Node version, and the agent if one was involved.
+      placeholder: macOS 15, Node 24, Claude Code
+  - type: textarea
+    id: log
+    attributes:
+      label: Error output
+      render: text
