@@ -12,7 +12,7 @@ The stage builds this for you from `meta.set` and `meta.light`. It is a sweep ba
 | `sweep` | `true` | `false` for a flat floor only |
 | `back` | `size × 0.45` | how far back the floor runs before it curves up |
 | `shadowSize` | `size × 0.7` | half-width of the shadow box. Raise it if shadows cut off at the edge of a big set; lower it for crisper shadows on a small one |
-| `pool` | 1 | strength of the pool of light on the sweep behind the subject, falling off to darker edges as a studio lamp throws on paper. 0 for an evenly lit backdrop. It is gentler at night |
+| `pool` | 1 | strength of the pool of light on the sweep behind the subject, falling off to darker edges as a studio lamp throws on paper. 0 for an evenly lit backdrop. It is gentler at night and in the rain |
 
 Inside `build`, `ctx.set` has `{ root, key, fill, rim, backdrop, exposure, setLight(name) }`. You can hide the backdrop for an outdoor scene (`set.backdrop.visible = false`, then a `scene.background` colour and `scene.fog` in the same colour). You can move `set.root` to carry the lights and the shadow box along with a travelling camera, as pad-hop does.
 
@@ -45,6 +45,7 @@ Pick the backdrop colour from the subject's world, desaturated: a pale sky blue 
 | `morning` | soft warm key, cool blue fill | outdoor days, gardens, ponds |
 | `golden` | low, orange key from the right, long shadows | evenings, cosy scenes, nostalgia |
 | `overcast` | flat, soft, shadowless | calm, diagrammatic, small icons |
+| `rainy` | cool, soft, low contrast, slightly dim | wet days, grey skies, melancholy scenes. Pair with a blue-grey backdrop |
 | `night` | blue moonlight with a strong rim | night scenes. Add warm `PointLight`s in windows or lamps for contrast |
 
 White things (snow, sugar, a white cat) pick up the warm key of `morning` and `golden` and come out beige. For a white world use `overcast`, or `studio` with a cool backdrop, or a custom preset with a white key.
