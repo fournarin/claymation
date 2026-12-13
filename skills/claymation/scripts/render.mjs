@@ -1,9 +1,15 @@
 #!/usr/bin/env node
-// Render a clay scene headless, with no browser: stills, a contact sheet of poses, MP4, WebP and GIF.
+// Render a clay scene headless, with no browser: stills, a contact sheet of poses, MP4, WebP and GIF, or export
+// it as a 3D model.
 //
 //   node render.mjs <scene.js> [--still 1.5] [--sheet 6] [--mp4] [--webp] [--gif] [--width 640] [--out out/name]
 //                              [--size hd|fullhd|4k|square|post|reel|small|1280x720] [--seconds 4] [--fps 12]
 //                              [--light golden] [--nolens] [--grain 0] [--ss 2] [--stats]
+//                              [--glb] [--obj] [--at 1.5] [--set] [--scale 0.05]
+//
+// --glb writes a binary glTF with the camera and the loop as stop-motion keyframes (or one pose with --at);
+// --obj writes one pose (--at, default 0) as .obj and .mtl with the colours baked into the vertices. --set
+// includes the backdrop, --scale turns scene units into metres. See ../assets/lib/clayexport.js.
 //
 // Needs Node 22+ and the packages in ../package.json (run `npm install` in the skill folder once). headless-gl
 // is WebGL1, so everything is pinned to three 0.162.0, the last release that still supports it; the browser
@@ -25,12 +31,14 @@ const SIZES = { hd: [1280, 720], fullhd: [1920, 1080], '4k': [3840, 2160], squar
 
 globalThis.self = globalThis;
 const THREE = await import('three');
-const NO_GL = 'Run `npm install` in the skill folder (Node 22 or newer). With npm 12, if gl still will not load, run\n'
+const NO_GL = 'Run `npm install` in the skill folder (Node 22 or newer), or, with the npm package, `npm install gl@10.0.0-rc.1 pngjs`\n'
+  + 'next to it (they are optional dependencies, so an install that skips those leaves them out). With npm 12, if gl still will not load, run\n'
   + '`npm install-scripts approve gl` and then `npm rebuild gl` there. If it still fails, view the scene in the browser\n'
   + 'instead: assets/stage/index.html?scene=<scene url>, served over http.';
 let createGL;
 try { ({ default: createGL } = await import('gl')); } catch (e) { console.error(`Could not load headless WebGL (gl): ${e.message}\n${NO_GL}`); process.exit(1); }
-const { PNG } = await import('pngjs');
+let PNG;
+try { ({ PNG } = await import('pngjs')); } catch (e) { console.error(`Could not load pngjs: ${e.message}\n${NO_GL}`); process.exit(1); }
 const { createStage, DEFAULT_META } = await import('../assets/lib/claystage.js');
 
 const scenePath = path.resolve(args[0]);
@@ -47,7 +55,10 @@ if (opt('nolens', false)) overrides.lens = false;
 const out = opt('out', path.join('out', path.basename(scenePath, '.js')));
 fs.mkdirSync(path.dirname(out), { recursive: true });
 
-const RW = W * ss, RH = H * ss;
+// Exporting a model needs a WebGL context to build the scene, but nothing is drawn: keep it tiny, lens off.
+const exporting = opt('glb', false) !== false || opt('obj', false) !== false;
+if (exporting) overrides.lens = false;
+const RW = exporting ? 64 : W * ss, RH = exporting ? 64 : H * ss;
 let gl = null;
 try { gl = createGL(RW, RH, { preserveDrawingBuffer: true, antialias: false }); } catch (e) { console.error(`No WebGL context: ${e.message}`); }
 if (!gl) { console.error(`Could not make a WebGL context.\n${NO_GL}`); process.exit(1); }
@@ -80,6 +91,25 @@ function grab() {
 function shoot(t) { stage.shoot(t); return grab(); }
 
 const t0 = Date.now();
+if (exporting) {
+  const { toGLB, toOBJ } = await import('../assets/lib/clayexport.js');
+  const at = opt('at', null) == null ? null : Number(opt('at'));
+  const scale = Number(opt('scale', 1)), withSet = opt('set', false) !== false;
+  const name = path.basename(out);
+  if (opt('glb', false) !== false) {
+    const buf = await toGLB(stage.scene, { stage, at, set: withSet, scale, name });
+    fs.writeFileSync(`${out}.glb`, Buffer.from(buf));
+    const moving = at == null && /"animations"/.test(Buffer.from(buf).subarray(20, 20 + Buffer.from(buf).readUInt32LE(12)).toString());
+    console.log(`glb ${out}.glb (${(buf.byteLength / 1e6).toFixed(1)} MB, ${moving ? `${stage.meta.seconds} s of motion at ${fps} fps` : `posed at ${at ?? stage.meta.still ?? 0} s`}) in ${((Date.now() - tb) / 1000).toFixed(1)} s`);
+  }
+  if (opt('obj', false) !== false) {
+    stage.pose(at ?? stage.meta.still ?? 0);
+    const { obj, mtl } = toOBJ(stage.scene, { set: withSet, scale, name });
+    fs.writeFileSync(`${out}.obj`, obj); fs.writeFileSync(`${out}.mtl`, mtl);
+    console.log(`obj ${out}.obj + ${name}.mtl (${(obj.length / 1e6).toFixed(1)} MB, posed at ${at ?? stage.meta.still ?? 0} s)`);
+  }
+  process.exit(0);
+}
 const still = opt('still', null);
 if (opt('stats', false)) {
   // What a browser will have to carry: sculpt time (this machine), draw calls and triangles in view at t = 1.

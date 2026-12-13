@@ -22,11 +22,19 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Install the renderer (three, headless-gl, pngjs)
         run: npm run setup
+      - name: Install the type checker
+        run: npm install --omit=optional --legacy-peer-deps --no-audit --no-fund
       - name: Test
         run: npm test
-      - name: Render the starter scene headless
-        run: node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/starter.js --still 0.5 --out out/starter
+      - name: Check the type declarations
+        run: npm run types
+      - name: Render the starter scene headless, and export it as GLB
+        run: |
+          node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/starter.js --still 0.5 --out out/starter
+          node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/starter.js --glb --out out/starter
       - uses: actions/upload-artifact@v4
         with:
           name: starter-node${{ matrix.node }}
-          path: out/starter.png
+          path: |
+            out/starter.png
+            out/starter.glb

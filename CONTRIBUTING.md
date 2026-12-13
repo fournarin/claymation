@@ -44,6 +44,8 @@ A loop has to close (the pose at `t = seconds` matches `t = 0`), and the build s
 - render the four gallery scenes before and after your change and compare them (`npm run gallery` renders them all)
 - add a test when you fix a bug that can be checked without looking, like the closed-mesh test in `tests/claykit.test.mjs`
 
+When you add or change something the kit exports, update its declaration in `types/` too. `npm test` checks that the names match, and `npm run types` (after `npm install` in the repo root, for TypeScript) checks the signatures against `types/check.ts`.
+
 three.js stays pinned to 0.162.0, the last release that runs on headless-gl's WebGL1.
 
 ## Style
