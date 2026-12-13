@@ -60,7 +60,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   // Strawberries: a rounded cone, a scatter of seed pits, a green leaf crown.
   const berry = (seed) => {
     const g = new THREE.Group();
-    const body = op.blend(0.12, sd.ellipsoid(0, 0.15, 0, 0.13, 0.13, 0.13), sd.cone(0, -0.02, 0, 0.02, 0.1, 0.22));
+    const body = op.blend(0.12, sd.ellipsoid(0, 0.15, 0, 0.13, 0.13, 0.13), sd.drop(0, -0.02, 0, 0.02, 0.1, 0.22));
     let pitted = body;
     const seeds = [];
     for (let i = 0; i < 26; i++) {

@@ -49,7 +49,7 @@ export function build({ THREE, kit, scene, camera, set, aspect, meta: m, headles
   const PAD_R = 0.56;
   const pads = [0x7dbd5a, 0x5f9f47, 0x9cc75e].map((c, i) =>
     piece(padShape(PAD_R), [-PAD_R - 0.1, -0.08, -PAD_R - 0.1, PAD_R + 0.1, 0.08, PAD_R + 0.1], c, { seed: 50 + i, lumps: 0.8, dents: 3, detail: 44, floor: null }));
-  const bud = piece(op.blend(0.03, sd.ellipsoid(0, 0.09, 0, 0.07, 0.11, 0.07), sd.cone(0, 0.17, 0, 0.05, 0.005, 0.09)), [-0.1, -0.02, -0.1, 0.1, 0.3, 0.1], 0xee9ab4, { seed: 60, dents: 0, detail: 100, floor: null });
+  const bud = piece(op.blend(0.03, sd.ellipsoid(0, 0.09, 0, 0.07, 0.11, 0.07), sd.drop(0, 0.17, 0, 0.05, 0.005, 0.09)), [-0.1, -0.02, -0.1, 0.1, 0.3, 0.1], 0xee9ab4, { seed: 60, dents: 0, detail: 100, floor: null });
 
   // Side banks: a long rolled slab of mud each side, hiding where pads wrap round. Built with kit.strip, one
   // piece per row, whose lumps follow world position so the rows join with no seam.
@@ -75,7 +75,7 @@ export function build({ THREE, kit, scene, camera, set, aspect, meta: m, headles
   };
   
 
-  const grass = piece(op.union(...[0, 1, 2, 3, 4].map((k) => sd.cone(k * 0.06 - 0.12, 0, Math.sin(k * 2) * 0.04, 0.035, 0.004, 0.16 + (k % 2) * 0.08))), [-0.2, -0.02, -0.1, 0.2, 0.28, 0.1], 0x75b257, { seed: 71, lumps: 0.3, dents: 0, detail: 64 });
+  const grass = piece(op.union(...[0, 1, 2, 3, 4].map((k) => sd.drop(k * 0.06 - 0.12, 0, Math.sin(k * 2) * 0.04, 0.035, 0.004, 0.16 + (k % 2) * 0.08))), [-0.2, -0.02, -0.1, 0.2, 0.28, 0.1], 0x75b257, { seed: 71, lumps: 0.3, dents: 0, detail: 64 });
   const reed = [0, 1, 2].map((k) => {
     const h = 1.1 + k * 0.25, lean = (k - 1) * 0.12, g = new THREE.Group();
     g.add(piece(sd.coil([[0, 0, 0], [lean * 0.3, h * 0.5, 0], [lean, h, 0.02]], 0.035, 0.022), [-0.3, -0.05, -0.2, 0.3, h + 0.1, 0.2], 0x5f9a45, { seed: 80 + k, lumps: 0.5, dents: 0, detail: 56 }));

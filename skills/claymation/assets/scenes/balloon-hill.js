@@ -30,7 +30,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
 
   // ---- Underneath: a lumpy cone of soil tapering to a point, with grey stones pressed into it and roots
   // poking out, all modelled hanging down from the hill's foot.
-  const under = op.blend(0.3, op.intersect(sd.ellipsoid(0, 0.02, 0, HX * 0.98, 0.62, HZ * 0.98), sd.box(0, -0.6, 0, 3, 0.62, 3, 0)), sd.cone(0.2, -1.3, 0.1, 0.05, 0.45, 0.85), sd.ellipsoid(-0.7, -0.35, 0.15, 0.75, 0.45, 0.7), sd.ellipsoid(0.85, -0.3, -0.1, 0.65, 0.4, 0.6));
+  const under = op.blend(0.3, op.intersect(sd.ellipsoid(0, 0.02, 0, HX * 0.98, 0.62, HZ * 0.98), sd.box(0, -0.6, 0, 3, 0.62, 3, 0)), sd.drop(0.2, -1.3, 0.1, 0.05, 0.45, 0.85), sd.ellipsoid(-0.7, -0.35, 0.15, 0.75, 0.45, 0.7), sd.ellipsoid(0.85, -0.3, -0.1, 0.65, 0.4, 0.6));
   island.add(piece(under, [-2.35, -1.4, -1.75, 2.35, 0.08, 1.75], 0x845739, { seed: 12, lumps: 2.2, dents: 8, detail: 32, floor: null, material: { scale: 3, detail: 1.4 } }));
   const stone = [0, 1].map((k) => piece(sd.ellipsoid(0, 0, 0, 0.17 - k * 0.05, 0.11 - k * 0.03, 0.14 - k * 0.04), [-0.2, -0.14, -0.17, 0.2, 0.14, 0.17], [0xa39a8e, 0x8b847a][k], { seed: 13 + k, lumps: 1.4, dents: 1, detail: 70, floor: null }));
   [[-1.25, -0.22, 1.12, 0], [0.55, -0.42, 1.02, 1], [1.55, -0.2, 0.85, 0], [-0.35, -0.62, 0.78, 1], [0.3, -0.95, 0.42, 0], [-1.7, -0.08, 0.62, 1], [1.05, -0.6, 0.55, 1], [-0.9, -0.5, 0.75, 0]].forEach(([x, y, z, k], i) => { const m = stone[k].clone(); m.position.set(x, y, z); m.rotation.set(i, i * 2, 0); island.add(m); });
@@ -82,7 +82,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   // ---- The balloon: one teardrop split into eight alternating slices (red and cream), so the seams read as
   // panels pressed together; a wicker basket hung on four ropes.
   const balloon = new THREE.Group();
-  const envelope = op.blend(0.25, sd.sphere(0, 0, 0, 0.55), sd.cone(0, -0.78, 0, 0.12, 0.3, 0.6));
+  const envelope = op.blend(0.25, sd.sphere(0, 0, 0, 0.55), sd.drop(0, -0.78, 0, 0.12, 0.3, 0.6));
   const slice = (sign) => (x, y, z) => sign * Math.sin(4 * Math.atan2(z, x)) * Math.hypot(x, z) / 4 + 0.006;
   const B = [-0.62, -0.85, -0.62, 0.62, 0.62, 0.62];
   balloon.add(piece(op.intersect(envelope, slice(1)), B, 0xe5533d, { seed: 30, lumps: 0.5, dents: 2, detail: 80, floor: null }));

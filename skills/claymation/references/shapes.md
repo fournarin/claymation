@@ -12,7 +12,8 @@ Every clay piece starts as a signed distance function: `(x, y, z) => distance`, 
 | `box(cx, cy, cz, hx, hy, hz, r)` | rounded block (half sizes). Keep `r > 0`, because clay never has a sharp edge |
 | `torus(cx, cy, cz, R, r)` | donut lying flat in xz |
 | `cylinder(cx, cy, cz, radius, halfHeight, r)` | rounded puck standing on y. Plates, coins, stems, towers |
-| `cone(cx, cy, cz, rb, rt, h)` | rounded cone from the base at `cy` up `h`. Noses, beaks, spikes, tree tops |
+| `cone(cx, cy, cz, rb, rt, h, r)` | cone standing flat on `cy`: base radius `rb`, top radius `rt` at `cy + h`, edges rounded by `r` (a fifth of the smaller of `rb` and `h` by default). Tree tops, party hats, tent roofs, spikes, chimneys |
+| `drop(cx, cy, cz, rb, rt, h)` | soft blob tapering up to a round tip: a ball of `rb` about `cy`, drawn up to `rt` at `cy + h`. Its base is round and dips `rb / 2` below `cy`, so sink it into what it grows from. Beaks, buds, blades of grass, drips, flames |
 | `coil(points, r0, r1 = r0)` | a snake of clay along a path, tapering. Tails, rims, handles, ropes, hair strands, steam trails |
 | `spiral(cx, cy, cz, r0, r1, tube, gap = 0)` | flat spiral of rolled clay. Cinnamon rolls, snail shells, coiled mats, pot bases |
 
@@ -30,6 +31,8 @@ Every clay piece starts as a signed distance function: `(x, y, z) => distance`, 
 | `rotateX/Y/Z(f, a)` | rotate about the origin (radians) |
 | `scale(f, sx, sy, sz)` | stretch about the origin |
 | `squash(f, sy, y0 = 0)` | volume-keeping squash or stretch about height `y0` |
+
+Stripes, field strips, a striped roof or a patchwork: thin skins cut into narrow bands tear at their edges at normal detail. Instead, split the shape itself into slices that fit together (`op.intersect(shape, band)` for one colour and `op.intersect(shape, everythingElse)` for the other), each a full-thickness piece. The seams come out clean. The balloon in balloon-hill is built this way.
 
 ## Making the mesh
 

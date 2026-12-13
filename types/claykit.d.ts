@@ -17,7 +17,10 @@ export declare const sd: {
   box(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, r: number): Shape;
   torus(cx: number, cy: number, cz: number, R: number, r: number): Shape;
   cylinder(cx: number, cy: number, cz: number, radius: number, halfHeight: number, r: number): Shape;
-  cone(cx: number, cy: number, cz: number, rb: number, rt: number, h: number): Shape;
+  /** A cone standing flat on y = cy: base radius rb, top radius rt at cy + h, edges rounded by r. */
+  cone(cx: number, cy: number, cz: number, rb: number, rt: number, h: number, r?: number): Shape;
+  /** A soft blob tapering to a round tip (base dips rb / 2 below cy). Beaks, buds, grass, drips, flames. */
+  drop(cx: number, cy: number, cz: number, rb: number, rt: number, h: number): Shape;
   /** A coil along a path of points, radius r0 at the start and r1 at the end. */
   coil(points: Vec3[], r0: number, r1?: number): Shape;
   spiral(cx: number, cy: number, cz: number, r0: number, r1: number, tube: number, gap?: number): Shape;

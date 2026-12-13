@@ -21,7 +21,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
   const feet = piece(op.union(sd.ellipsoid(-0.22, 0.07, 0.18, 0.17, 0.09, 0.22), sd.ellipsoid(0.22, 0.07, 0.18, 0.17, 0.09, 0.22)), [-0.45, 0, -0.1, 0.45, 0.2, 0.45], 0xf29e4c, { seed: 5 });
   const hero = new THREE.Group(); hero.add(body, belly, feet);
   for (const s of [-1, 1]) { const e = eye(0.11); e.position.set(s * 0.19, 0.9, 0.42); e.rotation.y = s * 0.15; hero.add(e); }
-  const beak = piece(sd.cone(0, 0, 0, 0.09, 0.02, 0.2), [-0.12, -0.05, -0.12, 0.12, 0.25, 0.12], 0xf29e4c, { seed: 6, dents: 0 });
+  const beak = piece(sd.drop(0, 0, 0, 0.09, 0.02, 0.2), [-0.12, -0.05, -0.12, 0.12, 0.25, 0.12], 0xf29e4c, { seed: 6, dents: 0 });
   beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.78, 0.47); hero.add(beak);
   scene.add(hero);
 

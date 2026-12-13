@@ -54,8 +54,27 @@ export const sd = {
     return Math.min(Math.max(dx, dy), 0) + Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) - r;
   },
 
-  // A rounded cone from base (radius rb at y = cy) to tip (radius rt at y = cy + h).
-  cone: (cx, cy, cz, rb, rt, h) => sd.capsule([cx, cy + rb * 0.5, cz], [cx, cy + h - rt, cz], rb, rt),
+  // A cone standing on y: a flat base of radius rb at y = cy, narrowing to radius rt at y = cy + h, every edge
+  // rounded by r (rt = 0 gives a soft point of radius r). It stays inside its base and its height, so it sits
+  // flat on whatever it stands on. Tree tops, party hats, spikes, chimneys, traffic cones.
+  cone: (cx, cy, cz, rb, rt, h, r = Math.min(rb, h) * 0.2) => {
+    r = Math.max(1e-4, Math.min(r, rb, h / 2));
+    const hh = h / 2 - r, r1 = rb - r, r2 = Math.max(rt - r, 0), my = cy + h / 2;
+    const k2x = r2 - r1, k2y = 2 * hh, k2 = k2x * k2x + k2y * k2y;
+    return (x, y, z) => {
+      const qx = Math.hypot(x - cx, z - cz), qy = y - my;
+      const ax = qx - Math.min(qx, qy < 0 ? r1 : r2), ay = Math.abs(qy) - hh;
+      const t = Math.max(0, Math.min(1, ((r2 - qx) * k2x + (hh - qy) * k2y) / k2));
+      const bx = qx - r2 + k2x * t, by = qy - hh + k2y * t;
+      const s = bx < 0 && ay < 0 ? -1 : 1;
+      return s * Math.sqrt(Math.min(ax * ax + ay * ay, bx * bx + by * by)) - r;
+    };
+  },
+
+  // A soft blob that tapers to a tip: a ball of radius rb sitting about y = cy, drawn up to a round tip of radius
+  // rt at y = cy + h. Its base is round and dips rb / 2 below cy, so sink it into what it grows from. Beaks,
+  // buds, grass blades, drips, flames, petals.
+  drop: (cx, cy, cz, rb, rt, h) => sd.capsule([cx, cy + rb * 0.5, cz], [cx, cy + h - rt, cz], rb, rt),
 
   // A coil along a path of points (a snake, a hose, a tail, a rope, a handle, steam): one capsule per segment.
   // Segments far from the point are skipped, so long coils stay fast.
