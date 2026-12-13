@@ -1,13 +1,44 @@
 {
   "name": "claymation",
-  "private": true,
+  "version": "1.1.0",
+  "description": "Stop-motion clay for three.js: sculpt plasticine from soft shapes, light it like a tabletop set, render it headless or export it to GLB. Also an agent skill.",
   "type": "module",
+  "license": "MIT",
+  "author": "Narinthon Yangngam",
+  "homepage": "https://github.com/fournarin/claymation#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/fournarin/claymation.git" },
+  "bugs": "https://github.com/fournarin/claymation/issues",
+  "keywords": ["three", "threejs", "claymation", "clay", "plasticine", "stop-motion", "sdf", "procedural", "webgl", "gltf", "agent-skill"],
+  "exports": {
+    ".": { "types": "./types/index.d.ts", "default": "./skills/claymation/assets/lib/index.js" },
+    "./kit": { "types": "./types/claykit.d.ts", "default": "./skills/claymation/assets/lib/claykit.js" },
+    "./text": { "types": "./types/claytext.d.ts", "default": "./skills/claymation/assets/lib/claytext.js" },
+    "./post": { "types": "./types/claypost.d.ts", "default": "./skills/claymation/assets/lib/claypost.js" },
+    "./stage": { "types": "./types/claystage.d.ts", "default": "./skills/claymation/assets/lib/claystage.js" },
+    "./export": { "types": "./types/clayexport.d.ts", "default": "./skills/claymation/assets/lib/clayexport.js" },
+    "./mount": { "types": "./types/mount.d.ts", "default": "./skills/claymation/assets/stage/stage.js" },
+    "./package.json": "./package.json"
+  },
+  "types": "./types/index.d.ts",
+  "bin": { "claymation": "skills/claymation/scripts/render.mjs" },
+  "files": [
+    "skills/claymation/assets/lib/",
+    "skills/claymation/assets/stage/stage.js",
+    "skills/claymation/assets/scenes/starter.js",
+    "skills/claymation/scripts/render.mjs",
+    "types/*.d.ts"
+  ],
+  "sideEffects": false,
   "scripts": {
     "setup": "npm install --prefix skills/claymation",
     "test": "node --test tests/*.test.mjs",
+    "types": "tsc -p types/tsconfig.json",
     "gallery": "node scripts/gallery.mjs",
     "reel": "node scripts/reel.mjs",
     "figures": "node scripts/figures.mjs"
   },
+  "peerDependencies": { "three": "~0.162.0" },
+  "optionalDependencies": { "gl": "10.0.0-rc.1", "pngjs": "^7.0.0" },
+  "devDependencies": { "@types/three": "0.162.0", "typescript": "^5.7.0" },
   "engines": { "node": ">=22" }
 }

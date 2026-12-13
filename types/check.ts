@@ -1,0 +1,35 @@
+// Not shipped: compiled by `npm run types` to check the declarations against real use.
+import * as THREE from 'three';
+import { createStage, text, logo, piece, sd, op, claySet, Clock, hop, squash, toGLB, toOBJ, mountStage, GLYPH_CHARS } from 'claymation';
+import type { SceneModule, SceneContext } from 'claymation';
+import { clayLens } from 'claymation/post';
+import { textShape } from 'claymation/text';
+
+export const scene: SceneModule = {
+  meta: { seconds: 2, light: 'golden', set: { backdrop: 0xe9cdb4 }, lens: { focus: 0.5 } },
+  build({ kit, scene, camera, aspect }: SceneContext) {
+    kit.frame(camera, aspect, { target: [0, 0.5, 0], width: 4, height: 2.4 });
+    const word = kit.text('HI', [0xd8453b, 0xf2b33d], { style: 'puffy', size: 0.6 });
+    const ball = kit.piece(kit.sd.sphere(0, 0.3, 0, 0.3), [-0.4, 0, -0.4, 0.4, 0.7, 0.4], 0x5aa9e6, { seed: 2 });
+    scene.add(word, ball);
+    return { update(t: number) { const h = kit.hop(t, 1, 0.3); ball.position.y = h.y; kit.squash(ball, h.s); } };
+  },
+};
+
+export async function use(renderer: THREE.WebGLRenderer) {
+  const stage = await createStage(scene, { renderer, width: 640, height: 360 });
+  stage.shoot(0.5);
+  const glb: ArrayBuffer = await toGLB(stage.scene, { stage, scale: 0.05 });
+  const { obj, mtl } = toOBJ(stage.scene, { set: false });
+  const own = new THREE.Scene();
+  claySet(own, { light: 'night', floor: 0x8a6a4a });
+  own.add(piece(op.blend(0.1, sd.sphere(0, 0.4, 0, 0.3), sd.capsule([0, 0.4, 0], [0.5, 0.2, 0], 0.1)), [-0.4, 0, -0.4, 0.7, 0.8, 0.4], 0xf29e4c));
+  own.add(text('OK', 0xffffff), logo('M0 0 H10 V10 H0 Z', 0x6fb35a, { size: 0.5, depth: 0.1 }));
+  const lens = clayLens(renderer, own, stage.camera, { blur: 2 });
+  lens.render(new Clock({ fps: 12 }).frame);
+  const letters: number = textShape(GLYPH_CHARS.slice(0, 5)).letters.length;
+  const page = await mountStage({ scene, canvas: document.createElement('canvas') });
+  page.pause();
+  squash(own, hop(0.2).s);
+  return [glb.byteLength, obj.length, mtl.length, letters, page.quality()];
+}

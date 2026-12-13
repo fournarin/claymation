@@ -1,0 +1,129 @@
+// Types for claykit.js: shapes, sculpting, the clay material, the set and stop-motion time.
+import type * as THREE from 'three';
+
+/** A signed distance function: negative inside the shape, positive outside, in world units. */
+export type Shape = (x: number, y: number, z: number) => number;
+/** [x0, y0, z0, x1, y1, z1]: the box a piece is sculpted in. Where a shape runs past it, it is cut flat. */
+export type Bounds = [number, number, number, number, number, number];
+export type Vec3 = [number, number, number];
+export type ColorLike = THREE.ColorRepresentation;
+
+export declare const sd: {
+  sphere(cx: number, cy: number, cz: number, r: number): Shape;
+  ellipsoid(cx: number, cy: number, cz: number, rx: number, ry: number, rz: number): Shape;
+  /** A coil or limb from a to b, radius ra at a and rb at b. */
+  capsule(a: Vec3, b: Vec3, ra: number, rb?: number): Shape;
+  /** A block with corner radius r (keep r > 0: clay has no sharp edges). */
+  box(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, r: number): Shape;
+  torus(cx: number, cy: number, cz: number, R: number, r: number): Shape;
+  cylinder(cx: number, cy: number, cz: number, radius: number, halfHeight: number, r: number): Shape;
+  cone(cx: number, cy: number, cz: number, rb: number, rt: number, h: number): Shape;
+  /** A coil along a path of points, radius r0 at the start and r1 at the end. */
+  coil(points: Vec3[], r0: number, r1?: number): Shape;
+  spiral(cx: number, cy: number, cz: number, r0: number, r1: number, tube: number, gap?: number): Shape;
+};
+
+/** Operators. k is how far pieces melt into each other, in world units. */
+export declare const op: {
+  union(...f: Shape[]): Shape;
+  blend(k: number, ...f: Shape[]): Shape;
+  carve(k: number, a: Shape, b: Shape): Shape;
+  intersect(a: Shape, b: Shape): Shape;
+  /** A patch pressed onto base (a belly, a label, icing), cut to region, thickness proud of it. */
+  skin(base: Shape, region: Shape, thickness?: number, k?: number): Shape;
+  inflate(f: Shape, r: number): Shape;
+  move(f: Shape, dx: number, dy: number, dz: number): Shape;
+  rotateX(f: Shape, a: number): Shape;
+  rotateY(f: Shape, a: number): Shape;
+  rotateZ(f: Shape, a: number): Shape;
+  scale(f: Shape, sx: number, sy: number, sz: number): Shape;
+  squash(f: Shape, sy: number, y0?: number): Shape;
+};
+
+export declare function noise3(x: number, y: number, z: number, seed?: number): number;
+
+export interface HandmadeOptions { seed?: number; size?: number; amount?: number; dents?: number; dentSize?: number; bounds?: Bounds | null }
+/** Lumps and thumb dents baked into a shape. */
+export declare function handmade(f: Shape, options?: HandmadeOptions): Shape;
+
+export interface SculptOptions { detail?: number; maxSamples?: number; ao?: number; aoReach?: number; floor?: number | null }
+/** A shape to a closed mesh (surface nets), with baked occlusion as vertex colours. */
+export declare function sculpt(f: Shape, bounds: Bounds, options?: SculptOptions): THREE.BufferGeometry;
+
+export interface ClayOptions {
+  /** Depth of the finger marks: 0 smooth, 1 normal, 2 rough. */
+  detail?: number;
+  /** How many fingerprints show, 0 to 1. */
+  prints?: number;
+  /** Marks per world unit. */
+  scale?: number;
+  /** How far the surface crawls between frames, in world units. 0 turns the boil off. */
+  boil?: number;
+  /** 0 chalky new clay, 1 clay handled warm and smooth. */
+  shine?: number;
+  tint?: number;
+  wax?: number;
+  side?: THREE.Side;
+  vertexColors?: boolean;
+}
+export declare function clay(color: ColorLike, options?: ClayOptions): THREE.MeshPhysicalMaterial;
+/** Move every clay surface on to stop-motion frame `frame`. */
+export declare function boil(frame: number): void;
+export declare function bead(color?: ColorLike, options?: { gloss?: number }): THREE.MeshPhysicalMaterial;
+/** A white ball with a bead pupil, looking along +z. userData.pupil is the pupil mesh. */
+export declare function eye(radius?: number, options?: { white?: ColorLike; pupil?: ColorLike; pupilSize?: number }): THREE.Group;
+
+export interface PieceOptions { seed?: number; lumps?: number; dents?: number; detail?: number; material?: ClayOptions; floor?: number; ao?: number }
+/** A shape to a ready clay mesh: sculpted with lumps, clay material, shadows on. */
+export declare function piece(f: Shape, bounds: Bounds, color: ColorLike | THREE.Material, options?: PieceOptions): THREE.Mesh;
+
+export interface StripOptions { start?: number; lumps?: number; size?: number; seed?: number; shade?: number; spacing?: number }
+export declare function strip(profile: [number, number][], length: number, options?: StripOptions): THREE.BufferGeometry;
+export declare function roundedProfile(width: number, height: number, roll?: number, steps?: number): [number, number][];
+
+export type LightName = 'studio' | 'morning' | 'golden' | 'overcast' | 'night';
+export type LightPreset = [number, number, Vec3, number, number, number, number, number, number];
+export declare const LIGHTS: Record<LightName, LightPreset>;
+
+export interface SetOptions {
+  backdrop?: ColorLike;
+  floor?: ColorLike | null;
+  size?: number;
+  light?: LightName | LightPreset;
+  sweep?: boolean;
+  back?: number | null;
+  shadowSize?: number | null;
+  pool?: number;
+}
+export interface ClaySet {
+  root: THREE.Group;
+  key: THREE.DirectionalLight;
+  fill: THREE.HemisphereLight;
+  rim: THREE.DirectionalLight;
+  backdrop: THREE.Mesh;
+  exposure: number;
+  setLight(name: LightName | LightPreset): void;
+}
+export declare function claySet(scene: THREE.Scene, options?: SetOptions): ClaySet;
+
+/** Time that moves in whole frames: 12 fps is "on twos". */
+export declare class Clock {
+  constructor(options?: { fps?: number });
+  fps: number;
+  /** Animation time in seconds, always a whole frame. */
+  t: number;
+  frame: number;
+  real: number;
+  /** Advance by dt real seconds; true when a new frame was shot. */
+  tick(dt: number): boolean;
+  set(seconds: number): boolean;
+}
+
+export declare function squash(obj: THREE.Object3D, s: number): void;
+export declare const ease: { inOut(t: number): number; out(t: number): number; back(t: number): number };
+export declare function hop(t: number, dur?: number, height?: number): { y: number; s: number };
+
+export interface FrameOptions { target?: Vec3; dir?: Vec3; tallDir?: Vec3 | null; width?: number; height?: number; fov?: number; tallFov?: number }
+/** Point the camera so a width x height window around target fits any screen shape. Returns the distance. */
+export declare function frame(camera: THREE.PerspectiveCamera, aspect: number, options?: FrameOptions): number;
+export declare function setupRenderer(renderer: THREE.WebGLRenderer, set?: ClaySet | null): void;

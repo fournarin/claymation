@@ -4,3 +4,4 @@ gallery/.frames-*/
 gallery/.reel-*/
 gallery/.breakdown-*/
 .DS_Store
+package-lock.json
