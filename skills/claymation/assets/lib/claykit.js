@@ -184,10 +184,17 @@ export function handmade(f, { seed = 1, size = 0.35, amount = 0.012, dents = 0, 
 //    bounds = [x0, y0, z0, x1, y1, z1] must hold the whole shape with a little air. detail = cells per world unit:
 //    a part needs at least 4 cells across its thinnest limb, so raise detail for small or thin pieces.
 
-export function sculpt(f, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoReach = 0.25, floor = null } = {}) {
-  const [x0, y0, z0, x1, y1, z1] = bounds;
-  const vol = (x1 - x0) * (y1 - y0) * (z1 - z0);
+export function sculpt(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoReach = 0.25, floor = null } = {}) {
+  const [b0, b1, b2, b3, b4, b5] = bounds;
+  const vol = (b3 - b0) * (b4 - b1) * (b5 - b2);
   const cell = Math.max(1 / detail, Math.cbrt(vol / maxSamples));
+  // Where the shape runs past its bounds (a foot pressed flat on the floor at y = 0, a bowl cut level), close it
+  // with a flat face along the bounds instead of leaving it open. An open mesh shows as a hole: a ring in the
+  // shadow when the piece lifts off the floor, a missing base seen from below. The grid is a cell and a half wider than
+  // the bounds on every side, so the closing face is always sampled.
+  const f = (x, y, z) => Math.max(f0(x, y, z), b0 - x, x - b3, b1 - y, y - b4, b2 - z, z - b5);
+  const pad = cell * 1.5;
+  const x0 = b0 - pad, y0 = b1 - pad, z0 = b2 - pad, x1 = b3 + pad, y1 = b4 + pad, z1 = b5 + pad;
   const nx = Math.ceil((x1 - x0) / cell) + 1, ny = Math.ceil((y1 - y0) / cell) + 1, nz = Math.ceil((z1 - z0) / cell) + 1;
   const field = new Float32Array(nx * ny * nz);
   const at = (i, j, k) => i + nx * (j + ny * k);
@@ -315,7 +322,9 @@ float clayHeight(vec3 p){
   // Thumb presses: broad shallow cups with a soft rim, the flat spots a finger leaves when it smooths clay.
   float press = smoothstep(0.15, 0.75, clayNoise(p * uClayScale * 0.9 + 17.0)) * -0.55;
   // Nicks: small irregular dents (a ragged mask, so they never read as round droplets).
-  float pits = smoothstep(0.5, 0.9, clayNoise(p * uClayScale * 6.0) + 0.35 * clayNoise(p * uClayScale * 19.0)) * -0.16;
+  // A wide smoothstep and only a little fine noise in the mask keep their edges soft: with hard, finely ragged
+  // edges they read as stamped marks rather than nicks.
+  float pits = smoothstep(0.45, 0.95, clayNoise(p * uClayScale * 6.0) + 0.2 * clayNoise(p * uClayScale * 19.0)) * -0.14;
   float prints = clayPrints(p * uClayScale * 0.9) * uClayPrints * 0.9;
   return (smudge + press + pits + prints) * uClayDetail;
 }
