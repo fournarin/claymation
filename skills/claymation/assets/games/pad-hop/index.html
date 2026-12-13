@@ -18,7 +18,9 @@
     canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
     .hud { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; justify-content: space-between;
            font: 800 22px/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: var(--ink); pointer-events: none; }
-    .hud span { background: var(--paper); padding: 8px 14px; border-radius: 999px; box-shadow: 0 3px 0 #0002; }
+    .hud span, .hud button { background: var(--paper); padding: 8px 14px; border-radius: 999px; box-shadow: 0 3px 0 #0002; }
+    .hud button { pointer-events: auto; border: 0; cursor: pointer; font: 800 16px/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: var(--ink); }
+    .hud button:active { transform: translateY(2px); box-shadow: 0 1px 0 #0002; }
     .hud small { font-size: 13px; font-weight: 700; opacity: .7; margin-right: 6px; letter-spacing: .04em; }
     #card { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
     #card div { background: var(--paper); color: var(--ink); text-align: center; padding: 22px 28px 20px; border-radius: 22px; box-shadow: 0 6px 0 #0002;
@@ -29,14 +31,28 @@
   </style>
 </head>
 <body>
-  <div class="hud" aria-live="polite"><span><small>ROWS</small><b id="score">0</b></span><span><small>BEST</small><b id="best">0</b></span></div>
+  <div class="hud" aria-live="polite"><span><small>ROWS</small><b id="score">0</b></span><span><small>BEST</small><b id="best">0</b></span><button id="mute" type="button" aria-pressed="false" aria-label="Mute sound (m)">♪ On</button></div>
   <div id="card"><div id="cardText"><h1>Pad Hop</h1>Rolling the clay…</div></div>
   <script type="module">
     import { mountStage } from '../../stage/stage.js';
+    import { createClaySounds } from './sound.js';
 
     const q = new URLSearchParams(location.search);
     const $ = (id) => document.getElementById(id);
     const card = (html) => { $('cardText').innerHTML = html; $('card').hidden = !html; };
+    // Sounds stay uncreated until the first key press or tap (browsers block audio before that); see sound.js.
+    // The button below and the m key are the same toggle, and the choice is remembered in localStorage.
+    const sound = createClaySounds();
+    const muteButton = $('mute');
+    const applyMute = () => {
+      if (!muteButton) return;
+      muteButton.textContent = sound.muted ? '♪ Off' : '♪ On';
+      muteButton.setAttribute('aria-pressed', String(sound.muted));
+      muteButton.setAttribute('aria-label', sound.muted ? 'Unmute sound (m)' : 'Mute sound (m)');
+    };
+    const toggleMute = () => { sound.toggle(); if (!sound.muted) sound.unlock(); applyMute(); };
+    muteButton?.addEventListener('click', (e) => { toggleMute(); e.currentTarget.blur(); });   // blur, so Space stays a hop, not a re-click
+    applyMute();
     let stage;
     try {
       stage = await mountStage({ scene: './scene.js', params: q });
@@ -52,23 +68,27 @@
     $('best').textContent = best;
 
     const touch = matchMedia('(pointer: coarse)').matches;
-    const help = touch ? 'Tap to hop forward.<br>Swipe left, right or back.' : '<b>↑</b> to hop forward, <b>← → ↓</b> to step.<br>Space or W A S D work too.';
+    const help = touch ? 'Tap to hop forward.<br>Swipe left, right or back.<br>The sound button turns sound on and off.' : '<b>↑</b> to hop forward, <b>← → ↓</b> to step.<br>Space or W A S D work too. <b>M</b> toggles sound.';
     if (!live.demo) card(`<h1>Pad Hop</h1>Cross the pond on the lily pads.<br>${help}`);
     else card('');
     stage.play();     // a game runs on the player's input, even when the system asks for reduced motion
 
     const press = (cmd) => {
       if (live.demo) return;
+      sound.unlock();          // this press or tap is the gesture browsers ask for before any audio
       const g = live.game;
       if (g.state === 'over') { if (g.t - g.overAt > 0.6) { live.restart(); card(''); } return; }
-      if (live.press(cmd)) card('');
+      if (live.press(cmd)) { sound.plop(); card(''); }
     };
     const KEYS = { ArrowUp: 'up', KeyW: 'up', Space: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
-    addEventListener('keydown', (e) => { const c = KEYS[e.code]; if (c) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) press(c); } }, true);
+    addEventListener('keydown', (e) => {
+      if (e.code === 'KeyM') { if (!e.repeat) toggleMute(); return; }
+      const c = KEYS[e.code]; if (c) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) press(c); }
+    }, true);
 
     // Touch: a tap hops forward; a swipe hops that way.
     let start = null;
-    stage.renderer.domElement.addEventListener('pointerdown', (e) => { start = { x: e.clientX, y: e.clientY }; });
+    stage.renderer.domElement.addEventListener('pointerdown', (e) => { if (!live.demo) sound.unlock(); start = { x: e.clientX, y: e.clientY }; });
     stage.renderer.domElement.addEventListener('pointerup', (e) => {
       if (!start) return;
       const dx = e.clientX - start.x, dy = e.clientY - start.y; start = null;
@@ -85,6 +105,7 @@
       if (g.state === 'over' && !ended) {
         ended = true;
         if (g.score > best) { best = g.score; localStorage.setItem('pad-hop-best', best); $('best').textContent = best; }
+        if (!live.demo) (g.cause === 'splash' ? sound.splash() : sound.thud());
         if (!live.demo) setTimeout(() => card(`<h1>${g.cause === 'splash' ? 'Splash!' : 'Into the reeds!'}</h1>${g.score} rows${g.score >= best && g.score > 0 ? ', your best yet' : ''}.<br>${touch ? 'Tap' : 'Press any arrow'} to go again.`), 700);
       }
       if (g.state !== 'over') ended = false;
