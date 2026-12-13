@@ -47,7 +47,26 @@ Pick the backdrop colour from the subject's world, desaturated: a pale sky blue 
 | `overcast` | flat, soft, shadowless | calm, diagrammatic, small icons |
 | `night` | blue moonlight with a strong rim | night scenes. Add warm `PointLight`s in windows or lamps for contrast |
 
+White things (snow, sugar, a white cat) pick up the warm key of `morning` and `golden` and come out beige. For a white world use `overcast`, or `studio` with a cool backdrop, or a custom preset with a white key.
+
 `set.setLight('golden')` switches light at run time. A custom preset is an array in the same form as `kit.LIGHTS` entries: `[keyColour, keyIntensity, [x, y, z], skyColour, groundColour, fillIntensity, rimColour, rimIntensity, exposure]`.
+
+## Flames, glows and beams
+
+Things that give off light are not clay. Three recipes, tested with and without the lens:
+
+- **A flame** (candle, torch, campfire tongue): sculpt a `kit.sd.drop` with `kit.sculpt(f, bounds, { ao: 0 })`, colour its vertices from a pale yellow root to an orange tip by height, and draw it with `new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })`. Keep every colour at or below 1. An emissive material turned up above 1 is squashed by the tone mapping into pale pink or white, which is why flames come out salmon. Flicker it by squashing on twos (`kit.squash`), not by changing its colour.
+- **The light it throws:** a warm `THREE.PointLight(0xffa040, 0.3, 1.6, 2)` just above the flame and a little towards the camera, so the face of what is lit turns warm. Straight above a candle it only grazes the sides and lights the lumps in stripes. For an oven, a window or a lantern, put the light inside the opening.
+- **A beam, a halo or a haze** (lighthouse, torch cone, glow round a lamp, magic): a plain three.js shape with `kit.glow(colour, { strength, edge })`. It adds onto what is behind it and fades out at its outline, so an open `ConeGeometry` reads as a soft shaft and a sphere round a flame as a halo, not a solid wedge or a ball. To fade a beam along its length, bake the fade into vertex colours (white at the root, black at the end) and pass `vertexColors: true`. Raise `edge` (2 to 4) for a softer outline, lower `strength` for a fainter one.
+
+```js
+const beamGeo = new THREE.ConeGeometry(0.35, 1.6, 32, 8, true);  // open-ended: there is no cap to see
+beamGeo.translate(0, -0.8, 0);                                   // the tip at the lamp
+const fade = [], p = beamGeo.attributes.position;
+for (let i = 0; i < p.count; i++) { const f = (1 + p.getY(i) / 1.6) ** 2; fade.push(f, f, f); }
+beamGeo.setAttribute('color', new THREE.Float32BufferAttribute(fade, 3));
+const beam = new THREE.Mesh(beamGeo, kit.glow(0xffe6a8, { strength: 0.7, vertexColors: true }));
+```
 
 ## Framing: `kit.frame(camera, aspect, opts)`
 
@@ -58,6 +77,8 @@ const fit = (a) => kit.frame(camera, a, {
   target: [0, 0.4, 0],       // what to look at
   dir: [0, 0.45, 1],         // the direction from the target to the camera (any length)
   tallDir: [0, 1.2, 1],      // optional: a higher view for tall screens, so a wide set fills the height
+  tallTarget: [0, 0.3, 0.4], // optional: what to look at on a tall screen (often the hero, a little lower)
+  tallWidth: 3, tallHeight: 4.5, // optional: the window to keep on a tall screen
   width: 6, height: 3.4,     // the window around the target that must fit
   fov: 30, tallFov: 40,      // a long lens (25 to 35) reads as a miniature
 });
@@ -65,7 +86,9 @@ fit(aspect);
 return { update, resize: fit };
 ```
 
-A low camera (`dir` y around 0.3 to 0.5 of z) feels like looking into a diorama at eye level. A high one (y greater than z) feels like a board game. Long lenses (`fov` 25 to 35) flatten the space like a macro photo. A wide lens breaks the miniature feeling. For tall screens, pass a different `width` (for example `a >= 1 ? 7.4 : 4.8`), so a phone shows the heart of the scene rather than a tiny whole.
+A low camera (`dir` y around 0.3 to 0.5 of z) feels like looking into a diorama at eye level. A high one (y greater than z) feels like a board game. Long lenses (`fov` 25 to 35) flatten the space like a macro photo. A wide lens breaks the miniature feeling. For tall screens, give `tallWidth` and `tallTarget`, so a phone shows the heart of the scene rather than a tiny whole with empty floor above and below.
+
+The window is measured at the target. Anything far behind it looks smaller and leaves room at the sides, and anything in front grows past the edges. After the first render, look at the four edges and the strip of floor in front: if one is empty, either move the window (a lower or nearer target, a narrower width) or put something there. That is the most common fault of a first render.
 
 For a tall frame made on purpose (a reel or a story), turn the set so long things run diagonally away from the camera rather than straight across: put everything in one group and rotate it (`world.rotation.y = -0.4`). Let the ends run off the frame. Keep the subject in the upper middle, and leave the empty backdrop above it for captions (snail-log).
 

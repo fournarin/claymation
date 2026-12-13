@@ -425,6 +425,42 @@ normal = clayBump(-vViewPosition, normal, clayHeight(vClayPos));`)
 // The boil: every clay surface shifts very slightly on each new stop-motion frame, as if re-touched by hand.
 export function boil(frame) { for (const m of allClay) m.userData.clay.uClaySeed.value = frame % 997; }
 
+// Light you can see: a lighthouse beam, a torch cone, a halo round a lamp, the glow over a fire, a magic aura.
+// Added on top of what is behind it and brightest where you look straight through the shape, fading to nothing
+// at its outline, so a plain cone or sphere reads as a soft shaft or haze, not a solid wedge. With
+// vertexColors: true the geometry's colours multiply in: bake a fade along the shape into them (black adds
+// nothing). It casts no shadow and is not clay. For a flame, use a sculpted kit.sd.drop with
+// MeshBasicMaterial({ vertexColors: true, toneMapped: false }) and colours of at most 1 instead; see
+// "Flames, glows and beams" in references/set-light-lens.md.
+//   const beam = new THREE.Mesh(new THREE.ConeGeometry(0.4, 2, 32, 1, true), kit.glow(0xffe6a8, { strength: 0.6 }));
+export function glow(color = 0xffe2a0, { strength = 1, edge = 1.5, vertexColors = false } = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(color) }, uStrength: { value: strength }, uEdge: { value: edge } },
+    vertexColors, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `
+      varying vec3 vN; varying vec3 vV; varying vec3 vC;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+        #ifdef USE_COLOR
+          vC = color;
+        #else
+          vC = vec3(1.0);
+        #endif
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor; uniform float uStrength; uniform float uEdge;
+      varying vec3 vN; varying vec3 vV; varying vec3 vC;
+      void main() {
+        float face = pow(abs(dot(normalize(vN), normalize(vV))), uEdge);
+        gl_FragColor = vec4(uColor * vC * face * uStrength, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 // Glossy beads: eyes, buttons, berries, gems. The shine is what makes a clay face come alive.
 export function bead(color = 0x141210, { gloss = 1 } = {}) {
   return new THREE.MeshPhysicalMaterial({ color, roughness: 0.18 - 0.12 * gloss, clearcoat: 1, clearcoatRoughness: 0.08, metalness: 0 });

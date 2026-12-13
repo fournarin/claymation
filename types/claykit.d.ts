@@ -74,6 +74,8 @@ export interface ClayOptions {
 export declare function clay(color: ColorLike, options?: ClayOptions): THREE.MeshPhysicalMaterial;
 /** Move every clay surface on to stop-motion frame `frame`. */
 export declare function boil(frame: number): void;
+/** Visible light (a beam, a halo, a haze): additive, brightest face-on, fading at the outline. */
+export declare function glow(color?: ColorLike, options?: { strength?: number; edge?: number; vertexColors?: boolean }): THREE.ShaderMaterial;
 export declare function bead(color?: ColorLike, options?: { gloss?: number }): THREE.MeshPhysicalMaterial;
 /** A white ball with a bead pupil, looking along +z. userData.pupil is the pupil mesh. */
 export declare function eye(radius?: number, options?: { white?: ColorLike; pupil?: ColorLike; pupilSize?: number }): THREE.Group;
