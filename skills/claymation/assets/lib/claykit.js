@@ -580,7 +580,9 @@ export class Clock {
   // Advance by real seconds dt; returns true when a new stop-motion frame was shot.
   tick(dt) {
     this.real += dt;
-    const f = Math.floor(this.real * this.fps);
+    // A frame time worked out in floating point (13 / 12, or a loop wrapped back to 0.25 s) can land a hair below
+    // its frame boundary, so allow a millionth of a frame before flooring; otherwise frames repeat or go missing.
+    const f = Math.floor(this.real * this.fps + 1e-6);
     if (f === this.frame) return false;
     this.frame = f; this.t = f / this.fps;
     boil(f);
