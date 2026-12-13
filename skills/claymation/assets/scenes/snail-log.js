@@ -138,7 +138,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
     const c = clover.clone(); c.position.set(x, 0, z); c.rotation.y = k * 1.7; c.scale.setScalar(s); world.add(c);
   });
 
-  const tuft = piece(op.union(...[0, 1, 2, 3, 4].map((k) => sd.cone(k * 0.055 - 0.11, 0, Math.sin(k * 2.1) * 0.04, 0.045, 0.014, 0.12 + (k % 2) * 0.06))), [-0.17, -0.02, -0.09, 0.17, 0.25, 0.09], 0x8cc05a, { seed: 30, lumps: 0.4, dents: 0, detail: 110 });
+  const tuft = piece(op.union(...[0, 1, 2, 3, 4].map((k) => sd.drop(k * 0.055 - 0.11, 0, Math.sin(k * 2.1) * 0.04, 0.045, 0.014, 0.12 + (k % 2) * 0.06))), [-0.17, -0.02, -0.09, 0.17, 0.25, 0.09], 0x8cc05a, { seed: 30, lumps: 0.4, dents: 0, detail: 110 });
   [[-1.55, 0.35, 0.2], [1.6, -0.1, -0.6], [-0.3, 0.75, 2.2], [0.95, 0.65, 0.9], [-2.6, -0.6, 1.1], [2.7, 1.3, 2.6]].forEach(([x, z, r], k) => {
     const t = tuft.clone(); t.position.set(x, 0, z); t.rotation.y = r; t.scale.setScalar(0.9 + 0.2 * (k % 2)); world.add(t);
   });

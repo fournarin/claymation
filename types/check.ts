@@ -33,3 +33,13 @@ export async function use(renderer: THREE.WebGLRenderer) {
   squash(own, hop(0.2).s);
   return [glb.byteLength, obj.length, mtl.length, letters, page.quality()];
 }
+
+export function tallAndCost(camera: THREE.PerspectiveCamera, kit: SceneContext['kit']) {
+  kit.frame(camera, 9 / 16, { target: [0, 0.4, 0], width: 6, height: 3, tallDir: [0, 0.8, 1], tallTarget: [0, 0.2, 0.3], tallWidth: 2.6, tallHeight: 4 });
+  const cone = kit.sd.cone(0, 0, 0, 0.3, 0, 0.6, 0.05), drop = kit.sd.drop(0, 0, 0, 0.1, 0.02, 0.2);
+  const g = kit.sculpt(kit.op.union(cone, drop), [-0.4, 0, -0.4, 0.4, 0.7, 0.4]);
+  const ms: number | undefined = kit.sculptCost(g)?.ms;
+  return ms;
+}
+
+export const halo = (kit: SceneContext['kit']) => kit.glow(0xffaa55, { strength: 0.4, edge: 3, vertexColors: false });

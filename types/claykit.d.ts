@@ -17,7 +17,10 @@ export declare const sd: {
   box(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, r: number): Shape;
   torus(cx: number, cy: number, cz: number, R: number, r: number): Shape;
   cylinder(cx: number, cy: number, cz: number, radius: number, halfHeight: number, r: number): Shape;
-  cone(cx: number, cy: number, cz: number, rb: number, rt: number, h: number): Shape;
+  /** A cone standing flat on y = cy: base radius rb, top radius rt at cy + h, edges rounded by r. */
+  cone(cx: number, cy: number, cz: number, rb: number, rt: number, h: number, r?: number): Shape;
+  /** A soft blob tapering to a round tip (base dips rb / 2 below cy). Beaks, buds, grass, drips, flames. */
+  drop(cx: number, cy: number, cz: number, rb: number, rt: number, h: number): Shape;
   /** A coil along a path of points, radius r0 at the start and r1 at the end. */
   coil(points: Vec3[], r0: number, r1?: number): Shape;
   spiral(cx: number, cy: number, cz: number, r0: number, r1: number, tube: number, gap?: number): Shape;
@@ -49,6 +52,8 @@ export declare function handmade(f: Shape, options?: HandmadeOptions): Shape;
 export interface SculptOptions { detail?: number; maxSamples?: number; ao?: number; aoReach?: number; floor?: number | null }
 /** A shape to a closed mesh (surface nets), with baked occlusion as vertex colours. */
 export declare function sculpt(f: Shape, bounds: Bounds, options?: SculptOptions): THREE.BufferGeometry;
+/** What sculpting a geometry cost (time in ms, grid cell size, triangles), or null for one sculpt() did not make. */
+export declare function sculptCost(geometry: THREE.BufferGeometry): { ms: number; cell: number; triangles: number } | null;
 
 export interface ClayOptions {
   /** Depth of the finger marks: 0 smooth, 1 normal, 2 rough. */
@@ -69,6 +74,8 @@ export interface ClayOptions {
 export declare function clay(color: ColorLike, options?: ClayOptions): THREE.MeshPhysicalMaterial;
 /** Move every clay surface on to stop-motion frame `frame`. */
 export declare function boil(frame: number): void;
+/** Visible light (a beam, a halo, a haze): additive, brightest face-on, fading at the outline. */
+export declare function glow(color?: ColorLike, options?: { strength?: number; edge?: number; vertexColors?: boolean }): THREE.ShaderMaterial;
 export declare function bead(color?: ColorLike, options?: { gloss?: number }): THREE.MeshPhysicalMaterial;
 /** A white ball with a bead pupil, looking along +z. userData.pupil is the pupil mesh. */
 export declare function eye(radius?: number, options?: { white?: ColorLike; pupil?: ColorLike; pupilSize?: number }): THREE.Group;
@@ -123,7 +130,11 @@ export declare function squash(obj: THREE.Object3D, s: number): void;
 export declare const ease: { inOut(t: number): number; out(t: number): number; back(t: number): number };
 export declare function hop(t: number, dur?: number, height?: number): { y: number; s: number };
 
-export interface FrameOptions { target?: Vec3; dir?: Vec3; tallDir?: Vec3 | null; width?: number; height?: number; fov?: number; tallFov?: number }
+export interface FrameOptions {
+  target?: Vec3; dir?: Vec3; width?: number; height?: number; fov?: number;
+  /** Used instead of the above when the screen is taller than wide (aspect < 1). */
+  tallDir?: Vec3 | null; tallTarget?: Vec3 | null; tallWidth?: number | null; tallHeight?: number | null; tallFov?: number;
+}
 /** Point the camera so a width x height window around target fits any screen shape. Returns the distance. */
 export declare function frame(camera: THREE.PerspectiveCamera, aspect: number, options?: FrameOptions): number;
 export declare function setupRenderer(renderer: THREE.WebGLRenderer, set?: ClaySet | null): void;

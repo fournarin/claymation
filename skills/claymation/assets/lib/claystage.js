@@ -21,7 +21,14 @@ const kit = { ...claykit, ...claytext };
 export const DEFAULT_META = { size: [1280, 720], fps: 12, seconds: 4, loop: true, light: 'studio', set: {}, lens: {} };
 
 export async function createStage(mod, { renderer, width, height, headless = false, overrides = {} } = {}) {
-  const meta = { ...DEFAULT_META, ...(mod.meta || {}), ...overrides };
+  // set and lens are option bags: an override changes the fields it names and keeps the scene's others
+  // (overriding the blur must not lose the scene's focus). lens: false still turns the lens off.
+  const own = mod.meta || {};
+  const meta = { ...DEFAULT_META, ...own, ...overrides };
+  for (const k of ['set', 'lens']) {
+    const a = own[k], b = overrides[k];
+    if (b && typeof b === 'object' && a && typeof a === 'object') meta[k] = { ...a, ...b };
+  }
   const scene = new THREE.Scene();
   // A tabletop never needs a near plane closer than a quarter unit, and a far one keeps depth precise where
   // pieces meet (16-bit depth buffers, as in WebGL1 render targets, show steps along a waterline otherwise).
@@ -36,7 +43,13 @@ export async function createStage(mod, { renderer, width, height, headless = fal
   const live = (await mod.build(ctx)) || {};
   const lens = meta.lens === false ? null : clayLens(renderer, scene, camera, meta.lens);
 
-  const time = (seconds) => (meta.loop && meta.seconds > 0 ? ((seconds % meta.seconds) + meta.seconds) % meta.seconds : seconds);
+  // Wrap into the loop by whole loops, and leave a time already inside it untouched: (x % s + s) % s turns
+  // 0.25 into 0.24999999999999978, which floors to the frame before.
+  const time = (seconds) => {
+    if (!(meta.loop && meta.seconds > 0) || (seconds >= 0 && seconds < meta.seconds)) return seconds;
+    const w = seconds - Math.floor(seconds / meta.seconds) * meta.seconds;
+    return w >= meta.seconds ? 0 : w;
+  };
   const render = () => { if (lens) lens.render(clock.frame); else renderer.render(scene, camera); };
   const pose = () => { live.update?.(clock.t, clock.frame, clock); renderer.shadowMap.needsUpdate = true; };
 
@@ -56,7 +69,10 @@ export async function createStage(mod, { renderer, width, height, headless = fal
     // Advance by dt real seconds. Returns true when a new frame was posed and rendered.
     step(dt) {
       if (!clock.tick(dt)) return false;
-      if (meta.loop && meta.seconds > 0 && clock.real >= meta.seconds) clock.set(time(clock.real));
+      // Wrap by whole frames: real time summed from screen ticks can sit a hair under the loop's end while
+      // its frame is already the first one of the next lap.
+      const n = Math.round(meta.seconds * clock.fps);
+      if (meta.loop && n > 0 && clock.frame >= n) clock.set(Math.max(0, clock.real - meta.seconds * Math.floor(clock.frame / n)));
       pose(); render(); return true;
     },
     // Render again without moving time (after an orbit, a resize or a light change).

@@ -74,7 +74,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
 
   // A lotus flower on the back pad: rings of pointed petals round a yellow heart.
   const lotus = new THREE.Group();
-  const petal = (len) => op.blend(0.04, sd.ellipsoid(0, len * 0.5, 0, len * 0.26, len * 0.5, len * 0.12), sd.cone(0, len * 0.7, 0, len * 0.12, 0.01, len * 0.38));
+  const petal = (len) => op.blend(0.04, sd.ellipsoid(0, len * 0.5, 0, len * 0.26, len * 0.5, len * 0.12), sd.drop(0, len * 0.7, 0, len * 0.12, 0.01, len * 0.38));
   for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 7; i++) {
     const len = ring ? 0.26 : 0.34, p = piece(petal(len), [-0.15, -0.02, -0.08, 0.15, len + 0.05, 0.08], ring ? 0xf7c6d4 : 0xee9ab4, { seed: 70 + ring * 10 + i, lumps: 0.4, dents: 0, detail: 90, floor: null });
     const a = i / 7 * Math.PI * 2 + ring * 0.45;

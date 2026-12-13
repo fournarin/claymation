@@ -49,7 +49,7 @@ Write the brief as one sentence in quotes at the top of the scene file, like the
 
 ### 2. Make the scene file
 
-Copy `assets/scenes/starter.js` into the user's project, for example `clay/scenes/<name>.js`, and replace its pieces. A scene is a plain ES module with no imports of its own, so it can live anywhere:
+Copy `assets/scenes/starter.js` into the user's project, for example `clay/scenes/<name>.js`, and replace its pieces. A scene is a plain ES module that gets three.js and the whole kit handed to it, so it needs no imports and can live anywhere. (It may still import its own helpers, as the game's scene imports its rules.) Put a `package.json` with `{ "type": "module" }` in the scenes folder, or Node warns about the module type on every render:
 
 ```js
 export const meta = {
@@ -80,6 +80,7 @@ Read `references/shapes.md` before modelling anything non-trivial. The short ver
 - Bounds must hold the whole shape after every transform, with a little air. Give a thin part at least 4 cells across: `detail` is cells per world unit.
 - Rims, handles, tails and ropes are rolled coils (`sd.coil`). Steam is a few separate puffs. Long runs like banks, roads and walls are `kit.strip`, not one huge sculpt.
 - Eyes are `kit.eye()` with bead pupils. Glossy details use `kit.bead()`.
+- Flames, glows and beams are not clay: an unlit flame, a warm point light, and `kit.glow()` for visible light. See "Flames, glows and beams" in `references/set-light-lens.md`.
 - Words are `kit.text('HELLO', colours, { style })`, one mesh per letter, each standing on its own foot so it can hop. Logos, icons and any script the built-in font lacks (it has A to Z, 0 to 9 and punctuation) are `kit.logo(svgPathData, colour)`. See "Words and logos" in `references/shapes.md`.
 
 ### 4. Look at it, then fix it
@@ -90,10 +91,12 @@ You must look at what you made. Render a still and a contact sheet, and view the
 cd <skill folder> && npm install            # once: three 0.162.0, gl (headless WebGL), pngjs. Needs Node 22+
 node scripts/render.mjs path/to/scene.js --still 1.5 --out out/name   # no display needed, also on Linux
 node scripts/render.mjs path/to/scene.js --sheet 6 --out out/name     # 6 poses across the loop
-node scripts/render.mjs path/to/scene.js --stats                      # build time, meshes, triangles
+node scripts/render.mjs path/to/scene.js --still 1.5 --crop 600,200,320,180 --ss 4 --out out/zoom  # a box, drawn 4x
+node scripts/render.mjs path/to/scene.js --loopcheck                  # does the last frame lead into the first?
+node scripts/render.mjs path/to/scene.js --stats                      # build time, triangles, the costliest pieces
 ```
 
-Then check every item of the checklist below. Crop and zoom into joins, eyes and edges with ImageMagick (`convert in.png -crop 400x300+600+200 +repage -scale 200% zoom.png`). Expect two or three rounds. The first render is never the one to deliver.
+Then check every item of the checklist below. Zoom into joins, eyes and edges with `--crop x,y,w,h` (a box in pixels of the full image): it is drawn at `--ss` times the size, so the detail is real, not blown-up pixels. Expect two or three rounds. The first render is never the one to deliver.
 
 If `gl` will not load and you are on npm 12 or newer, run `npm install-scripts approve gl` and then `npm rebuild gl` in the skill folder. If the headless renderer still cannot run (Node older than 22, or no `gl` build for the platform), say so. Then deliver the browser viewer and ask the user to look: `assets/stage/index.html?scene=<url of the scene>`, served over http.
 
@@ -117,12 +120,12 @@ Look at the actual frames, not at the code.
 - [ ] **No sculpting faults.** No missing chunks cut off by tight bounds, no stair-stepping on thin parts, no holes, and nothing floating above the floor. Zoom in on thin parts.
 - [ ] **Faces read.** The eyes have a bead highlight and look where the character is going. The face is readable at the delivered size.
 - [ ] **Contact.** Everything that stands on something has a soft contact shadow under it. Nothing hovers.
-- [ ] **Framing.** The subject fills the frame without touching the edges. The focus band sits on the subject. Nothing important falls in the blurred top or bottom. For pages, check a tall (9:16) and a wide (16:9) render.
-- [ ] **Stop motion.** Motion moves on twos, with anticipation, squash on landing and an overshoot to settle. A loop closes: the last pose (`--still <seconds minus 1/12>`) is one small step from the first (`--still 0`).
+- [ ] **Framing.** The subject fills the frame without touching the edges. No empty strip of floor in front and no bare corners: first renders nearly always have one, so look at all four edges. The focus band sits on the subject. Nothing important falls in the blurred top or bottom. For pages, check a tall (9:16) and a wide (16:9) render.
+- [ ] **Stop motion.** Motion moves on twos, with anticipation, squash on landing and an overshoot to settle. A loop closes: `--loopcheck` says so, and the last pose (`--still end`) is one small step from the first (`--still 0`).
 - [ ] **No depth or shadow artefacts.** No sawtooth along waterlines or intersections. If you see one, the near plane is too close (the stage uses 0.25); do not bring it nearer. No shadow acne and no stray shadows across the backdrop.
 - [ ] **Colour.** At most 5 or 6 main clay colours, in one family of warmth, with the backdrop quieter than the subject.
 - [ ] **Depth.** Unless it is a deliberate still life, there is something in front of the subject and something behind it, and the far things are paler and softer than the near ones. No large empty strips of floor or backdrop. See "Depth" in `references/set-light-lens.md`.
-- [ ] **Budget for the web.** `--stats` shows a build under about 6 s and fewer than about 2 M triangles. A phone has to carry it.
+- [ ] **Budget for the web.** `--stats` shows a build under about 6 s and fewer than about 2 M triangles. A phone has to carry it. It lists the pieces that cost most: lower their `detail` or clone them, before touching anything else.
 
 ## The look, in rules
 

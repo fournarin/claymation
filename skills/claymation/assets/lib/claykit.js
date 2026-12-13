@@ -54,8 +54,27 @@ export const sd = {
     return Math.min(Math.max(dx, dy), 0) + Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) - r;
   },
 
-  // A rounded cone from base (radius rb at y = cy) to tip (radius rt at y = cy + h).
-  cone: (cx, cy, cz, rb, rt, h) => sd.capsule([cx, cy + rb * 0.5, cz], [cx, cy + h - rt, cz], rb, rt),
+  // A cone standing on y: a flat base of radius rb at y = cy, narrowing to radius rt at y = cy + h, every edge
+  // rounded by r (rt = 0 gives a soft point of radius r). It stays inside its base and its height, so it sits
+  // flat on whatever it stands on. Tree tops, party hats, spikes, chimneys, traffic cones.
+  cone: (cx, cy, cz, rb, rt, h, r = Math.min(rb, h) * 0.2) => {
+    r = Math.max(1e-4, Math.min(r, rb, h / 2));
+    const hh = h / 2 - r, r1 = rb - r, r2 = Math.max(rt - r, 0), my = cy + h / 2;
+    const k2x = r2 - r1, k2y = 2 * hh, k2 = k2x * k2x + k2y * k2y;
+    return (x, y, z) => {
+      const qx = Math.hypot(x - cx, z - cz), qy = y - my;
+      const ax = qx - Math.min(qx, qy < 0 ? r1 : r2), ay = Math.abs(qy) - hh;
+      const t = Math.max(0, Math.min(1, ((r2 - qx) * k2x + (hh - qy) * k2y) / k2));
+      const bx = qx - r2 + k2x * t, by = qy - hh + k2y * t;
+      const s = bx < 0 && ay < 0 ? -1 : 1;
+      return s * Math.sqrt(Math.min(ax * ax + ay * ay, bx * bx + by * by)) - r;
+    };
+  },
+
+  // A soft blob that tapers to a tip: a ball of radius rb sitting about y = cy, drawn up to a round tip of radius
+  // rt at y = cy + h. Its base is round and dips rb / 2 below cy, so sink it into what it grows from. Beaks,
+  // buds, grass blades, drips, flames, petals.
+  drop: (cx, cy, cz, rb, rt, h) => sd.capsule([cx, cy + rb * 0.5, cz], [cx, cy + h - rt, cz], rb, rt),
 
   // A coil along a path of points (a snake, a hose, a tail, a rope, a handle, steam): one capsule per segment.
   // Segments far from the point are skipped, so long coils stay fast.
@@ -184,7 +203,13 @@ export function handmade(f, { seed = 1, size = 0.35, amount = 0.012, dents = 0, 
 //    bounds = [x0, y0, z0, x1, y1, z1] must hold the whole shape with a little air. detail = cells per world unit:
 //    a part needs at least 4 cells across its thinnest limb, so raise detail for small or thin pieces.
 
+// What each sculpt cost, for render.mjs --stats: geometry -> { ms, cell, triangles }. Kept beside the geometry,
+// not in its userData, so a model export carries none of it.
+const costs = new WeakMap();
+export const sculptCost = (geometry) => costs.get(geometry) ?? null;
+
 export function sculpt(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoReach = 0.25, floor = null } = {}) {
+  const started = performance.now();
   const [b0, b1, b2, b3, b4, b5] = bounds;
   const vol = (b3 - b0) * (b4 - b1) * (b5 - b2);
   const cell = Math.max(1 / detail, Math.cbrt(vol / maxSamples));
@@ -259,6 +284,7 @@ export function sculpt(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoRe
   if (ao > 0) g.setAttribute('color', new THREE.Float32BufferAttribute(occlusion(f, pos, nrm, { strength: ao, reach: aoReach, floor }), 3));
   g.setIndex(idx);
   g.computeBoundingSphere();
+  costs.set(g, { ms: performance.now() - started, cell, triangles: idx.length / 3 });
   return g;
 }
 
@@ -398,6 +424,42 @@ normal = clayBump(-vViewPosition, normal, clayHeight(vClayPos));`)
 
 // The boil: every clay surface shifts very slightly on each new stop-motion frame, as if re-touched by hand.
 export function boil(frame) { for (const m of allClay) m.userData.clay.uClaySeed.value = frame % 997; }
+
+// Light you can see: a lighthouse beam, a torch cone, a halo round a lamp, the glow over a fire, a magic aura.
+// Added on top of what is behind it and brightest where you look straight through the shape, fading to nothing
+// at its outline, so a plain cone or sphere reads as a soft shaft or haze, not a solid wedge. With
+// vertexColors: true the geometry's colours multiply in: bake a fade along the shape into them (black adds
+// nothing). It casts no shadow and is not clay. For a flame, use a sculpted kit.sd.drop with
+// MeshBasicMaterial({ vertexColors: true, toneMapped: false }) and colours of at most 1 instead; see
+// "Flames, glows and beams" in references/set-light-lens.md.
+//   const beam = new THREE.Mesh(new THREE.ConeGeometry(0.4, 2, 32, 1, true), kit.glow(0xffe6a8, { strength: 0.6 }));
+export function glow(color = 0xffe2a0, { strength = 1, edge = 1.5, vertexColors = false } = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(color) }, uStrength: { value: strength }, uEdge: { value: edge } },
+    vertexColors, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `
+      varying vec3 vN; varying vec3 vV; varying vec3 vC;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+        #ifdef USE_COLOR
+          vC = color;
+        #else
+          vC = vec3(1.0);
+        #endif
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor; uniform float uStrength; uniform float uEdge;
+      varying vec3 vN; varying vec3 vV; varying vec3 vC;
+      void main() {
+        float face = pow(abs(dot(normalize(vN), normalize(vV))), uEdge);
+        gl_FragColor = vec4(uColor * vC * face * uStrength, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
 
 // Glossy beads: eyes, buttons, berries, gems. The shine is what makes a clay face come alive.
 export function bead(color = 0x141210, { gloss = 1 } = {}) {
@@ -580,7 +642,9 @@ export class Clock {
   // Advance by real seconds dt; returns true when a new stop-motion frame was shot.
   tick(dt) {
     this.real += dt;
-    const f = Math.floor(this.real * this.fps);
+    // A frame time worked out in floating point (13 / 12, or a loop wrapped back to 0.25 s) can land a hair below
+    // its frame boundary, so allow a millionth of a frame before flooring; otherwise frames repeat or go missing.
+    const f = Math.floor(this.real * this.fps + 1e-6);
     if (f === this.frame) return false;
     this.frame = f; this.t = f / this.fps;
     boil(f);
@@ -612,11 +676,22 @@ export function hop(t, dur = 0.8, height = 0.5) {
 
 // Frame the camera for any screen shape. Looks at target from direction dir (need not be unit length) and backs
 // off until a width x height window around the target fits the view, wide or tall. Call it again on resize.
-// For tall screens (phones, reels) give tallDir, usually more top-down, so a wide set fills the height.
-//   kit.frame(camera, aspect, { target: [0, 0.3, 0], dir: [0, 0.45, 1], width: 6, height: 3.2 })
-export function frame(camera, aspect, { target = [0, 0, 0], dir = [0, 0.5, 1], tallDir = null, width = 4, height = 3, fov = 30, tallFov = 40 } = {}) {
+// For tall screens (phones, reels) give tallDir, usually more top-down, so a wide set fills the height, and
+// tallTarget / tallWidth / tallHeight for the window to keep there: often only the hero and what is right
+// around it, a little lower, rather than the whole wide set shrunk into a strip with floor above and below.
+//   kit.frame(camera, aspect, { target: [0, 0.3, 0], dir: [0, 0.45, 1], width: 6, height: 3.2,
+//                               tallDir: [0, 0.8, 1], tallTarget: [0, 0.2, 0.3], tallWidth: 2.6, tallHeight: 4 })
+// The window is measured at the target, so things far behind it look smaller and leave room at the sides:
+// put something there, or give a narrower width. It returns the camera's distance from the target.
+export function frame(camera, aspect, { target = [0, 0, 0], dir = [0, 0.5, 1], tallDir = null, width = 4, height = 3, fov = 30, tallFov = 40,
+  tallTarget = null, tallWidth = null, tallHeight = null } = {}) {
   const tall = aspect < 1;
-  if (tall && tallDir) dir = tallDir;
+  if (tall) {
+    if (tallDir) dir = tallDir;
+    if (tallTarget) target = tallTarget;
+    if (tallWidth) width = tallWidth;
+    if (tallHeight) height = tallHeight;
+  }
   camera.fov = tall ? tallFov : fov;
   camera.aspect = aspect;
   const v = Math.tan((camera.fov * Math.PI) / 360);

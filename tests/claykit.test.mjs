@@ -42,3 +42,30 @@ test('a shape larger than its bounds on every side becomes a closed block, not n
   assert.ok(g.index.count > 0);
   assert.equal(openEdges(g), 0);
 });
+
+test('a cone stands flat inside its base and height, with a soft point', () => {
+  const f = sd.cone(0, 0, 0, 0.3, 0, 0.6);
+  assert.ok(f(0, 0.01, 0) < 0, 'inside just above the base');
+  assert.ok(f(0, -0.01, 0) > 0, 'nothing below the base');
+  assert.ok(f(0, 0.61, 0) > 0, 'nothing above the tip');
+  assert.ok(f(0.31, 0.02, 0) > 0, 'no wider than its base');
+  assert.ok(f(0, 0.55, 0) < 0, 'reaches up to its point');
+  // The base is flat: across most of its radius the surface sits on y = 0.
+  for (const x of [0, 0.1, 0.2]) assert.ok(Math.abs(f(x, 0, 0)) < 1e-9, `base at x=${x}: ${f(x, 0, 0)}`);
+  // A distance field must never claim more room than there is, or sculpting skips past the surface.
+  let worst = 0;
+  for (let i = 0; i < 4000; i++) {
+    const p = [Math.random() - 0.5, Math.random() - 0.2, Math.random() - 0.5], q = p.map((v) => v + (Math.random() - 0.5) * 0.1);
+    worst = Math.max(worst, Math.abs(f(...p) - f(...q)) / Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]));
+  }
+  assert.ok(worst < 1.001, `distance grows ${worst} times faster than position`);
+  const g = sculpt(f, [-0.35, 0, -0.35, 0.35, 0.65, 0.35], { detail: 60, ao: 0 });
+  assert.equal(openEdges(g), 0);
+  assert.ok(Math.abs(lowestY(g)) < 0.01, `lowest point ${lowestY(g)}`);
+});
+
+test('a drop is the soft tapered blob the cone used to be', () => {
+  const f = sd.drop(0, 0, 0, 0.09, 0.02, 0.2);
+  assert.ok(f(0, -0.04, 0) < 0, 'its round base dips below cy');
+  assert.ok(Math.abs(f(0, 0.2, 0)) < 1e-9, 'its tip ends at cy + h');
+});
