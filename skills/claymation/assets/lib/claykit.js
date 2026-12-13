@@ -556,6 +556,7 @@ export const LIGHTS = {
   morning: [0xffe2bc, 2.8, [-4.0, 2.6, 2.4], 0xe9f0ff, 0xd8b894, 1.1, 0xfff0d4, 0.9, 1.0],
   golden: [0xffb46e, 3.0, [4.2, 1.8, 1.6], 0xb9c8ff, 0xc98c60, 0.9, 0xffd29a, 1.4, 1.0],
   overcast: [0xf2f2f0, 1.4, [-1.0, 5.0, 1.5], 0xf4f4f2, 0xc9c2b8, 1.8, 0xffffff, 0.4, 1.05],
+  rainy: [0xc7d3df, 1.7, [-1.6, 5.2, 2.0], 0xa9bcca, 0x7e8a84, 1.5, 0xcfe0ee, 0.7, 0.94],
   night: [0xa8c4ff, 1.1, [3.0, 4.0, -1.5], 0x3a4a78, 0x2a2230, 0.7, 0x9fb8ff, 1.6, 1.1],
 };
 
@@ -568,7 +569,7 @@ export function claySet(scene, setOpts = {}) {
   const geom = sweep ? sweepGeometry(W, D, R, Hh, 48, back ?? size * 0.45) : new THREE.PlaneGeometry(W, D * 2, 1, 1).rotateX(-Math.PI / 2);
   // A pool of light on the backdrop behind the subject, falling off to the edges, as a studio lamp throws on
   // a paper sweep. It keeps the eye on the set and stops the background reading as flat colour.
-  const pool = Math.max(0, Math.min(1, light === 'night' ? 0.6 : 1)) * (setOpts.pool ?? 1);
+  const pool = Math.max(0, Math.min(1, light === 'night' || light === 'rainy' ? 0.6 : 1)) * (setOpts.pool ?? 1);
   const pos = geom.attributes.position, col = new Float32Array(pos.count * 3), b0 = back ?? size * 0.45;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
