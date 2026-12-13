@@ -43,7 +43,7 @@ Settle these before you model, from the user's words or sensible defaults:
 - **Screen shape.** 16:9 by default. Use `square`, `post` (4:5) or `reel` (9:16) for social.
 - **Length.** Loops of 2 to 6 seconds are the classic length.
 
-Write the brief as one sentence in quotes at the top of the scene file, like the examples do. Then pick the light (`studio`, `morning`, `golden`, `overcast` or `night`) and a backdrop colour that suits the subject. A soft, warm, desaturated colour almost always works best.
+Write the brief as one sentence in quotes at the top of the scene file, like the examples do. Then pick the light (`studio`, `morning`, `golden`, `overcast`, `rainy` or `night`) and a backdrop colour that suits the subject. A soft, warm, desaturated colour almost always works best.
 
 ### 2. Make the scene file
 
