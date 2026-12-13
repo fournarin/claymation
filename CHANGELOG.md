@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+### Changed
+- `sd.cone` is now a real cone: a flat base at `cy`, straight sides, rounded edges (new optional `r`). It used to be a tapered capsule whose round base bulged below `cy` and wider than `rb`, so tent roofs and hats came out as blobs. The old shape is still there as `sd.drop`, and the bundled scenes use it, so they look exactly as before.
+
 ### Fixed
+- Loops no longer repeat and skip frames. Wrapping time into the loop with floating point landed some frames a hair before their boundary, so a third of the frames of a 12 fps loop were shown twice while their neighbours never appeared (and some at 15 and 30 fps even without wrapping). Every clip and the gallery were affected; they play smoothly now.
+- The breakfast scene's steam and yolk now go round a whole number of times in the loop, so it no longer jumps where it wraps.
+- A page that overrides one lens or set option (`overrides: { lens: { blur: 2 } }`) keeps the scene's other options instead of losing them.
 - Pieces cut by their bounds (a foot pressed flat on the floor, a bowl cut level) are now closed with a flat face. They used to be open underneath, which showed as a ring in the shadow when a piece lifted off the floor.
 - The lens blur no longer breaks small bright spots, like the highlight on a bead eye, into a grid of dots. It now takes 17 taps instead of 7 at the same blur size.
 - Small nicks in the clay surface have softer edges, so they read as dents rather than stamped marks.
@@ -13,6 +19,11 @@
 - **Export to GLB and OBJ.** `render.mjs --glb` writes the pieces with their colours, baked shadow and clay finish, the scene's camera, and the loop as stop-motion keyframes that play on twos in Blender or any glTF viewer. `--at` exports one pose, `--obj` one pose with the colours baked into the vertices, `--set` brings the backdrop and `--scale` sets the size in metres. In the browser: `toGLB()` and `toOBJ()` from `clayexport.js`.
 - **Words and logos in clay.** `text()` rolls letters from coils (or cuts them from a slab), one mesh per letter so each can move; `logo()` turns any SVG path into a clay slab. New scene `clay-letters.js` and a gallery entry.
 - `stage.pose(t)` poses a scene without rendering it.
+- **Glows, beams and flames.** `kit.glow()` is a material for visible light: added on top and fading out at its outline, so a cone reads as a soft beam and a sphere as a halo. A new section in `set-light-lens.md` gives the recipes for flames (unlit, colours at most 1), the light they throw, and beams.
+- `render.mjs --crop x,y,w,h` zooms into a box of a still, drawn at `--ss` times the size, in place of ImageMagick. `--still end` shoots the last frame of the loop. `--loopcheck` measures whether a loop jumps where it wraps.
+- `render.mjs --stats` lists the pieces that take longest to sculpt and draw the most triangles, with their colour and position.
+- `kit.frame()` takes `tallTarget`, `tallWidth` and `tallHeight`, so a phone can show the heart of a wide scene.
+- Notes in the skill for things a first render usually gets wrong: empty edges and floor, white going beige under warm light, torn stripes on thin skins.
 - Tests for letters and logos, for exporting real scenes, and for the package's files and types.
 - Tests for closed meshes, a test workflow on Node 22 and 24, issue templates, and this changelog.
 
