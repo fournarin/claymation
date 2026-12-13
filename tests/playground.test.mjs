@@ -32,7 +32,7 @@ test('a damaged link fails with an error instead of loading garbage', async () =
 
 test('every Remix button opens a scene the playground lists, and every listed scene exists', () => {
   const listed = [...read('site/playground/playground.js').match(/const EXAMPLES = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-  const options = [...read('site/playground/index.html').matchAll(/<option value="([a-z-]+)">/g)].map((m) => m[1]).filter((v) => listed.includes(v) || !/light|studio|morning|golden|overcast|night/.test(v));
+  const options = [...read('site/playground/index.html').matchAll(/<option value="([a-z-]+)">/g)].map((m) => m[1]).filter((v) => listed.includes(v) || !/light|studio|morning|golden|overcast|rainy|night/.test(v));
   for (const name of listed) assert.ok(fs.existsSync(path.join(repo, `skills/claymation/assets/scenes/${name}.js`)), `${name}.js exists`);
   assert.deepEqual(options.filter((o) => listed.includes(o)), listed, 'the picker offers each listed scene, in order');
   const remix = [...read('site/index.html').matchAll(/href="playground\/#example=([a-z-]+)"/g)].map((m) => m[1]);
@@ -46,4 +46,16 @@ test('the Pages workflow publishes the playground next to the stage it imports',
   assert.match(read('site/playground/preview.js'), /import\('\.\.\/lib\/clayexport\.js'\)/);
   assert.ok(fs.existsSync(path.join(repo, 'skills/claymation/assets/lib/clayexport.js')), 'the GLB button has an exporter to load');
   assert.ok(fs.existsSync(path.join(repo, 'site/playground/vendor/codemirror.js')), 'the editor bundle is committed (node scripts/editor.mjs)');
+});
+
+test('the light picker, the link loader and the types know every preset in kit.LIGHTS', async () => {
+  const { pathToFileURL } = await import('node:url');
+  const { LIGHTS } = await import(pathToFileURL(path.join(repo, 'skills/claymation/assets/lib/claykit.js')).href);
+  const html = read('site/playground/index.html'), js = read('site/playground/playground.js');
+  const typed = read('types/claykit.d.ts').match(/export type LightName = ([^;]+);/)[1];
+  for (const name of Object.keys(LIGHTS)) {
+    assert.match(html, new RegExp(`<option value="${name}">`), `the picker offers ${name}`);
+    assert.match(js, new RegExp(`\\[[^\\]]*'${name}'[^\\]]*\\]\\.includes\\(want\\.light\\)`), `a link with light=${name} loads it`);
+    assert.match(typed, new RegExp(`'${name}'`), `LightName has ${name}`);
+  }
 });

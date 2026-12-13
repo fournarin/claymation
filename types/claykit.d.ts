@@ -88,7 +88,7 @@ export interface StripOptions { start?: number; lumps?: number; size?: number; s
 export declare function strip(profile: [number, number][], length: number, options?: StripOptions): THREE.BufferGeometry;
 export declare function roundedProfile(width: number, height: number, roll?: number, steps?: number): [number, number][];
 
-export type LightName = 'studio' | 'morning' | 'golden' | 'overcast' | 'night';
+export type LightName = 'studio' | 'morning' | 'golden' | 'overcast' | 'rainy' | 'night';
 export type LightPreset = [number, number, Vec3, number, number, number, number, number, number];
 export declare const LIGHTS: Record<LightName, LightPreset>;
 
