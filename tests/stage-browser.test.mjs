@@ -42,7 +42,9 @@ function fakePage({ width = 320, height = 180, reducedMotion = false } = {}) {
   const run = (ms, step = 1000 / 60) => { for (let t = 0; t < ms; t += step) { now += step; const cbs = frames.splice(0); cbs.forEach((cb) => cb(now)); } };
   const flush = async () => { for (let i = 0; i < 5; i++) { const cbs = frames.splice(0); cbs.forEach((cb) => cb(now)); await new Promise((r) => setTimeout(r, 0)); } };
   const key = (k) => (listeners.keydown || []).forEach((fn) => fn({ key: k, code: k === ' ' ? 'Space' : 'Key' + k.toUpperCase(), target: {}, preventDefault() {} }));
-  return { gl, canvas, run, flush, key, observers };
+  // Run the waiting frames with a timestamp from before now, as a browser can after a long task.
+  const stale = (ms) => { const cbs = frames.splice(0); cbs.forEach((cb) => cb(now - ms)); };
+  return { gl, canvas, run, flush, key, observers, stale };
 }
 
 async function mount(page, params = '', scene = '../scenes/starter.js', options = {}) {
@@ -91,6 +93,17 @@ test('reduced motion starts paused', async () => {
   const stage = await mount(page);
   const f = stage.clock.frame; page.run(600);
   assert.equal(stage.clock.frame, f);
+  stage.dispose();
+});
+
+test('a stale frame timestamp after sculpting never runs time backwards', async () => {
+  const page = fakePage();
+  const stage = await mount(page);
+  const t = stage.clock.real;
+  page.stale(3000);
+  assert.ok(stage.clock.real >= t, `clock went from ${t} to ${stage.clock.real}`);
+  page.run(500);
+  assert.ok(stage.clock.t >= 0);
   stage.dispose();
 });
 
