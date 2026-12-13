@@ -43,5 +43,7 @@ test('every Remix button opens a scene the playground lists, and every listed sc
 test('the Pages workflow publishes the playground next to the stage it imports', () => {
   assert.match(read('.github/workflows/pages.yml'), /cp -r site\/playground _site\/playground/);
   assert.match(read('site/playground/preview.js'), /from '\.\.\/stage\/stage\.js'/);
+  assert.match(read('site/playground/preview.js'), /import\('\.\.\/lib\/clayexport\.js'\)/);
+  assert.ok(fs.existsSync(path.join(repo, 'skills/claymation/assets/lib/clayexport.js')), 'the GLB button has an exporter to load');
   assert.ok(fs.existsSync(path.join(repo, 'site/playground/vendor/codemirror.js')), 'the editor bundle is committed (node scripts/editor.mjs)');
 });

@@ -294,6 +294,23 @@ $('snap').onclick = () => {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
 };
+$('glb').onclick = async () => {
+  if (!frame || !stage) return;
+  const btn = $('glb'), name = exampleOf(doc()) || 'my-scene';
+  btn.disabled = true; btn.textContent = 'Exporting…';
+  try {
+    const buf = await frame.contentWindow.claymation.exportGLB(name);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }));
+    a.download = `${name}.glb`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(`Saved ${name}.glb (${(buf.byteLength / 1048576).toFixed(1)} MB). It opens in Blender, game engines and AR viewers.`, 3600);
+  } catch (err) {
+    toast('Could not export this scene: ' + err.message, 4000);
+  } finally {
+    btn.disabled = false; btn.textContent = 'GLB';
+  }
+};
 if (!box.requestFullscreen) $('full').hidden = true;
 $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen());
 

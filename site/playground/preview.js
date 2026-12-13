@@ -79,5 +79,14 @@ async function run(code, { params = '', onReport = () => {} } = {}) {
   return stage;
 }
 
-window.claymation = { run, get stage() { return stage; } };
+// The scene as a 3D model with its loop as stop-motion keys, for Blender, a game engine or an AR viewer.
+// Exporting poses the scene at every frame, so it is put back on the frame it was showing afterwards.
+async function exportGLB(name = 'clay') {
+  if (!stage) throw new Error('no scene on screen');
+  const { toGLB } = await import('../lib/clayexport.js');
+  const t = stage.clock.real;
+  try { return await toGLB(stage.scene, { stage, name }); } finally { stage.shoot(t); }
+}
+
+window.claymation = { run, exportGLB, get stage() { return stage; } };
 window.dispatchEvent(new Event('claymation-ready'));
