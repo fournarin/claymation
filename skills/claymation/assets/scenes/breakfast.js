@@ -141,10 +141,13 @@ export function build({ THREE, kit, scene, camera, aspect }) {
     const m = piece(sd.sphere(0, 0, 0, 0.1), [-0.15, -0.15, -0.15, 0.15, 0.15, 0.15], steamMat, { seed: 60 + k, lumps: 2.5, dents: 1, detail: 160, floor: null });
     m.castShadow = false; steam.add(m); puffs.push(m);
   }
+  // Everything that moves goes round a whole number of times per loop, so the last frame leads into the first:
+  // each puff rises once, the sway turns once, the yolk wobbles ten times.
+  const lap = Math.PI * 2 / meta.seconds;
   const steamPose = (t) => {
     puffs.forEach((m, k) => {
-      const col = k % 3, life = ((t * 0.45 + k / 12 + col * 0.11) % 1);
-      const sway = Math.sin(life * 5 + col * 2 + t * 0.8) * 0.08 * life;
+      const col = k % 3, life = ((t / meta.seconds + k / 12 + col * 0.11) % 1);
+      const sway = Math.sin(life * 5 + col * 2 + t * lap) * 0.08 * life;
       m.position.set((col - 1) * 0.09 + sway, 0.05 + life * 0.7, Math.cos(life * 4 + col) * 0.04);
       m.scale.setScalar((0.6 + 0.9 * Math.sin(Math.min(life * 1.3, 1) * Math.PI * 0.6)) * (1 - life * 0.55) * (life > 0.85 ? (1 - life) / 0.15 : 1));
       m.visible = life > 0.04;
@@ -153,9 +156,10 @@ export function build({ THREE, kit, scene, camera, aspect }) {
 
   return {
     resize: fit,
-    update(t, frame) {
+    update(t) {
       steamPose(t);
-      yolk.scale.set(1 + 0.02 * Math.sin(frame * 1.7), 0.75 - 0.02 * Math.sin(frame * 1.7), 1 + 0.02 * Math.sin(frame * 1.7));
+      const w = 0.02 * Math.sin(t * lap * 10);
+      yolk.scale.set(1 + w, 0.75 - w, 1 + w);
     },
   };
 }
