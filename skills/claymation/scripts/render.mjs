@@ -5,7 +5,15 @@
 //   node render.mjs <scene.js> [--still 1.5] [--sheet 6] [--mp4] [--webp] [--gif] [--width 640] [--out out/name]
 //                              [--size hd|fullhd|4k|square|post|reel|small|1280x720] [--seconds 4] [--fps 12]
 //                              [--light golden] [--nolens] [--grain 0] [--ss 2] [--stats]
+//                              [--still end] [--crop x,y,w,h] [--loopcheck]
 //                              [--glb] [--obj] [--at 1.5] [--set] [--scale 0.05]
+//
+// --still takes seconds, or `end` for the last frame of the loop (to check that it closes onto --still 0).
+// --crop x,y,w,h with --still writes only that box (in pixels of the delivered image) at --ss times the size, drawn
+// at that size rather than blown up: zoom into a join, an eye or an edge to check it. --ss 4 zooms closer.
+// --loopcheck measures how far the last frame is from the first, against an ordinary step between two frames,
+// and says whether the loop jumps where it wraps.
+// --stats lists the pieces that cost most to sculpt and to draw, so you know which to make cheaper.
 //
 // --glb writes a binary glTF with the camera and the loop as stop-motion keyframes (or one pose with --at);
 // --obj writes one pose (--at, default 0) as .obj and .mtl with the colours baked into the vertices. --set
@@ -40,6 +48,7 @@ try { ({ default: createGL } = await import('gl')); } catch (e) { console.error(
 let PNG;
 try { ({ PNG } = await import('pngjs')); } catch (e) { console.error(`Could not load pngjs: ${e.message}\n${NO_GL}`); process.exit(1); }
 const { createStage, DEFAULT_META } = await import('../assets/lib/claystage.js');
+const { sculptCost } = await import('../assets/lib/claykit.js');
 
 const scenePath = path.resolve(args[0]);
 const mod = await import(pathToFileURL(scenePath).href);
@@ -89,6 +98,19 @@ function grab() {
   return png;
 }
 function shoot(t) { stage.shoot(t); return grab(); }
+// The box x, y, w, h (pixels of the delivered W x H image) straight from the supersampled render: ss times larger,
+// with detail drawn at that size.
+function grabBox(x, y, w, h) {
+  const px = new Uint8Array(RW * RH * 4);
+  gl.readPixels(0, 0, RW, RH, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const X = Math.round(x * ss), Y = Math.round(y * ss), BW = Math.round(w * ss), BH = Math.round(h * ss);
+  const png = new PNG({ width: BW, height: BH });
+  for (let j = 0; j < BH; j++) for (let i = 0; i < BW; i++) {
+    const o = ((RH - 1 - (Y + j)) * RW + X + i) * 4, d = (j * BW + i) * 4;
+    png.data[d] = px[o]; png.data[d + 1] = px[o + 1]; png.data[d + 2] = px[o + 2]; png.data[d + 3] = 255;
+  }
+  return png;
+}
 
 const t0 = Date.now();
 if (exporting) {
@@ -116,6 +138,28 @@ if (opt('stats', false)) {
   stage.shoot(Math.min(1, seconds)); let draws = 0, tris = 0;
   stage.scene.traverse((o) => { if (o.isMesh && o.visible && o.parent?.visible !== false) { draws++; const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
   console.log(`build ${buildSeconds.toFixed(1)} s, ${draws} meshes, ${(tris / 1e6).toFixed(2)} M triangles`);
+  // Where that goes. Clones share one geometry: sculpted once, drawn as many times as there are copies.
+  const byGeo = new Map();
+  stage.scene.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    const g = o.geometry, e = byGeo.get(g) || { copies: 0, mesh: o, cost: sculptCost(g) };
+    e.copies++; byGeo.set(g, e);
+  });
+  const rows = [...byGeo.values()].map((e) => {
+    const g = e.mesh.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3;
+    const c = e.mesh.material?.color, p = new THREE.Vector3(); e.mesh.getWorldPosition(p);
+    let name = e.mesh.name; for (let o = e.mesh.parent; !name && o && o !== stage.scene; o = o.parent) name = o.name;
+    return { ms: e.cost?.ms ?? 0, tris: t * e.copies, copies: e.copies, cell: e.cost?.cell,
+      what: `${name ? name + ' ' : ''}${c ? '#' + c.getHexString() : ''} at ${p.toArray().map((v) => v.toFixed(2)).join(', ')}` };
+  });
+  const list = (title, key, fmt) => {
+    const top = rows.filter((r) => r[key] > 0).sort((a, b) => b[key] - a[key]).slice(0, 6);
+    if (!top.length) return;
+    console.log(title);
+    for (const r of top) console.log(`  ${fmt(r).padEnd(10)} ${r.what}${r.copies > 1 ? ` (x${r.copies})` : ''}${r.cell ? `, cell ${r.cell.toFixed(3)}` : ''}`);
+  };
+  list('slowest to sculpt:', 'ms', (r) => `${(r.ms / 1000).toFixed(2)} s`);
+  list('most triangles drawn:', 'tris', (r) => `${(r.tris / 1e3).toFixed(0)} k tris`);
   const warn = [];
   if (buildSeconds > 6) warn.push('sculpting takes long: lower detail on big flat pieces, reuse geometry for repeats');
   if (tris > 2e6) warn.push('heavy for phones: lower detail on large pieces, clone repeated pieces');
@@ -123,11 +167,45 @@ if (opt('stats', false)) {
   for (const w of warn) console.log('  ! ' + w);
   process.exit(0);
 }
+if (opt('loopcheck', false)) {
+  // Mean change per pixel between two frames, 0..255. A loop closes when its wrap (last frame -> first) is a
+  // step like any other; a pose or a puff that does not go round cleanly shows as a wrap far bigger than a step.
+  const n = Math.round(seconds * fps);
+  if (!stage.meta.loop || n < 4) { console.log('not a loop (meta.loop is false, or under 4 frames): nothing to check'); process.exit(0); }
+  const diff = (a, b) => { let d = 0; for (let i = 0; i < a.data.length; i += 4) d += Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]); return d / (a.data.length / 4) / 3; };
+  // Hold the boil and the film grain still, so the numbers measure the poses, not the shimmer every frame has.
+  const { boil } = await import('../assets/lib/claykit.js');
+  stage.lens?.set({ grain: 0 });
+  const shoot = (t) => { stage.pose(t); boil(0); stage.redraw(); return grab(); };
+  const steps = [];
+  for (let k = 0; k < 6; k++) { const f = Math.floor((k + 0.5) * (n - 1) / 6); steps.push(diff(shoot(f / fps), shoot((f + 1) / fps))); }
+  steps.sort((a, b) => a - b);
+  const step = (steps[2] + steps[3]) / 2, wrap = diff(shoot((n - 1) / fps), shoot(0));
+  const ratio = wrap / Math.max(step, 0.05);
+  console.log(`wrap ${wrap.toFixed(2)} vs a typical step ${step.toFixed(2)} (mean change per pixel, 0-255): ${ratio.toFixed(1)}x`);
+  if (ratio > 2) console.log(`  ! the loop jumps where it wraps: something does not go round a whole number of times in ${seconds} s. Compare --still end with --still 0`);
+  else console.log('  loop closes');
+  process.exit(ratio > 2 ? 2 : 0);
+}
 const sheet = opt('sheet', null);
+const crop = opt('crop', null);
 if (still != null) {
-  const file = `${out}.png`;
-  fs.writeFileSync(file, PNG.sync.write(shoot(Number(still === true ? 0 : still))));
-  console.log(`still ${file} (${W}x${H}) in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  const t = still === true ? 0 : still === 'end' ? Math.round(seconds * fps - 1) / fps : Number(still);
+  if (!Number.isFinite(t)) { console.error(`--still takes seconds or "end", not ${still}`); process.exit(1); }
+  if (crop != null) {
+    const [x, y, w, h] = String(crop).split(',').map(Number);
+    if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0 || x < 0 || y < 0 || x + w > W || y + h > H) {
+      console.error(`--crop takes x,y,w,h inside the ${W}x${H} image, like --crop 600,200,320,180`); process.exit(1);
+    }
+    stage.shoot(t);
+    const file = `${out}-crop.png`;
+    fs.writeFileSync(file, PNG.sync.write(grabBox(x, y, w, h)));
+    console.log(`crop ${file} (${w}x${h} at ${x},${y}, drawn ${ss}x: ${Math.round(w * ss)}x${Math.round(h * ss)}) at ${t.toFixed(3)} s`);
+  } else {
+    const file = `${out}.png`;
+    fs.writeFileSync(file, PNG.sync.write(shoot(t)));
+    console.log(`still ${file} (${W}x${H}) at ${t.toFixed(3)} s in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  }
 } else if (sheet != null) {
   const n = Number(sheet === true ? 6 : sheet), cols = Math.min(n, 3), rows = Math.ceil(n / cols);
   const tw = Math.floor(W / cols), th = Math.floor(H / cols);

@@ -52,6 +52,8 @@ export declare function handmade(f: Shape, options?: HandmadeOptions): Shape;
 export interface SculptOptions { detail?: number; maxSamples?: number; ao?: number; aoReach?: number; floor?: number | null }
 /** A shape to a closed mesh (surface nets), with baked occlusion as vertex colours. */
 export declare function sculpt(f: Shape, bounds: Bounds, options?: SculptOptions): THREE.BufferGeometry;
+/** What sculpting a geometry cost (time in ms, grid cell size, triangles), or null for one sculpt() did not make. */
+export declare function sculptCost(geometry: THREE.BufferGeometry): { ms: number; cell: number; triangles: number } | null;
 
 export interface ClayOptions {
   /** Depth of the finger marks: 0 smooth, 1 normal, 2 rough. */
@@ -126,7 +128,11 @@ export declare function squash(obj: THREE.Object3D, s: number): void;
 export declare const ease: { inOut(t: number): number; out(t: number): number; back(t: number): number };
 export declare function hop(t: number, dur?: number, height?: number): { y: number; s: number };
 
-export interface FrameOptions { target?: Vec3; dir?: Vec3; tallDir?: Vec3 | null; width?: number; height?: number; fov?: number; tallFov?: number }
+export interface FrameOptions {
+  target?: Vec3; dir?: Vec3; width?: number; height?: number; fov?: number;
+  /** Used instead of the above when the screen is taller than wide (aspect < 1). */
+  tallDir?: Vec3 | null; tallTarget?: Vec3 | null; tallWidth?: number | null; tallHeight?: number | null; tallFov?: number;
+}
 /** Point the camera so a width x height window around target fits any screen shape. Returns the distance. */
 export declare function frame(camera: THREE.PerspectiveCamera, aspect: number, options?: FrameOptions): number;
 export declare function setupRenderer(renderer: THREE.WebGLRenderer, set?: ClaySet | null): void;

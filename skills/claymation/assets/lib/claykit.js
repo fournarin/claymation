@@ -203,7 +203,13 @@ export function handmade(f, { seed = 1, size = 0.35, amount = 0.012, dents = 0, 
 //    bounds = [x0, y0, z0, x1, y1, z1] must hold the whole shape with a little air. detail = cells per world unit:
 //    a part needs at least 4 cells across its thinnest limb, so raise detail for small or thin pieces.
 
+// What each sculpt cost, for render.mjs --stats: geometry -> { ms, cell, triangles }. Kept beside the geometry,
+// not in its userData, so a model export carries none of it.
+const costs = new WeakMap();
+export const sculptCost = (geometry) => costs.get(geometry) ?? null;
+
 export function sculpt(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoReach = 0.25, floor = null } = {}) {
+  const started = performance.now();
   const [b0, b1, b2, b3, b4, b5] = bounds;
   const vol = (b3 - b0) * (b4 - b1) * (b5 - b2);
   const cell = Math.max(1 / detail, Math.cbrt(vol / maxSamples));
@@ -278,6 +284,7 @@ export function sculpt(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoRe
   if (ao > 0) g.setAttribute('color', new THREE.Float32BufferAttribute(occlusion(f, pos, nrm, { strength: ao, reach: aoReach, floor }), 3));
   g.setIndex(idx);
   g.computeBoundingSphere();
+  costs.set(g, { ms: performance.now() - started, cell, triangles: idx.length / 3 });
   return g;
 }
 
@@ -633,11 +640,22 @@ export function hop(t, dur = 0.8, height = 0.5) {
 
 // Frame the camera for any screen shape. Looks at target from direction dir (need not be unit length) and backs
 // off until a width x height window around the target fits the view, wide or tall. Call it again on resize.
-// For tall screens (phones, reels) give tallDir, usually more top-down, so a wide set fills the height.
-//   kit.frame(camera, aspect, { target: [0, 0.3, 0], dir: [0, 0.45, 1], width: 6, height: 3.2 })
-export function frame(camera, aspect, { target = [0, 0, 0], dir = [0, 0.5, 1], tallDir = null, width = 4, height = 3, fov = 30, tallFov = 40 } = {}) {
+// For tall screens (phones, reels) give tallDir, usually more top-down, so a wide set fills the height, and
+// tallTarget / tallWidth / tallHeight for the window to keep there: often only the hero and what is right
+// around it, a little lower, rather than the whole wide set shrunk into a strip with floor above and below.
+//   kit.frame(camera, aspect, { target: [0, 0.3, 0], dir: [0, 0.45, 1], width: 6, height: 3.2,
+//                               tallDir: [0, 0.8, 1], tallTarget: [0, 0.2, 0.3], tallWidth: 2.6, tallHeight: 4 })
+// The window is measured at the target, so things far behind it look smaller and leave room at the sides:
+// put something there, or give a narrower width. It returns the camera's distance from the target.
+export function frame(camera, aspect, { target = [0, 0, 0], dir = [0, 0.5, 1], tallDir = null, width = 4, height = 3, fov = 30, tallFov = 40,
+  tallTarget = null, tallWidth = null, tallHeight = null } = {}) {
   const tall = aspect < 1;
-  if (tall && tallDir) dir = tallDir;
+  if (tall) {
+    if (tallDir) dir = tallDir;
+    if (tallTarget) target = tallTarget;
+    if (tallWidth) width = tallWidth;
+    if (tallHeight) height = tallHeight;
+  }
   camera.fov = tall ? tallFov : fov;
   camera.aspect = aspect;
   const v = Math.tan((camera.fov * Math.PI) / 360);
