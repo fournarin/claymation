@@ -21,11 +21,13 @@ The kit in `assets/lib/` handles 2 to 4 for you. Your job is mostly 1: model the
 | `assets/lib/claykit.js` | Shapes (`sd`, `op`), `sculpt`, `piece`, `strip`, the `clay` and `bead` materials, `eye`, `claySet` with light presets, `Clock`, `squash`, `hop`, `ease` and `frame` |
 | `assets/lib/claypost.js` | `clayLens`: tilt-shift focus band, vignette and grain |
 | `assets/lib/claystage.js` | `createStage`: the one stage core that the browser and the headless renderer both use |
+| `assets/lib/claytext.js` | `text` (words rolled or cut from clay, one mesh per letter) and `logo` (any SVG path as a clay slab), plus `textShape` and `logoShape` for the shapes alone |
+| `assets/lib/clayexport.js` | `toGLB` and `toOBJ`: the scene as a 3D model, with the loop as stop-motion keyframes |
 | `assets/stage/` | `stage.js` (`mountStage` for any web page) and `index.html` (a full-window viewer for any scene) |
-| `assets/scenes/` | `starter.js` (copy this to begin), `lily-pond.js`, `breakfast.js`, `balloon-hill.js`, `snail-log.js` (a tall 9:16 reel) |
+| `assets/scenes/` | `starter.js` (copy this to begin), `lily-pond.js`, `breakfast.js`, `balloon-hill.js`, `snail-log.js` (a tall 9:16 reel), `clay-letters.js` (a word and a logo in clay) |
 | `assets/games/pad-hop/` | A complete endless hopper game. Pure rules in `logic.js`, clay view in `scene.js`, HUD and input in `index.html` |
 | `assets/pages/landing/` | A landing page with a live clay hero that blends into the page |
-| `scripts/render.mjs` | Headless renderer for stills, contact sheets, MP4, WebP, GIF and `--stats` |
+| `scripts/render.mjs` | Headless renderer for stills, contact sheets, MP4, WebP, GIF and `--stats`, and `--glb` / `--obj` export |
 | `references/` | Detail, read as needed (see the end of this file) |
 
 ## Workflow
@@ -78,6 +80,7 @@ Read `references/shapes.md` before modelling anything non-trivial. The short ver
 - Bounds must hold the whole shape after every transform, with a little air. Give a thin part at least 4 cells across: `detail` is cells per world unit.
 - Rims, handles, tails and ropes are rolled coils (`sd.coil`). Steam is a few separate puffs. Long runs like banks, roads and walls are `kit.strip`, not one huge sculpt.
 - Eyes are `kit.eye()` with bead pupils. Glossy details use `kit.bead()`.
+- Words are `kit.text('HELLO', colours, { style })`, one mesh per letter, each standing on its own foot so it can hop. Logos, icons and any script the built-in font lacks (it has A to Z, 0 to 9 and punctuation) are `kit.logo(svgPathData, colour)`. See "Words and logos" in `references/shapes.md`.
 
 ### 4. Look at it, then fix it
 
@@ -100,6 +103,8 @@ If `gl` will not load and you are on npm 12 or newer, run `npm install-scripts a
 - **Clip:** `--mp4` (24 fps file, poses on twos). For a README or a post, use `--webp --width 640`. Animated WebP keeps the soft gradients that a GIF bands, at about a tenth of the size. Use `--gif` only where WebP is not accepted.
 - **Web page or hero section:** copy `assets/lib/` and `assets/stage/stage.js` into the site, keeping `lib/` and `stage/` side by side, then call `mountStage` on a canvas. See `references/web-and-games.md` and the landing page example. Pages need an import map for three 0.162.0 and must be served over http, not opened as a file.
 - **Game:** follow `assets/games/pad-hop/`. Keep the rules in a pure module with tests, keep the clay view separate, and put the HUD in HTML.
+- **3D model** (for Blender, a game engine, AR or a 3D print): `--glb` writes the pieces, the camera and the loop as stop-motion keyframes; `--glb --at t` one pose; `--obj --at t` one pose with the colours baked into the vertices. Add `--scale 0.05` for a true-size miniature in metres. Tell the user the finger marks and the boil are drawn by the shader and do not come along; the lumps and dents do.
+- **Code the user keeps working on without you:** the kit is the npm package `claymation` (`npm install claymation three@0.162.0`), with types, `npx claymation scene.js --webp` and `mountStage` from `claymation/mount`. Point them at "Use it in your own code" in the README.
 
 Tell the user what you made, where the files are, and how to view or re-render them.
 

@@ -55,6 +55,7 @@ Each example is one scene file in [`skills/claymation/assets`](skills/claymation
 | --- | --- |
 | <img src="gallery/breakfast.webp" width="420" alt="A clay breakfast on a wooden table: fried egg on toast, strawberries, a steaming mug, a butter knife, a jar of jam and a vase of daisies"><br>*"A clay breakfast on a wooden table: fried egg on toast, strawberries, a mug of coffee with steam, jam and daisies."* | <img src="gallery/balloon-hill.webp" width="420" alt="A red and cream clay hot-air balloon bobbing beside a floating island with a cottage and a tree"><br>*"A hot-air balloon bobbing beside a little floating clay island with a cottage and a tree, birds and clouds drifting by. Loops."* |
 | <img src="gallery/pad-hop.webp" width="420" alt="Pad Hop: a clay frog hopping across drifting lily pads, playing itself"><br>**Pad Hop**, a game you can [play](https://fournarin.github.io/claymation/games/pad-hop/): *"A frog crosses an endless pond by hopping onto drifting lily pads."* | <img src="gallery/snail-log.webp" width="300" alt="A clay snail on a mossy log among ferns and fallen leaves, poking out its eye stalks, in a tall 9:16 frame"><br>*"A clay snail on a mossy log in a little wood pokes out its eye stalks and looks around, then tucks them back. A 4 second loop for a reel."* |
+| <img src="gallery/clay-letters.webp" width="420" alt="Rolled clay letters spelling HELLO in five colours hop one after another on a craft table, then a pink clay heart beside them beats; in front lie a rolling pin and the sheet of clay the heart was cut from"><br>*"Rolled clay letters spelling HELLO hop one after another on a craft table, then the clay heart cut from a sheet beside them beats twice. Loops."* Letters and logos in clay: [`text()` and `logo()`](#words-and-logos). | <img src="gallery/lily-pond.webp" width="420" alt="A clay frog hopping between lily pads on a little pond ringed with reeds"><br>*"A frog hopping between lily pads on a little clay pond, stop-motion, seamless loop."* |
 
 ## From shapes to clay
 
@@ -91,6 +92,7 @@ Relight any scene with one word, and render it as a PNG still up to 4K, or as an
 | Size and shape | Any size up to 4K, any aspect, from one file. | Fixed by the model. |
 | On a web page | Runs live: the examples are 0.4 to 1 M triangles. | A video file. |
 | Cost | Free, runs on a laptop CPU. | Per generation. |
+| Take it elsewhere | Export to GLB with the motion, or OBJ, for Blender, a game engine or AR. | Pixels only. |
 
 ## How it works
 
@@ -113,12 +115,14 @@ skills/claymation/
   SKILL.md                 the workflow, the look rules and the checklist the agent follows
   references/              shapes, motion, set-light-lens, web-and-games: detail it reads as needed
   assets/lib/              claykit.js (shapes, sculpting, materials, set, clock), claypost.js (lens),
-                           claystage.js (one stage for the browser and the headless renderer)
+                           claystage.js (one stage for the browser and the headless renderer),
+                           claytext.js (letters and logos), clayexport.js (GLB and OBJ)
   assets/scenes/           starter.js and four worked scenes
   assets/games/pad-hop/    a complete game: pure rules, clay view, HTML input and HUD
   assets/pages/landing/    a landing page with a live clay hero that blends into the page
   assets/stage/            mountStage() for any page, and a full-window viewer
-  scripts/render.mjs       headless renders: --still, --sheet, --mp4, --webp, --gif, --stats
+  scripts/render.mjs       headless renders: --still, --sheet, --mp4, --webp, --gif, --stats, --glb, --obj
+types/                     TypeScript declarations for the npm package
 ```
 
 ## Running the examples yourself
@@ -142,6 +146,76 @@ node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/lily-p
 
 `npm run gallery` renders the gallery again, `npm run reel` the showreel and `npm run figures` the pictures above and the social preview.
 
+## Use it in your own code
+
+The kit is also an npm package, so you can write scenes by hand, put them on your own pages, and render or export them from the command line. No agent needed.
+
+```bash
+npm install claymation three@0.162.0
+```
+
+A scene is one small module. This one is the whole file:
+
+```js
+// hello.js: a scene is a module that exports meta and build()
+export const meta = { seconds: 2, light: 'golden', set: { backdrop: 0xf1d9c4 } };
+
+export function build({ kit, scene, camera, aspect }) {
+  const { sd, piece, text, hop, squash } = kit;
+  kit.frame(camera, aspect, { target: [0.3, 0.45, 0], width: 5.6, height: 2.6 });
+
+  const word = text('HELLO', [0xd8574a, 0xeea64a, 0x7fae58, 0x5a9fd6, 0xb07cc6], { size: 0.8 });
+  const ball = piece(sd.sphere(0, 0.25, 0, 0.25), [-0.3, 0, -0.3, 0.3, 0.55, 0.3], 0xe8848f);
+  ball.position.set(2.3, 0, 0.3);
+  scene.add(word, ball);
+
+  return {
+    update(t) {   // called on twos: 12 new poses a second
+      word.children.forEach((letter, i) => {
+        const h = hop(t - i * 0.15, 1, 0.25);
+        letter.position.y = h.y;
+        squash(letter, h.s);
+      });
+    },
+  };
+}
+```
+
+Render it, or take it into another program:
+
+```bash
+npx claymation hello.js --still 1 --size 4k   # out/hello.png
+npx claymation hello.js --webp                # a loop for a README or a post (--mp4, --gif too)
+npx claymation hello.js --glb                 # out/hello.glb, motion included
+npx claymation hello.js --obj --at 0.5        # one pose as .obj + .mtl, for a slicer or a sculpting app
+```
+
+Or play it live on a page (with three mapped in an import map, or through any bundler):
+
+```js
+import { mountStage } from 'claymation/mount';
+import * as hello from './hello.js';
+
+await mountStage({ scene: hello, canvas: document.querySelector('#hero') });
+```
+
+The pieces are there on their own too, for a three.js app of your own: `piece()`, `clay()`, `claySet()` and the rest from `claymation/kit`, the lens from `claymation/post`, and `createStage()` from `claymation/stage`. Types are included (add `@types/three@0.162` for three's own).
+
+### Words and logos
+
+`text()` rolls letters from coils of clay, one mesh per letter, so each one can hop or wave on its own. Three styles: `coil` (rolled snakes), `slab` (cut from a pressed sheet) and `puffy`. The built-in font has A to Z, 0 to 9 and common punctuation.
+
+```js
+const sign = kit.text('OPEN', 0xf4e9d6, { style: 'slab', size: 0.6 });
+const heart = kit.logo('M12 21C5 15 2 11 2 7.5A4.5 4.5 0 0 1 12 5a4.5 4.5 0 0 1 10 2.5C22 11 19 15 12 21z', 0xe8848f, { size: 0.6 });
+```
+
+`logo()` presses any SVG path into a slab: your logo, an icon, or a word in a script the font does not have, such as Thai. Convert the text to a path in any vector editor, copy its `d`, and pass it in (with `fillRule: 'nonzero'` if the letters come out with holes where their strokes cross). `textShape()` and `logoShape()` give you the shape instead of a mesh, to carve a hole or press a label onto another piece.
+
+### Exporting
+
+`--glb` writes the pieces with their lumps and dents, their colours and baked shadow, how matte or waxy each one is, the camera the scene is framed with, and the loop as stop-motion keyframes, so it plays on twos in Blender or any glTF viewer. `--at 1.5` exports one pose instead, `--set` brings the backdrop, and `--scale 0.05` makes it a true-size miniature in metres for AR. The finger marks and the boil are drawn by the clay shader, so they stay behind; the lumps and dents come along because they are in the mesh. In code, `toGLB(stage.scene, { stage })` and `toOBJ(scene)` from `claymation/export` do the same in a browser.
+
 ## Good to know
 
 - **The renderer uses headless-gl 10** (a release candidate), which ships ready-made builds for Node 22, 24 and 26 on Linux, macOS and Windows. The older 8.x has none for Node 24 or newer. If it still will not load, the agent says so and gives you the browser viewer to look at instead. Everything still works in the browser.
@@ -154,7 +228,7 @@ node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/lily-p
 npm test
 ```
 
-The tests cover sculpting (every piece comes out as a closed mesh, even where its bounds cut it), the game rules (determinism, every level solvable, the autopilot surviving 40+ rows), the browser stage under a stand-in DOM with a real WebGL context (playing on twos, pause, held frames, reduced motion, tall screens, orbit, the game's input) and the landing page's own script (matching the sky, playing only on screen, the pause button).
+The tests cover sculpting (every piece comes out as a closed mesh, even where its bounds cut it), letters and logos (every character in every style, SVG paths with curves, arcs and holes, the right way up), exporting (valid GLB and OBJ from real scenes, motion on twos, files that load back into three.js), the npm package (what it ships, and types that match the exports), the game rules (determinism, every level solvable, the autopilot surviving 40+ rows), the browser stage under a stand-in DOM with a real WebGL context (playing on twos, pause, held frames, reduced motion, tall screens, orbit, the game's input) and the landing page's own script (matching the sky, playing only on screen, the pause button).
 
 ## Contributing
 

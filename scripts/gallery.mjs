@@ -18,6 +18,7 @@ const SHOTS = [
   { name: 'balloon-hill', scene: 'assets/scenes/balloon-hill.js' },
   { name: 'pad-hop', scene: 'assets/games/pad-hop/scene.js', args: ['--seconds', '8'] },
   { name: 'snail-log', scene: 'assets/scenes/snail-log.js', width: 360 },
+  { name: 'clay-letters', scene: 'assets/scenes/clay-letters.js' },
 ];
 
 const only = process.argv.slice(2);
