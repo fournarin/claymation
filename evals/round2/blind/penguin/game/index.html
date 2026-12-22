@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Slide! A clay penguin game</title>
+  <!-- Serve /tmp/blind/penguin over http (npx serve . or python3 -m http.server) and open /game/.
+       ?demo watches the penguin play itself. ?fps=24 for smoother motion, ?fps=8 for a rougher, handmade feel. -->
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+    } }
+  </script>
+  <style>
+    :root { --ink: #2f3848; --paper: #fbfcff; --clay: #e8834a; }
+    html, body { margin: 0; height: 100%; background: #d3e3ee; overflow: hidden; -webkit-user-select: none; user-select: none; }
+    canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+    .hud { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; gap: 8px; justify-content: space-between;
+           font: 800 22px/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: var(--ink); pointer-events: none; }
+    .hud .grow { flex: 1; }
+    .hud span, .hud button { background: var(--paper); padding: 8px 14px; border-radius: 999px; box-shadow: inset 0 2px 0 #fff, 0 3px 0 #0002; }
+    .hud button { pointer-events: auto; border: 0; cursor: pointer; font: 800 16px/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: var(--ink); }
+    .hud button:active { transform: translateY(2px); box-shadow: 0 1px 0 #0002; }
+    .hud small { font-size: 13px; font-weight: 700; opacity: .7; margin-right: 6px; letter-spacing: .04em; }
+    #card { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
+    #card div { background: var(--paper); color: var(--ink); text-align: center; padding: 22px 28px 20px; border-radius: 22px; box-shadow: inset 0 3px 0 #fff, 0 6px 0 #0002;
+                font: 600 16px/1.45 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; max-width: min(80vw, 340px); }
+    #card h1 { margin: 0 0 6px; font-size: 30px; font-weight: 900; letter-spacing: .01em; }
+    #card b { color: var(--clay); }
+    #card[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="hud"><span aria-live="polite"><small>SCORE</small><b id="score">0</b></span><span><small>FISH</small><b id="fish">0</b></span><i class="grow"></i><span><small>BEST</small><b id="best">0</b></span><button id="mute" type="button" aria-pressed="false" aria-label="Mute sound (m)">♪ On</button></div>
+  <div id="card"><div id="cardText"><h1>Slide!</h1>Rolling the clay…</div></div>
+  <script type="module">
+    import { mountStage } from '../stage/stage.js';
+    import { createClaySounds } from './sound.js';
+
+    const q = new URLSearchParams(location.search);
+    const $ = (id) => document.getElementById(id);
+    const card = (html) => { $('cardText').innerHTML = html; $('card').hidden = !html; };
+    const sound = createClaySounds();
+    const muteButton = $('mute');
+    const applyMute = () => {
+      muteButton.textContent = sound.muted ? '♪ Off' : '♪ On';
+      muteButton.setAttribute('aria-pressed', String(sound.muted));
+      muteButton.setAttribute('aria-label', sound.muted ? 'Unmute sound (m)' : 'Mute sound (m)');
+    };
+    const toggleMute = () => { sound.toggle(); if (!sound.muted) sound.unlock(); applyMute(); };
+    muteButton.addEventListener('click', (e) => { toggleMute(); e.currentTarget.blur(); });
+    applyMute();
+
+    let stage;
+    try {
+      stage = await mountStage({ scene: './scene.js', params: q });
+    } catch (e) {
+      // Say why on the card rather than rolling clay forever (WebGL can be turned off).
+      card(/webgl/i.test(e.message)
+        ? '<h1>Slide!</h1>This game draws with WebGL, which this browser has turned off.<br>Try another browser, or turn on hardware acceleration.'
+        : '<h1>Slide!</h1>The game could not load.<br>Reload the page to try again.');
+      throw e;
+    }
+    const live = stage.live;
+    let best = Number(localStorage.getItem('penguin-slide-best') || 0);
+    $('best').textContent = best;
+
+    const touch = matchMedia('(pointer: coarse)').matches;
+    const help = touch ? 'Swipe left or right to steer.<br>Tap to jump the logs.' : '<b>← →</b> to steer, <b>Space</b> or <b>↑</b> to jump logs.<br>A D W work too. <b>M</b> toggles sound.';
+    if (!live.demo) card(`<h1>Slide!</h1>Belly-slide down the hill.<br>Dodge trees and rocks, grab fish.<br>${help}`);
+    else card('');
+    stage.play();     // a game runs on the player's input, even when the system asks for reduced motion
+
+    const press = (cmd) => {
+      if (live.demo) return;
+      sound.unlock();
+      const g = live.game;
+      if (g.state === 'over') { if (g.t - g.overAt > 1.0) { live.restart(); card(''); } return; }
+      if (live.press(cmd)) { if (cmd === 'jump') sound.plop(); card(''); }
+    };
+    const KEYS = { ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+    addEventListener('keydown', (e) => {
+      if (e.code === 'KeyM') { if (!e.repeat) toggleMute(); return; }
+      const c = KEYS[e.code]; if (c) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) press(c); }
+    }, true);
+
+    // Touch: a tap jumps, a sideways swipe steers (an upward swipe jumps too).
+    let start = null;
+    const cv = stage.renderer.domElement;
+    cv.addEventListener('pointerdown', (e) => { if (!live.demo) sound.unlock(); start = { x: e.clientX, y: e.clientY }; });
+    cv.addEventListener('pointerup', (e) => {
+      if (!start) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y; start = null;
+      if (Math.hypot(dx, dy) < 24) return press('jump');
+      press(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : 'jump');
+    });
+
+    const CAUSE = { tree: 'Bonk! A pine tree.', rock: 'Ouch! A rock.', log: 'Tripped on a log.' };
+    let shown = -1, shownFish = -1, ended = false;
+    const tick = () => {
+      requestAnimationFrame(tick);
+      const g = live.game;
+      if (g.score !== shown) { shown = g.score; $('score').textContent = g.score; }
+      if (g.fish !== shownFish) { if (g.fish > shownFish && shownFish >= 0 && !live.demo) sound.plop(); shownFish = g.fish; $('fish').textContent = g.fish; }
+      if (g.state === 'over' && !ended) {
+        ended = true;
+        if (g.score > best) { best = g.score; localStorage.setItem('penguin-slide-best', best); $('best').textContent = best; }
+        if (!live.demo) { sound.thud(); setTimeout(() => card(`<h1>${CAUSE[g.cause] || 'Crash!'}</h1>${g.score} points, ${g.fish} fish${g.score >= best && g.score > 0 ? ', your best yet' : ''}.<br>${touch ? 'Tap' : 'Press any key'} to slide again.`), 1100); }
+      }
+      if (g.state !== 'over') ended = false;
+    };
+    tick();
+  </script>
+</body>
+</html>
