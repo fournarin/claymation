@@ -41,6 +41,8 @@ export declare const op: {
   rotateZ(f: Shape, a: number): Shape;
   scale(f: Shape, sx: number, sy: number, sz: number): Shape;
   squash(f: Shape, sy: number, y0?: number): Shape;
+  /** Soft folds in cloth: ridges `spacing` apart across `across`, `depth` deep. */
+  folds(f: Shape, across?: [number, number, number], spacing?: number, depth?: number, seed?: number): Shape;
 };
 
 export declare function noise3(x: number, y: number, z: number, seed?: number): number;

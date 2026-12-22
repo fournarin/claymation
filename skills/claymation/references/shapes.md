@@ -31,6 +31,7 @@ Every clay piece starts as a signed distance function: `(x, y, z) => distance`, 
 | `rotateX/Y/Z(f, a)` | rotate about the origin (radians) |
 | `scale(f, sx, sy, sz)` | stretch about the origin |
 | `squash(f, sy, y0 = 0)` | volume-keeping squash or stretch about height `y0` |
+| `folds(f, across, spacing, depth)` | soft cloth folds: ridges `spacing` apart across direction `across`. Curtains, sacks, tent walls, a balloon lying half filled |
 
 Stripes, field strips, a striped roof or a patchwork: thin skins cut into narrow bands tear at their edges at normal detail. Instead, split the shape itself into slices that fit together (`op.intersect(shape, band)` for one colour and `op.intersect(shape, everythingElse)` for the other), each a full-thickness piece. The seams come out clean. The balloon in balloon-hill is built this way.
 
