@@ -478,15 +478,38 @@ export function eye(radius = 0.08, { white = 0xf7f2e8, pupil = 0x15110e, pupilSi
   return g;
 }
 
+// Colour a sculpted geometry in patches: paint(x, y, z) => colour, in the geometry's own space, multiplied into
+// its vertex colours (the baked occlusion). Use it through piece({ paint }), or to colour copies of one sculpt
+// differently: sculpt a shape once in white, then for each copy clone the geometry and paint the clone. Seven
+// balloons of one shape cost one sculpt.
+export function paintGeometry(geo, paint) {
+  const pos = geo.attributes.position, c = new THREE.Color();
+  if (!geo.attributes.color) geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.count * 3).fill(1), 3));
+  const col = geo.attributes.color;
+  for (let i = 0; i < pos.count; i++) {
+    const v = paint(pos.getX(i), pos.getY(i), pos.getZ(i));
+    if (v?.isColor) c.copy(v); else c.set(v);
+    col.setXYZ(i, col.getX(i) * c.r, col.getY(i) * c.g, col.getZ(i) * c.b);
+  }
+  col.needsUpdate = true;
+  return geo;
+}
+
 // A shape -> a ready mesh in one call: sculpt with hand-made lumps, clay material, shadows on.
-export function piece(f, bounds, color, { seed = 1, lumps = 1, dents = 2, detail = 48, material = {}, floor = 0, ao = 1 } = {}) {
+//   paint   (x, y, z) => colour, in the piece's own space: colours one piece in patches (fields on a hill, the
+//           panels of a balloon, the stripes of a tent) instead of sculpting a piece per colour. Each extra piece
+//           samples the whole bounds again, so on big pieces this is several times cheaper, and the patches meet
+//           with no gap. The colour argument is then ignored. Keep separate pieces where a seam should show.
+export function piece(f, bounds, color, { seed = 1, lumps = 1, dents = 2, detail = 48, material = {}, floor = 0, ao = 1, paint = null } = {}) {
   const span = Math.min(bounds[3] - bounds[0], bounds[4] - bounds[1], bounds[5] - bounds[2]);
   const shaped = lumps > 0 ? handmade(f, { seed, size: Math.max(0.12, span * 0.35), amount: 0.006 * lumps + span * 0.008 * lumps, dents, dentSize: span * 0.22, bounds }) : f;
   const reach = Math.max(0.08, span * 0.28);
   // Baked occlusion needs a material with vertexColors: true (piece() makes one when given a colour; a shared
   // material from clay(c, { vertexColors: true }) works too). Without it the piece simply has no occlusion.
-  const mat = color.isMaterial ? color : clay(color, { ...material, vertexColors: true });
-  const mesh = new THREE.Mesh(sculpt(shaped, bounds, { detail, ao: mat.vertexColors ? ao : 0, aoReach: reach, floor }), mat);
+  const mat = paint ? clay(0xffffff, { ...material, vertexColors: true }) : color.isMaterial ? color : clay(color, { ...material, vertexColors: true });
+  const geo = sculpt(shaped, bounds, { detail, ao: mat.vertexColors ? ao : 0, aoReach: reach, floor });
+  if (paint) paintGeometry(geo, paint);
+  const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }

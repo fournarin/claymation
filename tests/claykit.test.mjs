@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { pathToFileURL } from 'node:url';
 
 const lib = path.resolve(import.meta.dirname, '..', 'skills', 'claymation', 'assets', 'lib', 'claykit.js');
-const { sd, sculpt, sea, reach, frame } = await import(pathToFileURL(lib).href);
+const { sd, sculpt, sea, reach, frame, piece, paintGeometry } = await import(pathToFileURL(lib).href);
 
 // Every edge of a closed mesh is shared by exactly two triangles. Returns how many edges are not.
 function openEdges(geometry) {
@@ -102,4 +102,19 @@ test('reach measures how far ahead a camera sees, and a camera behind a runner s
   assert.ok(a > 0.5 && a < 5, `side-on sees ${a}`);
   assert.ok(b > 2 * a, `behind sees ${b}, side-on ${a}`);
   assert.equal(reach(side, [0, 50, 0], [1, 0, 0]), 0, 'a start point out of the picture sees nothing');
+});
+
+test('paint colours one piece in patches on top of its baked shading', () => {
+  const plain = piece(sd.sphere(0, 0.3, 0, 0.25), [-0.3, 0, -0.3, 0.3, 0.6, 0.3], 0xffffff, { detail: 40, lumps: 0 });
+  const two = piece(sd.sphere(0, 0.3, 0, 0.25), [-0.3, 0, -0.3, 0.3, 0.6, 0.3], 0xffffff, { detail: 40, lumps: 0, paint: (x) => (x < 0 ? 0xff0000 : 0x0000ff) });
+  const pos = two.geometry.attributes.position, col = two.geometry.attributes.color, ao = plain.geometry.attributes.color;
+  for (let i = 0; i < pos.count; i += 97) {
+    const left = pos.getX(i) < 0;
+    assert.ok(left ? col.getZ(i) === 0 && col.getX(i) > 0 : col.getX(i) === 0 && col.getZ(i) > 0);
+    assert.ok(Math.abs((left ? col.getX(i) - ao.getX(i) : col.getZ(i) - ao.getZ(i))) < 1e-6, 'occlusion is kept');
+  }
+  // a clone painted again leaves the original alone
+  const g = paintGeometry(plain.geometry.clone(), () => 0x00ff00);
+  assert.equal(g.attributes.color.getX(0), 0);
+  assert.ok(plain.geometry.attributes.color.getX(0) > 0);
 });

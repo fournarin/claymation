@@ -142,27 +142,41 @@ if (opt('stats', false)) {
   const byGeo = new Map();
   stage.scene.traverse((o) => {
     if (!o.isMesh || !o.geometry) return;
-    const g = o.geometry, e = byGeo.get(g) || { copies: 0, mesh: o, cost: sculptCost(g) };
+    const g = o.geometry, e = byGeo.get(g) || { copies: 0, mesh: o, cost: sculptCost(g), near: Infinity };
     e.copies++; byGeo.set(g, e);
+    // How close the nearest copy comes to the lens, for the size of one sculpting cell on screen.
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const c = g.boundingSphere.center.clone().applyMatrix4(o.matrixWorld), sc = new THREE.Vector3().setFromMatrixScale(o.matrixWorld);
+    e.near = Math.min(e.near, Math.max(0.05, c.distanceTo(stage.camera.position) - g.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z)));
+    e.scale = Math.max(e.scale || 0, sc.x, sc.y, sc.z);
   });
   const rows = [...byGeo.values()].map((e) => {
     const g = e.mesh.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3;
     const c = e.mesh.material?.color, p = new THREE.Vector3(); e.mesh.getWorldPosition(p);
     let name = e.mesh.name; for (let o = e.mesh.parent; !name && o && o !== stage.scene; o = o.parent) name = o.name;
-    return { ms: e.cost?.ms ?? 0, tris: t * e.copies, copies: e.copies, cell: e.cost?.cell,
+    // One cell on screen in pixels: cells under about half a pixel are triangles nobody can see.
+    const px = e.cost?.cell && stage.camera.isPerspectiveCamera
+      ? (e.cost.cell * e.scale * H) / (2 * e.near * Math.tan(THREE.MathUtils.degToRad(stage.camera.fov) / 2)) : null;
+    return { ms: e.cost?.ms ?? 0, tris: t * e.copies, copies: e.copies, cell: e.cost?.cell, px,
       what: `${name ? name + ' ' : ''}${c ? '#' + c.getHexString() : ''} at ${p.toArray().map((v) => v.toFixed(2)).join(', ')}` };
   });
   const list = (title, key, fmt) => {
     const top = rows.filter((r) => r[key] > 0).sort((a, b) => b[key] - a[key]).slice(0, 6);
     if (!top.length) return;
     console.log(title);
-    for (const r of top) console.log(`  ${fmt(r).padEnd(10)} ${r.what}${r.copies > 1 ? ` (x${r.copies})` : ''}${r.cell ? `, cell ${r.cell.toFixed(3)}` : ''}`);
+    for (const r of top) console.log(`  ${fmt(r).padEnd(10)} ${r.what}${r.copies > 1 ? ` (x${r.copies})` : ''}${r.cell ? `, cell ${r.cell.toFixed(3)}` : ""}${r.px ? ` (${r.px.toFixed(1)} px)` : ""}`);
   };
   list('slowest to sculpt:', 'ms', (r) => `${(r.ms / 1000).toFixed(2)} s`);
   list('most triangles drawn:', 'tris', (r) => `${(r.tris / 1e3).toFixed(0)} k tris`);
+  // Pieces sculpted much finer than the screen can show, with the detail that would look the same.
+  const fine = rows.filter((r) => r.px != null && r.px < 0.5 && r.tris > 20e3).sort((a, b) => b.tris - a.tris).slice(0, 6);
+  if (fine.length) {
+    console.log(`finer than the screen (one cell on screen at ${W}x${H}, nearest copy):`);
+    for (const r of fine) console.log(`  ${(r.px.toFixed(2) + ' px').padEnd(10)} ${r.what}${r.copies > 1 ? ` (x${r.copies})` : ''}: detail ${Math.round(1 / r.cell)} -> ${Math.max(20, Math.round(r.px / 0.75 / r.cell))} looks the same, about ${Math.round(100 * (1 - (r.px / 0.75) ** 2))}% fewer triangles`);
+  }
   const warn = [];
   if (buildSeconds > 6) warn.push('sculpting takes long: lower detail on big flat pieces, reuse geometry for repeats');
-  if (tris > 2e6) warn.push('heavy for phones: lower detail on large pieces, clone repeated pieces');
+  if (tris > 2e6) warn.push(fine.length ? 'heavy for phones: start with the pieces finer than the screen, above' : 'heavy for phones: lower detail on large pieces, clone repeated pieces');
   if (draws > 400) warn.push('many draw calls: merge small static pieces or clone fewer');
   for (const w of warn) console.log('  ! ' + w);
   process.exit(0);

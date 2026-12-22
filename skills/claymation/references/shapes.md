@@ -80,6 +80,16 @@ bank.castShadow = bank.receiveShadow = true;
 
 The geometry sits at its real z (from `start` to `start + length`), and the lumps follow world position. So strips laid end to end join with no seam, which is how pad-hop lays an endless bank as the camera travels. Mirror a strip for the other side with `mesh.scale.x = -1`. Write your own profile for other cross sections: draw from one bottom edge, over the top, to the other bottom edge.
 
+## Colour in patches: `paint` and `paintGeometry`
+
+Stripes, panels and fields don't need a piece per colour. `piece(f, bounds, c, { paint: (x, y, z) => colour })`
+colours one sculpt by position, and the patches meet with no gap. Every piece samples its whole bounds, so a
+hill with three field pieces on it costs four hills; painted, it costs one. Raise a hedge or a seam out of the
+shape itself (subtract a small bump from the distance) and paint it darker. For copies of one shape in different
+colours (a sky of balloons), sculpt once in white and give each copy `paintGeometry(mesh.geometry.clone(), fn)`.
+Blend colours over a few cells (`smoothstep`) where they meet, or the edge follows the mesh in a staircase.
+Keep separate pieces when the join should show as a real seam you could press a nail into.
+
 ## Words and logos: `kit.text`, `kit.logo`
 
 ```js

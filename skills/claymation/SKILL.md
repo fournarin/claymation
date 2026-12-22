@@ -126,7 +126,7 @@ Look at the actual frames, not at the code.
 - [ ] **No depth or shadow artefacts.** No sawtooth along waterlines or intersections. If you see one, the near plane is too close (the stage uses 0.25); do not bring it nearer. No shadow acne and no stray shadows across the backdrop.
 - [ ] **Colour.** At most 5 or 6 main clay colours, in one family of warmth, with the backdrop quieter than the subject.
 - [ ] **Depth.** Unless it is a deliberate still life, there is something in front of the subject and something behind it, and the far things are paler and softer than the near ones. No large empty strips of floor or backdrop. See "Depth" in `references/set-light-lens.md`.
-- [ ] **Budget for the web.** `--stats` shows a build under about 6 s and fewer than about 2 M triangles. A phone has to carry it. It lists the pieces that cost most: lower their `detail` or clone them, before touching anything else.
+- [ ] **Budget for the web.** `--stats` shows a build under about 6 s and fewer than about 2 M triangles. A phone has to carry it. It lists the pieces that cost most, with each one's cell size on screen. Fix in this order: a shape sculpted more than once (sculpt it once, then clone it, or `paintGeometry` a cloned geometry for other colours); pieces that only split a shape into colours (one piece with `paint`); then lower `detail` where a cell is under about 1 px.
 
 ## The look, in rules
 
