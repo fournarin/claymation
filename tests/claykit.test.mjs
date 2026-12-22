@@ -2,11 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import * as THREE from 'three';
+import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 const lib = path.resolve(import.meta.dirname, '..', 'skills', 'claymation', 'assets', 'lib', 'claykit.js');
 const { sd, sculpt, sea, reach, frame, piece, paintGeometry } = await import(pathToFileURL(lib).href);
+// three as the kit sees it (installed under skills/claymation, not at the repository root)
+const THREE = await import(pathToFileURL(createRequire(lib).resolve('three')).href);
 
 // Every edge of a closed mesh is shared by exactly two triangles. Returns how many edges are not.
 function openEdges(geometry) {
