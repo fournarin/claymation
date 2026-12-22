@@ -1,6 +1,6 @@
 {
   "name": "claymation",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Stop-motion clay for three.js: sculpt plasticine from soft shapes, light it like a tabletop set, render it headless or export it to GLB. Also an agent skill.",
   "type": "module",
   "license": "MIT",

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 1.3.0 (2026-12-22)
+
+### Added
+- **A rainy light.** `light: 'rainy'` is cool, soft and a little dim, for wet days and grey skies; it suits a blue-grey backdrop. It sits beside `studio`, `morning`, `golden`, `overcast` and `night` in `kit.LIGHTS`, the playground's picker, `?light=` links and the `LightName` type. Thanks [@flaviomartil](https://github.com/flaviomartil) (#14).
+- **Sound in Pad Hop.** A soft plop for each hop, a splash when the frog misses a pad and a thud when the run ends any other way, all made in Web Audio with no sound files. A sound button (or <kbd>M</kbd>) mutes it, and the choice is remembered. Thanks [@flaviomartil](https://github.com/flaviomartil) (#13).
+- A test that fails when a new light preset is missing from the playground, the link loader or the types.
+
+### Changed
+- The README links the playground and the evals.
+- `.claude-plugin/plugin.json` carries the package version again; it had stayed at 1.0.0.
+
 ## 1.2.0 (2026-12-13)
 
 ### Changed
