@@ -80,6 +80,7 @@ Read `references/shapes.md` before modelling anything non-trivial. The short ver
 - Bounds must hold the whole shape after every transform, with a little air. Give a thin part at least 4 cells across: `detail` is cells per world unit.
 - Rims, handles, tails and ropes are rolled coils (`sd.coil`). Steam is a few separate puffs. Long runs like banks, roads and walls are `kit.strip`, not one huge sculpt.
 - Eyes are `kit.eye()` with bead pupils. Glossy details use `kit.bead()`.
+- Four-legged animals: `kit.critter()` (see "Animals" in `references/shapes.md`), never a loaf with a face blended on.
 - Waves and seas: `kit.sea()` (see "Waves and the sea" in `references/shapes.md`), never coils laid on a flat slab.
 - Flames, glows and beams are not clay: an unlit flame, a warm point light, and `kit.glow()` for visible light. See "Flames, glows and beams" in `references/set-light-lens.md`.
 - Words are `kit.text('HELLO', colours, { style })`, one mesh per letter, each standing on its own foot so it can hop. Logos, icons and any script the built-in font lacks (it has A to Z, 0 to 9 and punctuation) are `kit.logo(svgPathData, colour)`. See "Words and logos" in `references/shapes.md`.

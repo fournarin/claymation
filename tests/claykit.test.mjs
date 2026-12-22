@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 const lib = path.resolve(import.meta.dirname, '..', 'skills', 'claymation', 'assets', 'lib', 'claykit.js');
-const { sd, sculpt, sea, reach, frame, piece, paintGeometry } = await import(pathToFileURL(lib).href);
+const { sd, sculpt, sea, reach, frame, piece, paintGeometry, critter } = await import(pathToFileURL(lib).href);
 // three as the kit sees it (installed under skills/claymation, not at the repository root)
 const THREE = await import(pathToFileURL(createRequire(lib).resolve('three')).href);
 
@@ -119,4 +119,20 @@ test('paint colours one piece in patches on top of its baked shading', () => {
   const g = paintGeometry(plain.geometry.clone(), () => 0x00ff00);
   assert.equal(g.attributes.color.getX(0), 0);
   assert.ok(plain.geometry.attributes.color.getX(0) > 0);
+});
+
+test('a critter stands on its paws in every pose, with a head that can turn', () => {
+  for (const pose of ['stand', 'loaf', 'curl']) {
+    const c = critter({ pose, ears: 'fox', tail: 'brush', detail: 40, colors: { points: 0x222222 } });
+    const box = new THREE.Box3().setFromObject(c.group);
+    assert.ok(Math.abs(box.min.y) < 0.02, `${pose} rests on the ground (min y ${box.min.y.toFixed(3)})`);
+    assert.ok(box.max.x - box.min.x > 0.6 && box.max.x - box.min.x < 2, `${pose} is about a unit long`);
+    assert.ok(c.body.geometry.index.count / 3 > 2000 && c.head.children.length >= 3, `${pose} has a body and a head with a nose and eyes`);
+  }
+  // the standing animal has four legs: count separate bits of body in a slice just above the ground
+  const s = critter({ pose: 'stand', tail: 'none', detail: 60 }), p = s.body.geometry.attributes.position, xs = [];
+  for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - 0.15) < 0.01) xs.push([p.getX(i), p.getZ(i)]);
+  const quarters = new Set(xs.map(([x, z]) => `${Math.sign(x)}${Math.sign(z)}`));
+  assert.equal(quarters.size, 4, 'a leg in each corner');
+  assert.ok(!xs.some(([x, z]) => Math.abs(x) < 0.1 || Math.abs(z) < 0.02), 'and daylight between them');
 });

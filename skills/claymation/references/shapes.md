@@ -126,6 +126,14 @@ const heart = kit.logo('M12 21C5 15 2 11 2 7.5A4.5 4.5 0 0 1 12 5a4.5 4.5 0 0 1 
 
 - **Face.** The head is an ellipsoid. Eyes are `kit.eye`, placed so they press slightly into the head, set a little apart and turned out a touch (`rotation.y = ±0.15`). The mouth is `op.carve(0.02, head, capsule)` along a smile curve. Cheeks are `op.skin` patches in pink. The nose is a small ball blended on.
 - **Character body.** An ellipsoid torso, with limbs as capsules blended in at `k` about a quarter of their radius. Feet are flattened ellipsoids, their own piece in their own colour. Put the group's origin at the feet, so that `kit.squash` squashes about the ground.
+- **Animals (cats, foxes, dogs, mice, bear cubs).** Use `kit.critter()` rather than a body ellipsoid with a head blended on: that comes out as a smooth loaf with no paws and a small face. It builds a chest and haunch melted together, legs ending in paws, a head with a muzzle, ears and eyes, and a tail, then paints the belly, chin, socks and tail tip on.
+  ```js
+  const fox = kit.critter({ pose: 'curl', ears: 'fox', muzzle: 0.9, tail: 'brush',
+    colors: { coat: 0xd2692f, belly: 0xf3e8d6, points: 0x3d2c25 } });
+  fox.group.scale.setScalar(1.7); scene.add(fox.group);
+  // update(t): kit.squash(fox.body, 1 + 0.015 * Math.sin(t * Math.PI));   fox.head turns and nods on its own
+  ```
+  Poses: `stand`, `loaf` (lying, paws tucked, tail round the front: a cat asleep on a sill) and `curl` (nose to tail, chin on the tail). A cat is `ears: 'cat', muzzle: 0.15, tail: 'thin'`, with `stripes` for a tabby and `eyes: 'closed'` asleep. Turn the group so the face is towards the camera, and scale it until the face is at least a tenth of the frame's height.
 - **Plants.** Leaves are ellipsoids cut flat with `op.intersect`, a vein carved in, and squashed. Stems are coils. Grass is a union of cones in one piece. Give each blade at least 0.04 across at the base and a rounded tip (top radius about 0.012). Thinner blades read as dark spikes, not clay. Trees are a trunk capsule plus three or four overlapping balls for the canopy.
 - **Calm water.** A flat, high-`shine` slab (`material: { shine: 0.75, scale: 2.5 }`) with pale stroke coils pressed onto the top as swirls. Ripples are thin torus rings that grow and fade on twos.
 - **Waves and the sea.** Don't build waves from coils or tubes laid on a flat slab: from a low camera they read as white sausages on a floor. Use `kit.sea()`, one slab pushed up into swells, and call `pose(t)` in `update(t)`:

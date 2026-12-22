@@ -87,6 +87,13 @@ export declare function sea(options?: {
 export declare function reach(camera: THREE.PerspectiveCamera, from: [number, number, number], along: [number, number, number], options?: { max?: number; step?: number }): number;
 /** Multiply a colour by position into a geometry's vertex colours (its baked occlusion). Returns the geometry. */
 export declare function paintGeometry(geometry: THREE.BufferGeometry, paint: (x: number, y: number, z: number) => ColorLike): THREE.BufferGeometry;
+/** A four-legged clay animal facing +x, about 1 unit nose to rump. head pivots at the skull; body is body, legs and tail. */
+export declare function critter(options?: {
+  pose?: 'stand' | 'loaf' | 'curl'; ears?: 'cat' | 'fox' | 'round' | 'floppy' | 'none'; muzzle?: number;
+  tail?: 'thin' | 'brush' | 'stub' | 'none'; eyes?: 'open' | 'closed' | 'none'; legs?: number; plump?: number; stripes?: number;
+  colors?: { coat?: ColorLike; belly?: ColorLike; points?: ColorLike | null; nose?: ColorLike; eye?: ColorLike };
+  seed?: number; detail?: number; material?: ClayOptions;
+}): { group: THREE.Group; head: THREE.Group; body: THREE.Mesh };
 export declare function bead(color?: ColorLike, options?: { gloss?: number }): THREE.MeshPhysicalMaterial;
 /** A white ball with a bead pupil, looking along +z. userData.pupil is the pupil mesh. */
 export declare function eye(radius?: number, options?: { white?: ColorLike; pupil?: ColorLike; pupilSize?: number }): THREE.Group;
