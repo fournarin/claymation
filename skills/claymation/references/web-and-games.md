@@ -91,6 +91,8 @@ The full-window viewer `assets/stage/index.html?scene=<url>` uses all of this. I
    - A game is driven by the player, so it plays even under reduced motion.
    - Wrap `mountStage` in `try`/`catch` and put the reason on the start card. Some browsers have WebGL turned off, and without this the page shows its loading card forever.
 
+**Frame the run for a phone too.** A game that scrolls sideways looks right on a wide screen and is unplayable on a tall one: the screen is too narrow to show what is coming. On tall screens move the camera round behind the player so the course runs up the screen (`tallDir` from behind and above, a `tallWidth` of about two or three player lengths, a wider `tallFov`), and lead the camera's target ahead of the player on every screen so the player sits in the back third. Then measure it rather than eyeballing it: `kit.reach(camera, playerPos, runDir) / topSpeed` is the warning the player gets in seconds. Aim for 2 s or more at the starting speed and over 1 s at top speed, in both `--size reel` and `--size hd`.
+
 Input lands on the next stop-motion frame, which is at most 1/12 s later. The rules should therefore queue a press made during a hop, rather than drop it. Make headless renders and stills of a game in demo mode (`meta.demo`, or always when `headless`), so the frog moves on its own.
 
 ## Performance

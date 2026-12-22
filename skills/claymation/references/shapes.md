@@ -117,7 +117,17 @@ const heart = kit.logo('M12 21C5 15 2 11 2 7.5A4.5 4.5 0 0 1 12 5a4.5 4.5 0 0 1 
 - **Face.** The head is an ellipsoid. Eyes are `kit.eye`, placed so they press slightly into the head, set a little apart and turned out a touch (`rotation.y = ±0.15`). The mouth is `op.carve(0.02, head, capsule)` along a smile curve. Cheeks are `op.skin` patches in pink. The nose is a small ball blended on.
 - **Character body.** An ellipsoid torso, with limbs as capsules blended in at `k` about a quarter of their radius. Feet are flattened ellipsoids, their own piece in their own colour. Put the group's origin at the feet, so that `kit.squash` squashes about the ground.
 - **Plants.** Leaves are ellipsoids cut flat with `op.intersect`, a vein carved in, and squashed. Stems are coils. Grass is a union of cones in one piece. Give each blade at least 0.04 across at the base and a rounded tip (top radius about 0.012). Thinner blades read as dark spikes, not clay. Trees are a trunk capsule plus three or four overlapping balls for the canopy.
-- **Water.** A flat, high-`shine` slab (`material: { shine: 0.75, scale: 2.5 }`) with pale stroke coils pressed onto the top as swirls. Ripples are thin torus rings that grow and fade on twos.
+- **Calm water.** A flat, high-`shine` slab (`material: { shine: 0.75, scale: 2.5 }`) with pale stroke coils pressed onto the top as swirls. Ripples are thin torus rings that grow and fade on twos.
+- **Waves and the sea.** Don't build waves from coils or tubes laid on a flat slab: from a low camera they read as white sausages on a floor. Use `kit.sea()`, one slab pushed up into swells, and call `pose(t)` in `update(t)`:
+  ```js
+  const ocean = kit.sea({ width: 16, depth: 14, loop: meta.seconds,
+    swells: [{ dir: [0.12, 1], length: 1.7, height: 0.2, sharp: 0.8, lean: 0.6, turns: 2 },
+             { dir: [-0.5, 1], length: 1.05, height: 0.08, turns: 3 }],
+    shores: [{ x: 0, z: -1, r: 0.95 }] });          // foam rings the rock standing at (0, -1)
+  scene.add(ocean.mesh);
+  // update(t): ocean.pose(t);
+  ```
+  Two or three swells at different angles; one alone looks like corrugated card. Keep the camera low (eye height a little above the crests) so the swells overlap and hide the far edge. `heightAt(x, z, t)` floats a boat or gull on the surface, and finding the `t` where it peaks at a rock tells you when to throw spray. Spray is a few white `piece` blobs on a parabola, with a little emissive so they still read as white at night.
 - **Food.** Bread is a box blended with an ellipsoid, with the crumb as a skin of another colour on the cut face, `lumps: 1.4`. Fruit is a ball with pits carved in, a coil stem and a leaf piece. Fried egg white is a flattened blob with a high-shine yolk on top.
 - **Logs and branches.** A rounded cylinder turned on its side (`op.rotateZ(sd.cylinder(...), π/2)`) with bark grooves carved along it as coils, cut flat underneath. Press the cut end on as a pale skin with a darker spiral for the rings, and moss on top as a rough green skin (snail-log).
 - **Shells and swirls.** `sd.spiral` turned upright with `op.rotateX(f, π/2)` and thickened with `op.scale(f, 1, 1, 1.35)` is a snail shell. Lying flat, it is a cinnamon roll or a coiled mat.
