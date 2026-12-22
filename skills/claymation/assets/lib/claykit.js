@@ -940,6 +940,25 @@ export function frame(camera, aspect, { target = [0, 0, 0], dir = [0, 0.5, 1], t
 // travels) and returns the distance at which the point leaves the picture (or `max`). Divide by the player's
 // speed for seconds of warning. A game wants 2 s or more at the starting speed and over 1 s at top speed on
 // every screen shape; a sideways runner on a tall phone has about 1 s until the camera moves behind the player.
+// How much of one character the other hides on screen: the share (0..1) of back's on-screen box that front's box
+// covers. Check it at the moments two characters are level (a race, a chase, a pair walking). Over about 0.3 and
+// the one behind stops reading: raise the camera so the far one sits higher in the frame, spread the lanes, or
+// make the far one bigger, until it is under 0.3 at the worst moment.
+export function overlap(camera, front, back) {
+  camera.updateMatrixWorld(); camera.updateProjectionMatrix(); front.updateMatrixWorld(true); back.updateMatrixWorld(true);
+  const rect = (o) => {
+    const b = new THREE.Box3().setFromObject(o), r = [Infinity, Infinity, -Infinity, -Infinity], v = new THREE.Vector3();
+    for (let k = 0; k < 8; k++) {
+      v.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).project(camera);
+      r[0] = Math.min(r[0], v.x); r[1] = Math.min(r[1], v.y); r[2] = Math.max(r[2], v.x); r[3] = Math.max(r[3], v.y);
+    }
+    return r;
+  };
+  const a = rect(front), b = rect(back);
+  const w = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])), h = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  return (w * h) / Math.max(1e-9, (b[2] - b[0]) * (b[3] - b[1]));
+}
+
 export function reach(camera, from, along, { max = 60, step = 0.05 } = {}) {
   camera.updateMatrixWorld(); camera.updateProjectionMatrix();
   const d = new THREE.Vector3(...along).normalize(), p = new THREE.Vector3();

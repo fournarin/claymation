@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 const lib = path.resolve(import.meta.dirname, '..', 'skills', 'claymation', 'assets', 'lib', 'claykit.js');
-const { sd, sculpt, sea, reach, frame, piece, paintGeometry, critter } = await import(pathToFileURL(lib).href);
+const { sd, sculpt, sea, reach, frame, piece, paintGeometry, critter, overlap } = await import(pathToFileURL(lib).href);
 // three as the kit sees it (installed under skills/claymation, not at the repository root)
 const THREE = await import(pathToFileURL(createRequire(lib).resolve('three')).href);
 
@@ -135,4 +135,17 @@ test('a critter stands on its paws in every pose, with a head that can turn', ()
   const quarters = new Set(xs.map(([x, z]) => `${Math.sign(x)}${Math.sign(z)}`));
   assert.equal(quarters.size, 4, 'a leg in each corner');
   assert.ok(!xs.some(([x, z]) => Math.abs(x) < 0.1 || Math.abs(z) < 0.02), 'and daylight between them');
+});
+
+test('overlap is how much of the one behind the one in front hides, and a higher camera hides less', () => {
+  const box = () => new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4));
+  const front = box(), back = box(); front.position.set(0, 0.2, 0.4); back.position.set(0, 0.2, -0.4);
+  const low = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 100), high = low.clone();
+  frame(low, 16 / 9, { target: [0, 0.2, 0], dir: [0, 0.1, 1], width: 3, height: 1.7 });
+  frame(high, 16 / 9, { target: [0, 0.2, 0], dir: [0, 1.2, 1], width: 3, height: 1.7 });
+  const a = overlap(low, front, back), b = overlap(high, front, back);
+  assert.ok(a > 0.6, `low camera hides ${a.toFixed(2)}`);
+  assert.ok(b < a / 2, `high camera hides ${b.toFixed(2)}`);
+  back.position.x = 3;
+  assert.equal(overlap(low, front, back), 0);
 });

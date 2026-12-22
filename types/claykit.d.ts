@@ -94,6 +94,8 @@ export declare function critter(options?: {
   colors?: { coat?: ColorLike; belly?: ColorLike; points?: ColorLike | null; nose?: ColorLike; eye?: ColorLike };
   seed?: number; detail?: number; material?: ClayOptions;
 }): { group: THREE.Group; head: THREE.Group; body: THREE.Mesh };
+/** Share (0..1) of back's on-screen box that front's box covers. Keep it under about 0.3 where characters are level. */
+export declare function overlap(camera: THREE.PerspectiveCamera, front: THREE.Object3D, back: THREE.Object3D): number;
 export declare function bead(color?: ColorLike, options?: { gloss?: number }): THREE.MeshPhysicalMaterial;
 /** A white ball with a bead pupil, looking along +z. userData.pupil is the pupil mesh. */
 export declare function eye(radius?: number, options?: { white?: ColorLike; pupil?: ColorLike; pupilSize?: number }): THREE.Group;
