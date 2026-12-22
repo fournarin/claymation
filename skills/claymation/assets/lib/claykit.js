@@ -640,6 +640,8 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
     return { f: op.union(...parts), end: at(1), at };
   };
   const tailRad = { thin: (u) => (0.045 - 0.012 * u) * p, brush: (u) => (0.06 + 0.09 * Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.7) * p, stub: () => 0.06 * p }[tail];
+  // Soft region edges, so painted patches blend over a few cells instead of following the mesh in steps.
+  const W = 0.025, above = (v, t) => THREE.MathUtils.smoothstep(v, t - W, t + W), below = (v, t) => 1 - above(v, t);
   let parts = [], tailT = null, headAt, headYaw = 0, headPitch = 0, bellyF, sockY = -1, pawAt = null;
   if (pose === 'stand') {
     const h = 0.16 + 0.3 * legs, by = h + 0.14 * p;
@@ -652,7 +654,7 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
     headAt = [0.44, by + 0.2, 0]; headPitch = -0.1;
     if (tailRad) tailT = tube(tail === 'brush' ? [[-0.38, by + 0.02, 0], [-0.55, by - 0.08, 0], [-0.68, by - 0.1, 0.02], [-0.82, by - 0.04, 0.03]]
       : tail === 'stub' ? [[-0.38, by + 0.04, 0], [-0.45, by + 0.07, 0]] : [[-0.38, by + 0.04, 0], [-0.52, by + 0.1, 0], [-0.58, by + 0.26, 0.02], [-0.53, by + 0.4, 0.03]], tailRad);
-    bellyF = (x, y, z) => (y < by - 0.08 * p && y > h + 0.03 && Math.abs(x) < 0.34 ? 1 : 0) || (x > 0.3 && y < by + 0.12 && y > by - 0.1 ? 1 : 0);
+    bellyF = (x, y, z) => Math.max(below(y, by - 0.08 * p) * above(y, h + 0.03) * below(Math.abs(x), 0.34), above(x, 0.3) * below(y, by + 0.12) * above(y, by - 0.1));
     sockY = 0.12;
   } else if (pose === 'loaf') {
     parts.push(op.blend(0.12, sd.ellipsoid(-0.04, 0.19 * p, 0, 0.34 * p, 0.19 * p, 0.2 * p), sd.ellipsoid(0.18, 0.2 * p, 0, 0.19 * p, 0.18 * p, 0.18 * p)));
@@ -661,7 +663,7 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
     headAt = [0.37, 0.36 * p, 0]; headPitch = 0.05;
     if (tailRad) tailT = tube(tail === 'stub' ? [[-0.36, 0.08, 0], [-0.42, 0.09, 0.02]]
       : [[-0.34, 0.07, 0.03], [-0.3, 0.05, 0.19], [-0.05, 0.045, 0.255 * p], [0.2, 0.045, 0.225 * p], [0.31, 0.045, 0.13]], tailRad);
-    bellyF = (x, y, z) => (x > 0.3 && y > 0.07 && y < 0.3 && Math.abs(z) < 0.1 ? 1 : 0);
+    bellyF = (x, y, z) => above(x, 0.3) * above(y, 0.07) * below(y, 0.3) * below(Math.abs(z), 0.1);
     sockY = 0.07;
   } else {
     // curl: the back is an arc open towards the camera (+z), the head rests at the front end and the tail wraps
@@ -675,7 +677,7 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
     headAt = [0.15, (tail === 'brush' ? 0.27 : 0.19) * p, 0.21]; headYaw = -2.0; headPitch = 0.04;   // chin resting on the tail
     if (tailRad) tailT = tube(tail === 'stub' ? [[-0.38, 0.1, -0.05], [-0.42, 0.1, 0]]
       : [[-0.3, 0.1, -0.12], [-0.42, 0.08, 0.08], [-0.3, 0.07, 0.27 * p], [-0.04, 0.07, 0.34 * p], [0.18, 0.08, 0.3 * p], [0.3, 0.08, 0.2]], tailRad);
-    bellyF = (x, y, z) => (z > 0.02 && z < 0.2 && y < 0.12 && x > 0.05 ? 1 : 0);
+    bellyF = (x, y, z) => above(z, 0.02) * below(z, 0.2) * below(y, 0.12) * above(x, 0.05);
     sockY = -1; pawAt = [[-0.02, pawY, 0.34], [0.09, pawY, 0.34]];
     sockY = 0.06;
   }
@@ -686,7 +688,7 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
   const bodyPaint = (x, y, z) => {
     tmp.copy(coat);
     if (stripes > 0) { const s = Math.sin(x * 34 + Math.sin(z * 9) * 1.5); if (y > 0.18) tmp.lerp(dark, stripes * soft((s - 0.35) / 0.4)); }
-    if (bellyF && bellyF(x, y, z)) tmp.lerp(belly, 0.95);
+    if (bellyF) tmp.lerp(belly, 0.95 * bellyF(x, y, z));
     if (pts && y < sockY) tmp.lerp(pts, soft((sockY - y) / 0.04));
     if (pts && pawAt) for (const q of pawAt) tmp.lerp(pts, soft((0.065 - Math.hypot(x - q[0], y - q[1], z - q[2])) / 0.02));   // dark paws
     if (tailT && tail === 'brush') { const e = tailT.end, d = Math.hypot(x - e[0], y - e[1], z - e[2]); tmp.lerp(belly, soft((0.16 - d) / 0.05)); }
@@ -707,14 +709,15 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
   };
   for (const s of [-1, 1]) { const e = ear(s); if (e) hp.push(e); }
   let headF = op.blend(0.03, ...hp);
-  if (eyes === 'closed') for (const s of [-1, 1]) headF = op.carve(0.006, headF, sd.coil([[0.085, 0.032, s * 0.04], [0.1, 0.022, s * 0.06], [0.095, 0.03, s * 0.085]], 0.008));
+  const lids = eyes === 'closed' ? op.union(...[-1, 1].map((s) => sd.coil([[0.085, 0.032, s * 0.04], [0.1, 0.022, s * 0.06], [0.095, 0.03, s * 0.085]], 0.008))) : null;
+  if (lids) headF = op.carve(0.006, headF, lids);
   headF = op.carve(0.008, headF, sd.coil([[0.05 + ml + 0.02, -0.07, -0.02], [0.05 + ml + 0.035, -0.08, 0], [0.05 + ml + 0.02, -0.07, 0.02]], 0.006));   // mouth
   const headPaint = (x, y, z) => {
     tmp.copy(coat);
     if (stripes > 0 && y > 0.04) tmp.lerp(dark, stripes * soft((Math.sin(z * 60) - 0.4) / 0.4) * soft((0.06 - x) / 0.04));
-    if (y < -0.035 || (x > 0.07 && y < -0.01 && muzzle >= 0.5) || (muzzle < 0.5 && x > 0.07 && y < 0.0)) tmp.lerp(belly, 0.95);
+    tmp.lerp(belly, 0.95 * Math.max(below(y, -0.035), above(x, 0.07) * below(y, muzzle >= 0.5 ? -0.01 : 0)));
     if (pts && y > 0.15) tmp.lerp(pts, soft((y - 0.15) / 0.04));
-    if (eyes === 'closed' && x > 0.08 && y > 0.015 && y < 0.04 && Math.abs(Math.abs(z) - 0.062) < 0.028) tmp.multiplyScalar(0.55);
+    if (lids) tmp.multiplyScalar(1 - 0.45 * (1 - THREE.MathUtils.smoothstep(lids(x, y, z), 0.004, 0.016)));   // the crease of a shut eye, darkened along its line
     return tmp;
   };
   const head = new THREE.Group();
