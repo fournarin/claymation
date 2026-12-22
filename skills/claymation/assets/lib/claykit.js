@@ -163,14 +163,20 @@ function hash3(x, y, z, seed) {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
+// Written out rather than with small helper closures: it runs for every sample near a surface, and two closures
+// made per call were a measurable share of a scene's build. Same arithmetic, in the same order.
 function vnoise(x, y, z, seed) {
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
   const xf = x - xi, yf = y - yi, zf = z - zi;
   const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
-  const l = (a, b, t) => a + (b - a) * t;
-  const c = (i, j, k) => hash3(xi + i, yi + j, zi + k, seed);
-  return l(l(l(c(0, 0, 0), c(1, 0, 0), u), l(c(0, 1, 0), c(1, 1, 0), u), v),
-           l(l(c(0, 0, 1), c(1, 0, 1), u), l(c(0, 1, 1), c(1, 1, 1), u), v), w) * 2 - 1;
+  const c000 = hash3(xi, yi, zi, seed), c100 = hash3(xi + 1, yi, zi, seed);
+  const c010 = hash3(xi, yi + 1, zi, seed), c110 = hash3(xi + 1, yi + 1, zi, seed);
+  const c001 = hash3(xi, yi, zi + 1, seed), c101 = hash3(xi + 1, yi, zi + 1, seed);
+  const c011 = hash3(xi, yi + 1, zi + 1, seed), c111 = hash3(xi + 1, yi + 1, zi + 1, seed);
+  const a0 = c000 + (c100 - c000) * u, b0 = c010 + (c110 - c010) * u;
+  const a1 = c001 + (c101 - c001) * u, b1 = c011 + (c111 - c011) * u;
+  const p0 = a0 + (b0 - a0) * v, p1 = a1 + (b1 - a1) * v;
+  return (p0 + (p1 - p0) * w) * 2 - 1;
 }
 export function noise3(x, y, z, seed = 0) { return vnoise(x, y, z, seed); }
 
@@ -222,35 +228,46 @@ export function sculpt(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoRe
   const x0 = b0 - pad, y0 = b1 - pad, z0 = b2 - pad, x1 = b3 + pad, y1 = b4 + pad, z1 = b5 + pad;
   const nx = Math.ceil((x1 - x0) / cell) + 1, ny = Math.ceil((y1 - y0) / cell) + 1, nz = Math.ceil((z1 - z0) / cell) + 1;
   const field = new Float32Array(nx * ny * nz);
-  const at = (i, j, k) => i + nx * (j + ny * k);
   // Coarse pass every S cells; fine samples are only taken near the surface (distance fields can't jump).
   const S = 4, cx = Math.ceil((nx - 1) / S) + 1, cy = Math.ceil((ny - 1) / S) + 1, cz = Math.ceil((nz - 1) / S) + 1;
   const coarse = new Float32Array(cx * cy * cz);
   for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++)
     coarse[i + cx * (j + cy * k)] = f(x0 + i * S * cell, y0 + j * S * cell, z0 + k * S * cell);
   const far = cell * S * 1.2;
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const c = coarse[Math.round(i / S) + cx * (Math.round(j / S) + cy * Math.round(k / S))];
-    field[at(i, j, k)] = Math.abs(c) > far ? c : f(x0 + i * cell, y0 + j * cell, z0 + k * cell);
+  // The nearest coarse sample of each fine index, worked out once per axis instead of three roundings per sample.
+  const near = (n, stride) => Int32Array.from({ length: n }, (_, i) => Math.round(i / S) * stride);
+  const ni = near(nx, 1), nj = near(ny, cx), nk = near(nz, cx * cy);
+  let w = 0;
+  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) {
+    const row = nj[j] + nk[k];
+    for (let i = 0; i < nx; i++, w++) {
+      const c = coarse[ni[i] + row];
+      field[w] = Math.abs(c) > far ? c : f(x0 + i * cell, y0 + j * cell, z0 + k * cell);
+    }
   }
 
   const vid = new Int32Array((nx - 1) * (ny - 1) * (nz - 1)).fill(-1);
-  const cid = (i, j, k) => i + (nx - 1) * (j + (ny - 1) * k);
+  const mx = nx - 1, mxy = (nx - 1) * (ny - 1);
   const pos = [], nrm = [], idx = [];
-  const corners = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
-  const edges = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  // Corner c of a cell sits at (c & 1, c >> 1 & 1, c >> 2) and at field offset off[c]. Flat tables instead of
+  // nested arrays: these loops visit every cell of the grid, most of them nowhere near the surface.
+  const CX = [0, 1, 0, 1, 0, 1, 0, 1], CY = [0, 0, 1, 1, 0, 0, 1, 1], CZ = [0, 0, 0, 0, 1, 1, 1, 1];
+  const off = CX.map((x, c) => x + nx * (CY[c] + ny * CZ[c]));
+  const EA = [0, 2, 4, 6, 0, 1, 4, 5, 0, 1, 2, 3], EB = [1, 3, 5, 7, 2, 3, 6, 7, 4, 5, 6, 7];
   const v = new Float32Array(8);
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const base = i + nx * (j + ny * k);
     let mask = 0;
-    for (let c = 0; c < 8; c++) { v[c] = field[at(i + corners[c][0], j + corners[c][1], k + corners[c][2])]; if (v[c] < 0) mask |= 1 << c; }
+    for (let c = 0; c < 8; c++) { v[c] = field[base + off[c]]; if (v[c] < 0) mask |= 1 << c; }
     if (mask === 0 || mask === 255) continue;
     let sx = 0, sy = 0, sz = 0, n = 0;
-    for (const [a, b] of edges) {
+    for (let q = 0; q < 12; q++) {
+      const a = EA[q], b = EB[q];
       if ((v[a] < 0) === (v[b] < 0)) continue;
       const t = v[a] / (v[a] - v[b]);
-      sx += corners[a][0] + (corners[b][0] - corners[a][0]) * t;
-      sy += corners[a][1] + (corners[b][1] - corners[a][1]) * t;
-      sz += corners[a][2] + (corners[b][2] - corners[a][2]) * t;
+      sx += CX[a] + (CX[b] - CX[a]) * t;
+      sy += CY[a] + (CY[b] - CY[a]) * t;
+      sz += CZ[a] + (CZ[b] - CZ[a]) * t;
       n++;
     }
     let px = x0 + (i + sx / n) * cell, py = y0 + (j + sy / n) * cell, pz = z0 + (k + sz / n) * cell;
@@ -260,23 +277,23 @@ export function sculpt(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoRe
     let gl = Math.hypot(gx, gy, gz) || 1; gx /= gl; gy /= gl; gz /= gl;
     const d = f(px, py, pz);
     if (Math.abs(d) < cell) { px -= gx * d; py -= gy * d; pz -= gz * d; }
-    vid[cid(i, j, k)] = pos.length / 3;
+    vid[i + mx * j + mxy * k] = pos.length / 3;
     pos.push(px, py, pz); nrm.push(gx, gy, gz);
   }
-  // Quads across every grid edge that crosses the surface.
+  // Quads across every grid edge that crosses the surface, along x, then y, then z, as before; nothing is
+  // allocated per cell.
+  const quad = (inside, a, b, c, d) => {
+    a = vid[a]; b = vid[b]; c = vid[c]; d = vid[d];
+    if (a < 0 || b < 0 || c < 0 || d < 0) return;
+    if (inside) idx.push(a, b, c, a, c, d); else idx.push(a, c, b, a, d, c);
+  };
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
-    const inside = field[at(i, j, k)] < 0;
-    const quads = [
-      [field[at(i + 1, j, k)] < 0, [cid(i, j - 1, k - 1), cid(i, j, k - 1), cid(i, j, k), cid(i, j - 1, k)]],
-      [field[at(i, j + 1, k)] < 0, [cid(i - 1, j, k - 1), cid(i - 1, j, k), cid(i, j, k), cid(i, j, k - 1)]],
-      [field[at(i, j, k + 1)] < 0, [cid(i - 1, j - 1, k), cid(i, j - 1, k), cid(i, j, k), cid(i - 1, j, k)]],
-    ];
-    for (const [other, q] of quads) {
-      if (inside === other) continue;
-      const a = vid[q[0]], b = vid[q[1]], c = vid[q[2]], d = vid[q[3]];
-      if (a < 0 || b < 0 || c < 0 || d < 0) continue;
-      if (inside) idx.push(a, b, c, a, c, d); else idx.push(a, c, b, a, d, c);
-    }
+    const here = i + nx * (j + ny * k);
+    const inside = field[here] < 0;
+    const cell0 = i + mx * j + mxy * k;
+    if (inside !== (field[here + 1] < 0)) quad(inside, cell0 - mx - mxy, cell0 - mxy, cell0, cell0 - mx);
+    if (inside !== (field[here + nx] < 0)) quad(inside, cell0 - 1 - mxy, cell0 - 1, cell0, cell0 - mxy);
+    if (inside !== (field[here + nx * ny] < 0)) quad(inside, cell0 - 1 - mx, cell0 - mx, cell0, cell0 - 1);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
