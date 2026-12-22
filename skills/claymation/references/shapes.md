@@ -83,7 +83,7 @@ The geometry sits at its real z (from `start` to `start + length`), and the lump
 ## Colour in patches: `paint` and `paintGeometry`
 
 Stripes, panels and fields don't need a piece per colour. `piece(f, bounds, c, { paint: (x, y, z) => colour })`
-colours one sculpt by position, and the patches meet with no gap. Every piece samples its whole bounds, so a
+colours one sculpt by position (it also gets the surface normal as a fourth argument, for colour by which way a face points), and the patches meet with no gap. Every piece samples its whole bounds, so a
 hill with three field pieces on it costs four hills; painted, it costs one. Raise a hedge or a seam out of the
 shape itself (subtract a small bump from the distance) and paint it darker. For copies of one shape in different
 colours (a sky of balloons), sculpt once in white and give each copy `paintGeometry(mesh.geometry.clone(), fn)`.
@@ -146,7 +146,7 @@ const heart = kit.logo('M12 21C5 15 2 11 2 7.5A4.5 4.5 0 0 1 12 5a4.5 4.5 0 0 1 
   // update(t): ocean.pose(t);
   ```
   Two or three swells at different angles; one alone looks like corrugated card. Keep the camera low (eye height a little above the crests) so the swells overlap and hide the far edge. `heightAt(x, z, t)` floats a boat or gull on the surface, and finding the `t` where it peaks at a rock tells you when to throw spray. Spray is a few white `piece` blobs on a parabola, with a little emissive so they still read as white at night.
-- **Food.** Bread is a box blended with an ellipsoid, with the crumb as a skin of another colour on the cut face, `lumps: 1.4`. Fruit is a ball with pits carved in, a coil stem and a leaf piece. Fried egg white is a flattened blob with a high-shine yolk on top.
+- **Food.** One flat colour makes food look like a toy. Bake it: anything from the oven gets `paint: kit.baked({ cut })`, golden on top, browned lips along the scoring, paler sides, the crumb inside the cuts and a little flour, all in one piece (a crumb skin laid in the cuts leaves a dark seam round it). Bread is a box blended with an ellipsoid, scored with `op.carve(0.03, loaf, cuts)`, `lumps: 1.4`. Fruit is a ball with pits carved in, a coil stem and a leaf piece. Fried egg white is a flattened blob with a high-shine yolk on top.
 - **Logs and branches.** A rounded cylinder turned on its side (`op.rotateZ(sd.cylinder(...), π/2)`) with bark grooves carved along it as coils, cut flat underneath. Press the cut end on as a pale skin with a darker spiral for the rings, and moss on top as a rough green skin (snail-log).
 - **Shells and swirls.** `sd.spiral` turned upright with `op.rotateX(f, π/2)` and thickened with `op.scale(f, 1, 1, 1.35)` is a snail shell. Lying flat, it is a cinnamon roll or a coiled mat.
 - **Buildings.** Walls are a rounded box. A gable roof is a rotated box cut flat with `intersect`. Windows and doors are carved holes with a thin coil frame and a coloured pane piece behind. Add a bead door knob.

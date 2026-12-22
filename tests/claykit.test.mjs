@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 const lib = path.resolve(import.meta.dirname, '..', 'skills', 'claymation', 'assets', 'lib', 'claykit.js');
-const { sd, sculpt, sea, reach, frame, piece, paintGeometry, critter, overlap } = await import(pathToFileURL(lib).href);
+const { sd, sculpt, sea, reach, frame, piece, paintGeometry, critter, overlap, baked } = await import(pathToFileURL(lib).href);
 // three as the kit sees it (installed under skills/claymation, not at the repository root)
 const THREE = await import(pathToFileURL(createRequire(lib).resolve('three')).href);
 
@@ -148,4 +148,13 @@ test('overlap is how much of the one behind the one in front hides, and a higher
   assert.ok(b < a / 2, `high camera hides ${b.toFixed(2)}`);
   back.position.x = 3;
   assert.equal(overlap(low, front, back), 0);
+});
+
+test('baked bread is darker on top than down the side, and pale in its cuts', () => {
+  const cut = sd.capsule([-0.2, 0.3, 0], [0.2, 0.3, 0], 0.05), paint = baked({ cut, flour: 0 });
+  const top = paint(0.0, 0.2, 0.25, new THREE.Vector3(0, 1, 0)).clone(), side = paint(0.3, 0.05, 0, new THREE.Vector3(1, 0, 0)).clone();
+  const inCut = paint(0, 0.26, 0, new THREE.Vector3(0, 1, 0)).clone();
+  const lum = (c) => c.r + c.g + c.b;
+  assert.ok(lum(top) < lum(side), 'the top is browner than the side');
+  assert.ok(lum(inCut) > lum(side), 'the crumb is paler than the crust');
 });

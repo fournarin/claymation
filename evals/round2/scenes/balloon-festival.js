@@ -101,11 +101,21 @@ export function build({ THREE, kit, scene, camera, aspect, set }) {
   ];
   const balloons = places.map((p, i) => { const [a, b, band, n] = designs[i]; const g = makeBalloon(a, b, band, n, 60 + i * 10); g.position.set(p[0], p[1], p[2]); g.scale.setScalar(p[3]); g.rotation.y = i * 0.8; scene.add(g); return { g, p }; });
 
-  // One balloon still on the launch field, half inflated and lying on its side, with its basket tipped.
-  const lying = makeBalloon(0x4aa0a0, CREAM, null, 6, 140);
-  lying.remove(lying.userData.flame);
-  lying.rotation.set(0, 0, Math.PI / 2 - 0.1); lying.position.set(0.6, 0, 0);
-  const lyingG = new THREE.Group(); lyingG.add(lying); lyingG.position.set(-2.6, 0.95, 1.7); lyingG.rotation.y = 0.45; lyingG.scale.set(1.15, 0.6, 1.15); scene.add(lyingG);
+  // One balloon still on the launch field, half filled and lying on its side: the crown end has caught some air
+  // and lifts off the grass, the rest lies slack in long folds (op.folds) towards the mouth, where the basket lies
+  // tipped. Panels painted on by angle round the balloon's long axis.
+  const slack = op.folds(op.intersect(op.blend(0.3,
+      sd.ellipsoid(-0.5, 0.42, 0, 0.5, 0.42, 0.48),          // the part with air in it
+      sd.ellipsoid(0.3, 0.1, 0, 0.62, 0.1, 0.36),            // the slack part, lying flat
+      sd.capsule([0.7, 0.07, 0], [0.92, 0.06, 0], 0.07, 0.06)), // gathered at the mouth
+    sd.box(0, 0.5, 0, 1.2, 0.5, 0.8, 0.01)), [0, 0, 1], 0.11, 0.03, 7);
+  const panels = (x, y, z) => (Math.sin(8 * Math.atan2(z, y - 0.12) + 0.4) > 0 ? 0x4aa0a0 : CREAM);
+  const lyingG = new THREE.Group();
+  lyingG.add(piece(slack, [-1.0, -0.01, -0.55, 1.02, 0.72, 0.55], 0, { seed: 140, lumps: 0.6, dents: 2, detail: 60, paint: panels }));
+  lyingG.add(piece(sd.torus(0, 0, 0, 0.075, 0.018), [-0.1, -0.03, -0.1, 0.1, 0.03, 0.1], 0x8a5a3c, { seed: 141, lumps: 0, dents: 0, detail: 160, floor: null }));
+  lyingG.children.at(-1).rotation.z = Math.PI / 2; lyingG.children.at(-1).position.set(0.99, 0.07, 0);   // the mouth ring
+  const tipped = basketMesh.clone(); tipped.rotation.z = -1.35; tipped.position.set(1.06, 0.15, 0.04); lyingG.add(tipped);
+  lyingG.position.set(-2.6, 0.86, 1.7); lyingG.rotation.y = 0.45; scene.add(lyingG);
 
   // On the launch field: a striped marquee, peg people, and a row of fence posts.
   const tent = new THREE.Group(); tent.position.set(3.4, 0.9, 1.4); tent.rotation.y = -0.3; scene.add(tent);

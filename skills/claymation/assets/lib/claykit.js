@@ -152,6 +152,15 @@ export const op = {
   // Stretch a shape along each axis about the origin (a flattened ball is scale(sphere, 1, 0.6, 1)).
   scale: (f, sx, sy, sz) => { const m = Math.min(sx, sy, sz); return (x, y, z) => f(x / sx, y / sy, z / sz) * m; },
   // Squash a shape by bulging it sideways as it gets shorter (sy < 1 squashes, > 1 stretches) about the base y0.
+  // Soft folds in cloth or slack fabric (a curtain, a sack, a tent wall, a balloon lying half filled): ridges
+  // `spacing` apart across direction `across`, `depth` deep, wandering a little so they don't look machined.
+  folds: (f, across = [0, 0, 1], spacing = 0.12, depth = 0.02, seed = 1) => {
+    const l = Math.hypot(...across) || 1, a = across.map((v) => v / l);
+    return (x, y, z) => {
+      const u = (x * a[0] + y * a[1] + z * a[2]) / spacing + 0.6 * vnoise(x * 2.5, y * 2.5, z * 2.5, seed);
+      return f(x, y, z) - depth * (0.5 + 0.5 * Math.cos(u * Math.PI * 2)) ** 2;
+    };
+  },
   squash: (f, sy, y0 = 0) => { const sx = 1 / Math.sqrt(sy); return (x, y, z) => f(x / sx, y0 + (y - y0) / sy, z / sx) * Math.min(sx, sy); },
 };
 
@@ -478,21 +487,48 @@ export function eye(radius = 0.08, { white = 0xf7f2e8, pupil = 0x15110e, pupilSi
   return g;
 }
 
-// Colour a sculpted geometry in patches: paint(x, y, z) => colour, in the geometry's own space, multiplied into
+// Colour a sculpted geometry in patches: paint(x, y, z, normal) => colour, in the geometry's own space, multiplied into
 // its vertex colours (the baked occlusion). Use it through piece({ paint }), or to colour copies of one sculpt
 // differently: sculpt a shape once in white, then for each copy clone the geometry and paint the clone. Seven
 // balloons of one shape cost one sculpt.
 export function paintGeometry(geo, paint) {
-  const pos = geo.attributes.position, c = new THREE.Color();
+  const pos = geo.attributes.position, nrm = geo.attributes.normal, c = new THREE.Color(), n = new THREE.Vector3();
   if (!geo.attributes.color) geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.count * 3).fill(1), 3));
   const col = geo.attributes.color;
   for (let i = 0; i < pos.count; i++) {
-    const v = paint(pos.getX(i), pos.getY(i), pos.getZ(i));
+    if (nrm) n.fromBufferAttribute(nrm, i);
+    const v = paint(pos.getX(i), pos.getY(i), pos.getZ(i), n);
     if (v?.isColor) c.copy(v); else c.set(v);
     col.setXYZ(i, col.getX(i) * c.r, col.getY(i) * c.g, col.getZ(i) * c.b);
   }
   col.needsUpdate = true;
   return geo;
+}
+
+// A paint for anything baked (bread, pies, buns, cookies, a roast): golden where it faces up and the heat hit it,
+// deeper brown on the tops of ridges and along the lips of the cuts, paler down the sides and underneath, the
+// soft crumb showing in the cuts, and a dusting of flour. Plain one-colour bread reads as a toy; this is what
+// makes it look edible. cut is the distance function of the scoring (the shapes carved out), if any.
+//   piece(op.carve(0.03, loaf, cuts), bounds, 0, { paint: kit.baked({ cut: cuts }) })
+export function baked({ crust = 0xc8843f, deep = 0x8a4a1f, pale = 0xe7c58c, crumb = 0xf7dcae, flour = 0.35, cut = null, seed = 1 } = {}) {
+  const C = [crust, deep, pale, crumb].map((v) => new THREE.Color(v)), white = new THREE.Color(0xf7f2e8), out = new THREE.Color();
+  const sm = THREE.MathUtils.smoothstep;
+  return (x, y, z, n) => {
+    const up = n ? n.y : 1;
+    out.copy(C[2]).lerp(C[0], sm(up, -0.3, 0.45)).lerp(C[1], 0.55 * sm(up, 0.55, 0.95) * sm(y, 0.05, 0.25));
+    let inCut = 0;
+    if (cut) {
+      const d = cut(x, y, z); inCut = 1 - sm(d, 0.006, 0.02);
+      out.lerp(C[1], 0.8 * (1 - sm(Math.abs(d - 0.03), 0, 0.03)));        // the lips of the cuts brown most
+      out.lerp(C[3], inCut);                                                    // crumb inside the cut
+    }
+    if (flour > 0 && up > 0.3 && inCut < 0.5) {
+      // soft drifts of flour, thickest on the top, not salt-like specks
+      const h = 0.5 + 0.6 * vnoise(x * 14, y * 14, z * 14, seed) + 0.25 * vnoise(x * 45, y * 45, z * 45, seed + 3), lo = 0.85 - flour * 0.6;
+      out.lerp(white, 0.75 * sm(h, lo, lo + 0.12) * sm(up, 0.35, 0.85));
+    }
+    return out;
+  };
 }
 
 // A shape -> a ready mesh in one call: sculpt with hand-made lumps, clay material, shadows on.

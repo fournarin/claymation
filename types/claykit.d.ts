@@ -86,7 +86,9 @@ export declare function sea(options?: {
 /** Distance from `from` along `along` that stays in the camera's picture. Divide by top speed for seconds of look-ahead. */
 export declare function reach(camera: THREE.PerspectiveCamera, from: [number, number, number], along: [number, number, number], options?: { max?: number; step?: number }): number;
 /** Multiply a colour by position into a geometry's vertex colours (its baked occlusion). Returns the geometry. */
-export declare function paintGeometry(geometry: THREE.BufferGeometry, paint: (x: number, y: number, z: number) => ColorLike): THREE.BufferGeometry;
+export declare function paintGeometry(geometry: THREE.BufferGeometry, paint: (x: number, y: number, z: number, normal: THREE.Vector3) => ColorLike): THREE.BufferGeometry;
+/** A paint for baked food: golden tops, browned cut lips, paler sides, crumb in the cuts, a dusting of flour. */
+export declare function baked(options?: { crust?: ColorLike; deep?: ColorLike; pale?: ColorLike; crumb?: ColorLike; flour?: number; cut?: Shape | null; seed?: number }): (x: number, y: number, z: number, normal: THREE.Vector3) => THREE.Color;
 /** A four-legged clay animal facing +x, about 1 unit nose to rump. head pivots at the skull; body is body, legs and tail. */
 export declare function critter(options?: {
   pose?: 'stand' | 'loaf' | 'curl'; ears?: 'cat' | 'fox' | 'round' | 'floppy' | 'none'; muzzle?: number;
@@ -100,7 +102,7 @@ export declare function bead(color?: ColorLike, options?: { gloss?: number }): T
 /** A white ball with a bead pupil, looking along +z. userData.pupil is the pupil mesh. */
 export declare function eye(radius?: number, options?: { white?: ColorLike; pupil?: ColorLike; pupilSize?: number }): THREE.Group;
 
-export interface PieceOptions { seed?: number; lumps?: number; dents?: number; detail?: number; material?: ClayOptions; floor?: number; ao?: number; paint?: (x: number, y: number, z: number) => ColorLike | null }
+export interface PieceOptions { seed?: number; lumps?: number; dents?: number; detail?: number; material?: ClayOptions; floor?: number; ao?: number; paint?: (x: number, y: number, z: number, normal: THREE.Vector3) => ColorLike | null }
 /** A shape to a ready clay mesh: sculpted with lumps, clay material, shadows on. */
 export declare function piece(f: Shape, bounds: Bounds, color: ColorLike | THREE.Material, options?: PieceOptions): THREE.Mesh;
 
