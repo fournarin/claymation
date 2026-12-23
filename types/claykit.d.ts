@@ -76,11 +76,22 @@ export declare function clay(color: ColorLike, options?: ClayOptions): THREE.Mes
 export declare function boil(frame: number): void;
 /** Visible light (a beam, a halo, a haze): additive, brightest face-on, fading at the outline. */
 export declare function glow(color?: ColorLike, options?: { strength?: number; edge?: number; vertexColors?: boolean }): THREE.ShaderMaterial;
+export interface Swell { dir: [number, number]; length: number; height: number; sharp?: number; lean?: number; turns?: number }
+/** A clay sea of rolling swells with foam on the crests and round the shores. Call pose(t) from update(t). */
+export declare function sea(options?: {
+  width?: number; depth?: number; spacing?: number; loop?: number; cycles?: number; seed?: number;
+  swells?: Swell[]; shores?: { x: number; z: number; r: number }[]; foam?: number;
+  colors?: { deep?: ColorLike; mid?: ColorLike; crest?: ColorLike; foam?: ColorLike }; material?: ClayOptions;
+}): { mesh: THREE.Mesh; pose(t: number): void; heightAt(x: number, z: number, t?: number): number };
+/** Distance from `from` along `along` that stays in the camera's picture. Divide by top speed for seconds of look-ahead. */
+export declare function reach(camera: THREE.PerspectiveCamera, from: [number, number, number], along: [number, number, number], options?: { max?: number; step?: number }): number;
+/** Multiply a colour by position into a geometry's vertex colours (its baked occlusion). Returns the geometry. */
+export declare function paintGeometry(geometry: THREE.BufferGeometry, paint: (x: number, y: number, z: number) => ColorLike): THREE.BufferGeometry;
 export declare function bead(color?: ColorLike, options?: { gloss?: number }): THREE.MeshPhysicalMaterial;
 /** A white ball with a bead pupil, looking along +z. userData.pupil is the pupil mesh. */
 export declare function eye(radius?: number, options?: { white?: ColorLike; pupil?: ColorLike; pupilSize?: number }): THREE.Group;
 
-export interface PieceOptions { seed?: number; lumps?: number; dents?: number; detail?: number; material?: ClayOptions; floor?: number; ao?: number }
+export interface PieceOptions { seed?: number; lumps?: number; dents?: number; detail?: number; material?: ClayOptions; floor?: number; ao?: number; paint?: (x: number, y: number, z: number) => ColorLike | null }
 /** A shape to a ready clay mesh: sculpted with lumps, clay material, shadows on. */
 export declare function piece(f: Shape, bounds: Bounds, color: ColorLike | THREE.Material, options?: PieceOptions): THREE.Mesh;
 

@@ -495,15 +495,38 @@ export function eye(radius = 0.08, { white = 0xf7f2e8, pupil = 0x15110e, pupilSi
   return g;
 }
 
+// Colour a sculpted geometry in patches: paint(x, y, z) => colour, in the geometry's own space, multiplied into
+// its vertex colours (the baked occlusion). Use it through piece({ paint }), or to colour copies of one sculpt
+// differently: sculpt a shape once in white, then for each copy clone the geometry and paint the clone. Seven
+// balloons of one shape cost one sculpt.
+export function paintGeometry(geo, paint) {
+  const pos = geo.attributes.position, c = new THREE.Color();
+  if (!geo.attributes.color) geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.count * 3).fill(1), 3));
+  const col = geo.attributes.color;
+  for (let i = 0; i < pos.count; i++) {
+    const v = paint(pos.getX(i), pos.getY(i), pos.getZ(i));
+    if (v?.isColor) c.copy(v); else c.set(v);
+    col.setXYZ(i, col.getX(i) * c.r, col.getY(i) * c.g, col.getZ(i) * c.b);
+  }
+  col.needsUpdate = true;
+  return geo;
+}
+
 // A shape -> a ready mesh in one call: sculpt with hand-made lumps, clay material, shadows on.
-export function piece(f, bounds, color, { seed = 1, lumps = 1, dents = 2, detail = 48, material = {}, floor = 0, ao = 1 } = {}) {
+//   paint   (x, y, z) => colour, in the piece's own space: colours one piece in patches (fields on a hill, the
+//           panels of a balloon, the stripes of a tent) instead of sculpting a piece per colour. Each extra piece
+//           samples the whole bounds again, so on big pieces this is several times cheaper, and the patches meet
+//           with no gap. The colour argument is then ignored. Keep separate pieces where a seam should show.
+export function piece(f, bounds, color, { seed = 1, lumps = 1, dents = 2, detail = 48, material = {}, floor = 0, ao = 1, paint = null } = {}) {
   const span = Math.min(bounds[3] - bounds[0], bounds[4] - bounds[1], bounds[5] - bounds[2]);
   const shaped = lumps > 0 ? handmade(f, { seed, size: Math.max(0.12, span * 0.35), amount: 0.006 * lumps + span * 0.008 * lumps, dents, dentSize: span * 0.22, bounds }) : f;
   const reach = Math.max(0.08, span * 0.28);
   // Baked occlusion needs a material with vertexColors: true (piece() makes one when given a colour; a shared
   // material from clay(c, { vertexColors: true }) works too). Without it the piece simply has no occlusion.
-  const mat = color.isMaterial ? color : clay(color, { ...material, vertexColors: true });
-  const mesh = new THREE.Mesh(sculpt(shaped, bounds, { detail, ao: mat.vertexColors ? ao : 0, aoReach: reach, floor }), mat);
+  const mat = paint ? clay(0xffffff, { ...material, vertexColors: true }) : color.isMaterial ? color : clay(color, { ...material, vertexColors: true });
+  const geo = sculpt(shaped, bounds, { detail, ao: mat.vertexColors ? ao : 0, aoReach: reach, floor });
+  if (paint) paintGeometry(geo, paint);
+  const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
@@ -562,6 +585,94 @@ export function roundedProfile(width, height, roll = Math.min(height, width / 4)
   for (let i = 0; i <= steps; i++) { const a = Math.PI / 2 - (i / steps) * Math.PI / 2; out.push([width - roll + Math.cos(a) * roll, height - roll + Math.sin(a) * roll]); }
   out.push([width, -0.02]);
   return out;
+}
+
+// A sea of clay: one big slab pushed up into rolling swells, the way an animator models a sea for stop motion.
+// Calm water is a flat slab (see "Water" in references/shapes.md); this is for waves you can see coming in.
+// The crests are sharp and lean forward, the troughs are broad and dark, and the tops of the biggest crests and a
+// ring round anything standing in the water (a rock, a pier, a boat) break into lumpy white foam. Each call to
+// pose(t) re-sculpts the surface for time t, so call it from update(t): it moves on twos like everything else,
+// and every swell travels a whole number of wavelengths per loop, so t = loop matches t = 0.
+//   swells   [{ dir: [x, z], length, height, sharp, lean, turns }], dir is the way the waves travel (towards the
+//            camera is [0, 1]). Two or three swells at different angles and lengths read as a real sea; one reads
+//            as corrugated card. turns (optional) is how many crests of that swell pass a point per loop.
+//   loop     the scene's meta.seconds, so the waves close the loop. cycles sets how many waves pass per loop
+//   shores   [{ x, z, r }] circles (in the sea's own x, z) where waves break: foam gathers round them and swells
+//            each time a crest arrives
+//   colors   { deep, mid, crest, foam }: troughs, the body, the lit face near the top, and the foam
+// Returns { mesh, pose(t), heightAt(x, z, t) }: the surface height (in the sea's own x, z), for floating things
+// (a boat, a bottle, a gull) on it, or for timing a splash to the moment a crest reaches a rock.
+export function sea({ width = 12, depth = 10, spacing = 0.07, loop = 4, cycles = 1, seed = 1,
+  swells = [{ dir: [0, 1], length: 1.8, height: 0.16, sharp: 0.7, lean: 0.5 }, { dir: [0.45, 1], length: 1.1, height: 0.07, sharp: 0.4, lean: 0.3 }],
+  shores = [], foam = 0.55, colors = {}, material = {} } = {}) {
+  const C = { deep: 0x1f3c5c, mid: 0x3f6f97, crest: 0x86b3cf, foam: 0xf1f4f2, ...colors };
+  const deep = new THREE.Color(C.deep), mid = new THREE.Color(C.mid), crest = new THREE.Color(C.crest), white = new THREE.Color(C.foam);
+  const nx = Math.max(2, Math.round(width / spacing)), nz = Math.max(2, Math.round(depth / spacing));
+  const geo = new THREE.PlaneGeometry(width, depth, nx, nz).rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, n = pos.count;
+  const base = Float32Array.from(pos.array);
+  const col = new Float32Array(n * 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  // Each swell: unit direction, wave number, and an angular speed that is a whole number of turns per loop.
+  const W = swells.map((w, i) => {
+    const l = Math.hypot(w.dir[0], w.dir[1]) || 1, k = (Math.PI * 2) / w.length;
+    const turns = w.turns ?? Math.max(1, Math.round(cycles * Math.sqrt(swells[0].length / w.length)));
+    return { dx: w.dir[0] / l, dz: w.dir[1] / l, k, h: w.height, sharp: w.sharp ?? 0.5, lean: w.lean ?? 0.3, om: (Math.PI * 2 * turns) / loop, ph: hash3(i, 7, 3, seed) * 6.283 };
+  });
+  const hMax = W.reduce((a, w) => a + w.h, 0) || 1;
+  // A crest profile: sharp peaks and wide flat troughs, from 0 (trough) to 1 (crest).
+  const prof = (th, sharp) => Math.pow(0.5 + 0.5 * Math.cos(th), 1 + sharp * 3);
+  const lump = new Float32Array(n), grain = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = base[i * 3], z = base[i * 3 + 2];
+    lump[i] = 0.012 * (vnoise(x * 2.2, 0, z * 2.2, seed + 3) - 0.5) + 0.006 * (vnoise(x * 6, 1, z * 6, seed + 5) - 0.5);
+    grain[i] = vnoise(x * 5.5, 2, z * 5.5, seed + 11) * 0.65 + vnoise(x * 13, 3, z * 13, seed + 13) * 0.35;
+  }
+  const hgt = new Float32Array(n);
+  let shoreLift = shores.map(() => 0);
+  const mesh = new THREE.Mesh(geo, clay(0xffffff, { shine: 0.75, scale: 2.5, prints: 0.15, wax: 0.4, ...material, vertexColors: true }));
+  mesh.receiveShadow = true;
+  const tmp = new THREE.Color();
+  function pose(t) {
+    // The height a crest reaches at each shore this frame, for the foam there.
+    shoreLift = shores.map((s) => { let y = 0; for (const w of W) y += w.h * prof(w.k * (s.x * w.dx + (s.z + s.r) * w.dz) - w.om * t + w.ph, w.sharp); return y / hMax; });
+    for (let i = 0; i < n; i++) {
+      const x0 = base[i * 3], z0 = base[i * 3 + 2];
+      let y = 0, ox = 0, oz = 0;
+      for (const w of W) {
+        const th = w.k * (x0 * w.dx + z0 * w.dz) - w.om * t + w.ph, p = prof(th, w.sharp);
+        y += w.h * p;
+        // lean: the crest's top runs ahead of its base, as a wave about to break does
+        const push = w.lean * w.h * p * p * 0.9; ox += w.dx * push; oz += w.dz * push;
+      }
+      hgt[i] = y / hMax;
+      pos.array[i * 3] = x0 + ox; pos.array[i * 3 + 1] = y + lump[i]; pos.array[i * 3 + 2] = z0 + oz;
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+    for (let i = 0; i < n; i++) {
+      const h = hgt[i], g = grain[i], x0 = base[i * 3], z0 = base[i * 3 + 2];
+      if (h < 0.5) tmp.copy(deep).lerp(mid, h / 0.5); else tmp.copy(mid).lerp(crest, Math.min(1, (h - 0.5) / 0.4));
+      // Foam: the very top of the tallest crests, broken up into lumps, and a ring round each shore that
+      // swells as a crest arrives there.
+      let f = (h - (1 - foam * 0.5)) / 0.06 + (g - 0.5) * 3.5;
+      for (let s = 0; s < shores.length; s++) {
+        const S = shores[s], d = Math.hypot(x0 - S.x, z0 - S.z) - S.r;
+        const reach = 0.12 + 0.28 * foam * (0.35 + shoreLift[s]);
+        f = Math.max(f, (reach - d) / 0.05 + (g - 0.5) * 4);
+      }
+      if (f > 0) tmp.lerp(white, Math.min(1, f));
+      col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
+    }
+    geo.attributes.color.needsUpdate = true;
+  }
+  // Surface height at (x, z) at time t (the last pose by default). It ignores the lean and the lumps, which is
+  // close enough to float things on, or to find when a crest reaches a rock and time a splash to it.
+  let lastT = 0;
+  const heightAt = (x, z, t = lastT) => { let y = 0; for (const w of W) y += w.h * prof(w.k * (x * w.dx + z * w.dz) - w.om * t + w.ph, w.sharp); return y; };
+  const poseAndKeep = (t) => { lastT = t; pose(t); };
+  poseAndKeep(0);
+  return { mesh, pose: poseAndKeep, heightAt };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -719,6 +830,22 @@ export function frame(camera, aspect, { target = [0, 0, 0], dir = [0, 0.5, 1], t
   camera.lookAt(target[0], target[1], target[2]);
   camera.updateProjectionMatrix();
   return dist;
+}
+
+// How far ahead the camera can see: walks from `from` along `along` (a world direction, say the way a runner
+// travels) and returns the distance at which the point leaves the picture (or `max`). Divide by the player's
+// speed for seconds of warning. A game wants 2 s or more at the starting speed and over 1 s at top speed on
+// every screen shape; a sideways runner on a tall phone has about 1 s until the camera moves behind the player.
+export function reach(camera, from, along, { max = 60, step = 0.05 } = {}) {
+  camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+  const d = new THREE.Vector3(...along).normalize(), p = new THREE.Vector3();
+  let far = 0;
+  for (let s = 0; s <= max; s += step) {
+    p.set(...from).addScaledVector(d, s).project(camera);
+    if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1 || p.z > 1) break;
+    far = s;
+  }
+  return far;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

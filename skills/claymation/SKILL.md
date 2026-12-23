@@ -80,6 +80,7 @@ Read `references/shapes.md` before modelling anything non-trivial. The short ver
 - Bounds must hold the whole shape after every transform, with a little air. Give a thin part at least 4 cells across: `detail` is cells per world unit.
 - Rims, handles, tails and ropes are rolled coils (`sd.coil`). Steam is a few separate puffs. Long runs like banks, roads and walls are `kit.strip`, not one huge sculpt.
 - Eyes are `kit.eye()` with bead pupils. Glossy details use `kit.bead()`.
+- Waves and seas: `kit.sea()` (see "Waves and the sea" in `references/shapes.md`), never coils laid on a flat slab.
 - Flames, glows and beams are not clay: an unlit flame, a warm point light, and `kit.glow()` for visible light. See "Flames, glows and beams" in `references/set-light-lens.md`.
 - Words are `kit.text('HELLO', colours, { style })`, one mesh per letter, each standing on its own foot so it can hop. Logos, icons and any script the built-in font lacks (it has A to Z, 0 to 9 and punctuation) are `kit.logo(svgPathData, colour)`. See "Words and logos" in `references/shapes.md`.
 
@@ -120,12 +121,12 @@ Look at the actual frames, not at the code.
 - [ ] **No sculpting faults.** No missing chunks cut off by tight bounds, no stair-stepping on thin parts, no holes, and nothing floating above the floor. Zoom in on thin parts.
 - [ ] **Faces read.** The eyes have a bead highlight and look where the character is going. The face is readable at the delivered size.
 - [ ] **Contact.** Everything that stands on something has a soft contact shadow under it. Nothing hovers.
-- [ ] **Framing.** The subject fills the frame without touching the edges. No empty strip of floor in front and no bare corners: first renders nearly always have one, so look at all four edges. The focus band sits on the subject. Nothing important falls in the blurred top or bottom. For pages, check a tall (9:16) and a wide (16:9) render.
+- [ ] **Framing.** The subject fills the frame without touching the edges. No empty strip of floor in front and no bare corners: first renders nearly always have one, so look at all four edges. The focus band sits on the subject. Nothing important falls in the blurred top or bottom. For pages, check a tall (9:16) and a wide (16:9) render. For games, check `kit.reach` too: a side-scroller on a tall phone needs the camera behind the player (see "Frame the run for a phone too" in `references/web-and-games.md`).
 - [ ] **Stop motion.** Motion moves on twos, with anticipation, squash on landing and an overshoot to settle. A loop closes: `--loopcheck` says so, and the last pose (`--still end`) is one small step from the first (`--still 0`).
 - [ ] **No depth or shadow artefacts.** No sawtooth along waterlines or intersections. If you see one, the near plane is too close (the stage uses 0.25); do not bring it nearer. No shadow acne and no stray shadows across the backdrop.
 - [ ] **Colour.** At most 5 or 6 main clay colours, in one family of warmth, with the backdrop quieter than the subject.
 - [ ] **Depth.** Unless it is a deliberate still life, there is something in front of the subject and something behind it, and the far things are paler and softer than the near ones. No large empty strips of floor or backdrop. See "Depth" in `references/set-light-lens.md`.
-- [ ] **Budget for the web.** `--stats` shows a build under about 6 s and fewer than about 2 M triangles. A phone has to carry it. It lists the pieces that cost most: lower their `detail` or clone them, before touching anything else.
+- [ ] **Budget for the web.** `--stats` shows a build under about 6 s and fewer than about 2 M triangles. A phone has to carry it. It lists the pieces that cost most, with each one's cell size on screen. Fix in this order: a shape sculpted more than once (sculpt it once, then clone it, or `paintGeometry` a cloned geometry for other colours); pieces that only split a shape into colours (one piece with `paint`); then lower `detail` where a cell is under about 1 px.
 
 ## The look, in rules
 

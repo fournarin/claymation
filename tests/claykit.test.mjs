@@ -2,10 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 const lib = path.resolve(import.meta.dirname, '..', 'skills', 'claymation', 'assets', 'lib', 'claykit.js');
-const { sd, sculpt } = await import(pathToFileURL(lib).href);
+const { sd, sculpt, sea, reach, frame, piece, paintGeometry } = await import(pathToFileURL(lib).href);
+// three as the kit sees it (installed under skills/claymation, not at the repository root)
+const THREE = await import(pathToFileURL(createRequire(lib).resolve('three')).href);
 
 // Every edge of a closed mesh is shared by exactly two triangles. Returns how many edges are not.
 function openEdges(geometry) {
@@ -68,4 +71,52 @@ test('a drop is the soft tapered blob the cone used to be', () => {
   const f = sd.drop(0, 0, 0, 0.09, 0.02, 0.2);
   assert.ok(f(0, -0.04, 0) < 0, 'its round base dips below cy');
   assert.ok(Math.abs(f(0, 0.2, 0)) < 1e-9, 'its tip ends at cy + h');
+});
+
+test('a sea closes its loop and keeps its foam round the rocks', () => {
+  const s = sea({ width: 4, depth: 3, spacing: 0.1, loop: 4, shores: [{ x: 0, z: 0, r: 0.5 }] });
+  const pos = s.mesh.geometry.attributes.position, col = s.mesh.geometry.attributes.color;
+  const snap = () => Float32Array.from(pos.array);
+  s.pose(0); const a = snap();
+  s.pose(1.3); const b = snap();
+  s.pose(4); const c = snap();
+  let moved = 0, drift = 0;
+  for (let i = 0; i < a.length; i++) { moved = Math.max(moved, Math.abs(a[i] - b[i])); drift = Math.max(drift, Math.abs(a[i] - c[i])); }
+  assert.ok(moved > 0.02, 'the waves move');
+  assert.ok(drift < 1e-4, `t = loop matches t = 0 (off by ${drift})`);
+  // the vertex nearest the rock's edge is foam-white, one far out in a trough is not
+  let ring = 0, far = 1;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i), d = Math.hypot(x, z), lum = (col.getX(i) + col.getY(i) + col.getZ(i)) / 3;
+    if (Math.abs(d - 0.52) < 0.06) ring = Math.max(ring, lum);
+    if (d > 1.6) far = Math.min(far, lum);
+  }
+  assert.ok(ring > 0.8 && far < 0.4, `foam ${ring.toFixed(2)} by the rock, ${far.toFixed(2)} in the troughs`);
+  // heightAt follows the pose it is asked about
+  assert.equal(s.heightAt(0.7, -0.4, 2), (s.pose(2), s.heightAt(0.7, -0.4)));
+});
+
+test('reach measures how far ahead a camera sees, and a camera behind a runner sees further on a phone', () => {
+  const side = new THREE.PerspectiveCamera(30, 9 / 16, 0.1, 100), behind = side.clone();
+  frame(side, 9 / 16, { target: [1, 0.5, 0], dir: [0, 0.4, 1], width: 4, height: 3 });
+  frame(behind, 9 / 16, { target: [1.5, 0.3, 0], dir: [-1, 0.6, 0.4], width: 3, height: 3 });
+  const a = reach(side, [0, 0.2, 0], [1, 0, 0]), b = reach(behind, [0, 0.2, 0], [1, 0, 0]);
+  assert.ok(a > 0.5 && a < 5, `side-on sees ${a}`);
+  assert.ok(b > 2 * a, `behind sees ${b}, side-on ${a}`);
+  assert.equal(reach(side, [0, 50, 0], [1, 0, 0]), 0, 'a start point out of the picture sees nothing');
+});
+
+test('paint colours one piece in patches on top of its baked shading', () => {
+  const plain = piece(sd.sphere(0, 0.3, 0, 0.25), [-0.3, 0, -0.3, 0.3, 0.6, 0.3], 0xffffff, { detail: 40, lumps: 0 });
+  const two = piece(sd.sphere(0, 0.3, 0, 0.25), [-0.3, 0, -0.3, 0.3, 0.6, 0.3], 0xffffff, { detail: 40, lumps: 0, paint: (x) => (x < 0 ? 0xff0000 : 0x0000ff) });
+  const pos = two.geometry.attributes.position, col = two.geometry.attributes.color, ao = plain.geometry.attributes.color;
+  for (let i = 0; i < pos.count; i += 97) {
+    const left = pos.getX(i) < 0;
+    assert.ok(left ? col.getZ(i) === 0 && col.getX(i) > 0 : col.getX(i) === 0 && col.getZ(i) > 0);
+    assert.ok(Math.abs((left ? col.getX(i) - ao.getX(i) : col.getZ(i) - ao.getZ(i))) < 1e-6, 'occlusion is kept');
+  }
+  // a clone painted again leaves the original alone
+  const g = paintGeometry(plain.geometry.clone(), () => 0x00ff00);
+  assert.equal(g.attributes.color.getX(0), 0);
+  assert.ok(plain.geometry.attributes.color.getX(0) > 0);
 });

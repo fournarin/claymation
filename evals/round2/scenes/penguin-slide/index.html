@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Penguin Slide</title>
+  <!-- Serve the site-penguin folder over http and open /game/  (npx serve site-penguin, then the link).
+       ?demo watches the penguin play itself. -->
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+    } }
+  </script>
+  <style>
+    :root { --ink: #2f3a48; --paper: #fbfdff; --clay: #e8873e; }
+    html, body { margin: 0; height: 100%; background: #d3e4ee; overflow: hidden; -webkit-user-select: none; user-select: none; }
+    canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; }
+    .hud { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; justify-content: space-between;
+           font: 800 22px/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: var(--ink); pointer-events: none; }
+    .hud span { background: var(--paper); padding: 8px 14px; border-radius: 999px; box-shadow: 0 3px 0 #0002; }
+    .hud small { font-size: 13px; font-weight: 700; opacity: .7; margin-right: 6px; letter-spacing: .04em; }
+    #card { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
+    #card div { background: var(--paper); color: var(--ink); text-align: center; padding: 22px 28px 20px; border-radius: 22px; box-shadow: 0 6px 0 #0002;
+                font: 600 16px/1.45 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; max-width: min(80vw, 340px); }
+    #card h1 { margin: 0 0 6px; font-size: 30px; font-weight: 900; letter-spacing: .01em; }
+    #card b { color: var(--clay); }
+    #card[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="hud" aria-live="polite"><span><small>SCORE</small><b id="score">0</b></span><span><small>BEST</small><b id="best">0</b></span></div>
+  <div id="card"><div id="cardText"><h1>Penguin Slide</h1>Rolling the clay…</div></div>
+  <script type="module">
+    import { mountStage } from '../stage/stage.js';
+
+    const q = new URLSearchParams(location.search);
+    const $ = (id) => document.getElementById(id);
+    const card = (html) => { $('cardText').innerHTML = html; $('card').hidden = !html; };
+    let stage;
+    try {
+      stage = await mountStage({ scene: './scene.js', params: q });
+    } catch (e) {
+      // Say so on the card rather than rolling clay forever (WebGL can be off: old devices, locked-down browsers).
+      card(/webgl/i.test(e.message)
+        ? '<h1>Penguin Slide</h1>This game draws with WebGL, which this browser has turned off.<br>Try another browser, or turn on hardware acceleration.'
+        : '<h1>Penguin Slide</h1>The game could not load.<br>Reload the page to try again.');
+      throw e;
+    }
+    const live = stage.live;
+    let best = Number(localStorage.getItem('penguin-slide-best') || 0);
+    $('best').textContent = best;
+
+    const touch = matchMedia('(pointer: coarse)').matches;
+    const help = touch ? 'Tap to jump.' : '<b>Space</b> or <b>↑</b> to jump.';
+    if (!live.demo) card(`<h1>Penguin Slide</h1>Slide down the hill. Jump the rocks and logs, catch the fish.<br>${help}`);
+    else card('');
+    stage.play();     // a game runs on the player's input, even when the system asks for reduced motion
+
+    const press = (cmd) => {
+      if (live.demo) return;
+      const g = live.game;
+      if (g.state === 'over') { if (g.t - g.overAt > 0.6) { live.restart(); card(''); } return; }
+      if (live.press(cmd)) card('');
+    };
+    const KEYS = { ArrowUp: 'jump', KeyW: 'jump', Space: 'jump' };
+    addEventListener('keydown', (e) => { const c = KEYS[e.code]; if (c) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) press(c); } }, true);
+
+    // Touch or click: jump.
+    stage.renderer.domElement.addEventListener('pointerdown', () => press('jump'));
+
+    // Score and the end card, checked once per screen refresh (cheap: only the text changes).
+    let shown = -1, ended = false;
+    const tick = () => {
+      requestAnimationFrame(tick);
+      const g = live.game;
+      if (g.score !== shown) { shown = g.score; $('score').textContent = g.score; }
+      if (g.state === 'over' && !ended) {
+        ended = true;
+        if (g.score > best) { best = g.score; localStorage.setItem('penguin-slide-best', best); $('best').textContent = best; }
+        if (!live.demo) setTimeout(() => card(`<h1>Bump!</h1>${g.score} points${g.score >= best && g.score > 0 ? ', your best yet' : ''}.<br>${touch ? 'Tap' : 'Press any arrow'} to go again.`), 700);
+      }
+      if (g.state !== 'over') ended = false;
+    };
+    tick();
+  </script>
+</body>
+</html>
