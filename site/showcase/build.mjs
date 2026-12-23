@@ -35,7 +35,7 @@ function card(s, up) {
       <h2><a href="${up}${s.id}/">${esc(s.title)}</a></h2>
       <p class="prompt">“${esc(s.prompt)}”</p>
       <p class="how">${how}</p>
-      ${s.off ? `<p class="off">Not there yet: ${esc(s.off)}</p>` : ''}
+      ${s.off ? `<p class="off">Not there yet: ${esc(s.off[0].toLowerCase() + s.off.slice(1))}</p>` : ''}
       <div class="actions">
         <button type="button" class="b primary" data-copy="${esc(s.prompt)}">Copy prompt</button>
         <a class="b" href="${m}.${s.still ? 'jpg' : 'mp4'}" download="claymation-${s.id}.${s.still ? 'jpg' : 'mp4'}">Download ${s.still ? 'JPG' : 'MP4'}${s.small ? ' (640 px)' : ''}</a>
@@ -186,7 +186,9 @@ for (const s of SCENES) {
   const html = card(s, '../').replace('class="media', `class="media${s.aspect === '9 / 16' ? ' tall' : ''}`);
   fs.writeFileSync(path.join(dir, 'index.html'), page({
     title: `${s.title}, in clay: “${s.prompt}”`,
-    desc: `${s.from === 'eval' ? 'Made by a coding agent from this one sentence' : 'A worked example of claymation'}, an open-source skill for stop-motion clay in three.js.`,
+    desc: s.from === 'eval'
+      ? 'Made by a coding agent from this one sentence, using claymation, an open-source skill for stop-motion clay in three.js.'
+      : 'A worked example from claymation, an open-source skill for stop-motion clay in three.js.',
     image: `${site}showcase/media/${s.media}.jpg`, video: s.still ? null : `${site}showcase/media/${s.media}.mp4`,
     url: `${site}showcase/${s.id}/`, up: '../',
     body: `
