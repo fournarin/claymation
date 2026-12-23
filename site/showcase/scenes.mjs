@@ -14,7 +14,7 @@ export const SCENES = [
     prompt: 'A frog crosses an endless pond by hopping onto drifting lily pads.',
     source: 'skills/claymation/assets/games/pad-hop/scene.js', file: 'skills/claymation/assets/games/pad-hop/scene.js',
     live: 'games/pad-hop/', liveLabel: 'Play it',
-    note: 'A playable game: arrow keys or tap to hop. The clip is its autopilot.',
+    note: 'A playable game: arrow keys or tap to hop. The clip is its autopilot. It ships with the skill and was worked on over many rounds.',
   },
   {
     id: 'lily-pond', title: 'Lily pond', from: 'example', media: 'lily-pond', aspect: '16 / 9',
@@ -35,7 +35,7 @@ export const SCENES = [
     id: 'snail-log', title: 'Snail on a log', from: 'example', media: 'snail-log', aspect: '9 / 16',
     prompt: 'A clay snail on a mossy log in a little wood pokes out its eye stalks and looks around, then tucks them back. A 4 second loop for a reel.',
     file: 'skills/claymation/assets/scenes/snail-log.js', live: 'stage/?scene=../scenes/snail-log.js',
-    note: 'It began as the test of a fresh install: an agent made it from this sentence alone in five rounds. It was worked on after that.',
+    note: 'It began as the test of a fresh install: an agent made it from this sentence alone in five rounds. It ships with the skill and was worked on after that.',
   },
   {
     id: 'hello', title: 'HELLO in clay', from: 'example', media: 'clay-letters', aspect: '16 / 9',
