@@ -1,4 +1,4 @@
-# Publishes the live demos (the skill's assets folder, the gallery, site/index.html and the playground) to GitHub Pages.
+# Publishes the live demos (the skill's assets folder, the gallery, site/index.html, the playground and the showcase) to GitHub Pages.
 # Turn it on once in Settings > Pages > Source: GitHub Actions. Until then every run ends early and green.
 name: Pages
 
@@ -44,6 +44,8 @@ jobs:
           cp -r gallery _site/gallery
           cp site/index.html _site/index.html
           cp -r site/playground _site/playground
+          cp -r site/showcase _site/showcase
+          rm _site/showcase/*.mjs
           node site/share.mjs _site
       - uses: actions/configure-pages@v5
         if: steps.pages.outputs.on == 'true'

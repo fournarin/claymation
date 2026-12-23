@@ -36,7 +36,8 @@
     "gallery": "node scripts/gallery.mjs",
     "reel": "node scripts/reel.mjs",
     "figures": "node scripts/figures.mjs",
-    "bench": "node scripts/bench-build.mjs"
+    "bench": "node scripts/bench-build.mjs",
+    "showcase": "node site/showcase/build.mjs"
   },
   "peerDependencies": { "three": "~0.162.0" },
   "optionalDependencies": { "gl": "10.0.0-rc.1", "pngjs": "^7.0.0" },
