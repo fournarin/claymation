@@ -24,7 +24,7 @@ function card(s, up) {
     ? `<img src="${m}.jpg" alt="${esc(s.title)}: a still made from the sentence below" loading="lazy">`
     : `<video muted loop playsinline preload="none" poster="${m}.jpg" data-src="${m}.mp4" aria-label="${esc(s.title)}, a looping clip"></video>`;
   const how = s.from === 'example'
-    ? (s.note ? esc(s.note) + ' ' : '') + 'It ships with the skill and was worked on over many rounds, so a fresh run of this sentence will look different.'
+    ? (s.note ? esc(s.note) + ' ' : 'It ships with the skill and was worked on over many rounds. ') + 'A fresh run of this sentence will look different.'
     : esc(s.how);
   const live = s.live ? `<a href="${up}../${s.live}">${esc(s.liveLabel || 'Open it live')}</a>` : '';
   return `
@@ -58,7 +58,7 @@ h1 { font-size: clamp(40px, 7vw, 68px); line-height: 1; letter-spacing: -.03em; 
 .lead { font-size: 19px; color: var(--soft); max-width: 52ch; margin: 0 0 20px; }
 .install { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--cream); border-radius: 18px; padding: 10px 10px 10px 18px;
            box-shadow: inset 0 3px 0 #fff, 0 5px 0 var(--lip); max-width: 560px; }
-.install code { font: 600 15px/1.4 ui-monospace, "SF Mono", Menlo, monospace; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.install code { font: 600 15px/1.4 ui-monospace, "SF Mono", Menlo, monospace; flex: 1 1 auto; white-space: nowrap; overflow-x: auto; max-width: 100%; }
 .b { display: inline-block; border: 0; cursor: pointer; padding: 9px 15px; border-radius: 999px; font: 800 14px/1.2 var(--round); text-decoration: none;
      color: var(--ink); background: #f6ead8; box-shadow: inset 0 2px 0 #fff, 0 3px 0 var(--lip); }
 .b.primary { background: var(--red); color: #fff; box-shadow: inset 0 2px 0 #fff4, 0 3px 0 var(--red-lip); }
@@ -91,7 +91,7 @@ h1 { font-size: clamp(40px, 7vw, 68px); line-height: 1; letter-spacing: -.03em; 
 .more a { font-weight: 800; color: var(--red-lip); }
 .single { max-width: 760px; }
 .single .card { margin-top: 8px; }
-.single .media.tall { max-width: 420px; margin: 0 auto; }
+.single .media.tall { max-width: 420px; margin: 14px auto 0; border-radius: 16px; overflow: hidden; }
 footer { margin-top: 30px; color: var(--soft); font-size: 15px; max-width: 70ch; }
 @media (max-width: 520px) { main { padding-top: 28px; } .lead { font-size: 17px; } .b { padding: 9px 13px; } }
 `;
