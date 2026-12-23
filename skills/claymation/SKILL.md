@@ -80,6 +80,7 @@ Read `references/shapes.md` before modelling anything non-trivial. The short ver
 - Bounds must hold the whole shape after every transform, with a little air. Give a thin part at least 4 cells across: `detail` is cells per world unit.
 - Rims, handles, tails and ropes are rolled coils (`sd.coil`). Steam is a few separate puffs. Long runs like banks, roads and walls are `kit.strip`, not one huge sculpt.
 - Eyes are `kit.eye()` with bead pupils. Glossy details use `kit.bead()`.
+- Four-legged animals: `kit.critter()` (see "Animals" in `references/shapes.md`), never a loaf with a face blended on.
 - Waves and seas: `kit.sea()` (see "Waves and the sea" in `references/shapes.md`), never coils laid on a flat slab.
 - Flames, glows and beams are not clay: an unlit flame, a warm point light, and `kit.glow()` for visible light. See "Flames, glows and beams" in `references/set-light-lens.md`.
 - Words are `kit.text('HELLO', colours, { style })`, one mesh per letter, each standing on its own foot so it can hop. Logos, icons and any script the built-in font lacks (it has A to Z, 0 to 9 and punctuation) are `kit.logo(svgPathData, colour)`. See "Words and logos" in `references/shapes.md`.
@@ -119,6 +120,7 @@ Look at the actual frames, not at the code.
 - [ ] **Reads as clay at first glance.** The surfaces are matte, with visible lumps and marks. Nothing looks like smooth plastic or glossy CG, except the beads.
 - [ ] **Joins melt.** No hard seams where one blob meets another of the same colour. No gaps either: pieces that should touch press into each other.
 - [ ] **No sculpting faults.** No missing chunks cut off by tight bounds, no stair-stepping on thin parts, no holes, and nothing floating above the floor. Zoom in on thin parts.
+- [ ] **Characters don't hide each other.** Where two characters are level (a race, a chase, a pair), `kit.overlap(camera, front, back)` stays under about 0.3 at the worst moment. A low camera with lanes one behind the other fails this: raise the camera, spread the lanes, or scale the far one up.
 - [ ] **Faces read.** The eyes have a bead highlight and look where the character is going. The face is readable at the delivered size.
 - [ ] **Contact.** Everything that stands on something has a soft contact shadow under it. Nothing hovers.
 - [ ] **Framing.** The subject fills the frame without touching the edges. No empty strip of floor in front and no bare corners: first renders nearly always have one, so look at all four edges. The focus band sits on the subject. Nothing important falls in the blurred top or bottom. For pages, check a tall (9:16) and a wide (16:9) render. For games, check `kit.reach` too: a side-scroller on a tall phone needs the camera behind the player (see "Frame the run for a phone too" in `references/web-and-games.md`).

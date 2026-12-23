@@ -41,6 +41,8 @@ export declare const op: {
   rotateZ(f: Shape, a: number): Shape;
   scale(f: Shape, sx: number, sy: number, sz: number): Shape;
   squash(f: Shape, sy: number, y0?: number): Shape;
+  /** Soft folds in cloth: ridges `spacing` apart across `across`, `depth` deep. */
+  folds(f: Shape, across?: [number, number, number], spacing?: number, depth?: number, seed?: number): Shape;
 };
 
 export declare function noise3(x: number, y: number, z: number, seed?: number): number;
@@ -86,12 +88,23 @@ export declare function sea(options?: {
 /** Distance from `from` along `along` that stays in the camera's picture. Divide by top speed for seconds of look-ahead. */
 export declare function reach(camera: THREE.PerspectiveCamera, from: [number, number, number], along: [number, number, number], options?: { max?: number; step?: number }): number;
 /** Multiply a colour by position into a geometry's vertex colours (its baked occlusion). Returns the geometry. */
-export declare function paintGeometry(geometry: THREE.BufferGeometry, paint: (x: number, y: number, z: number) => ColorLike): THREE.BufferGeometry;
+export declare function paintGeometry(geometry: THREE.BufferGeometry, paint: (x: number, y: number, z: number, normal: THREE.Vector3) => ColorLike): THREE.BufferGeometry;
+/** A paint for baked food: golden tops, browned cut lips, paler sides, crumb in the cuts, a dusting of flour. */
+export declare function baked(options?: { crust?: ColorLike; deep?: ColorLike; pale?: ColorLike; crumb?: ColorLike; flour?: number; cut?: Shape | null; seed?: number }): (x: number, y: number, z: number, normal: THREE.Vector3) => THREE.Color;
+/** A four-legged clay animal facing +x, about 1 unit nose to rump. head pivots at the skull; body is body, legs and tail. */
+export declare function critter(options?: {
+  pose?: 'stand' | 'loaf' | 'curl'; ears?: 'cat' | 'fox' | 'round' | 'floppy' | 'none'; muzzle?: number;
+  tail?: 'thin' | 'brush' | 'stub' | 'none'; eyes?: 'open' | 'closed' | 'none'; legs?: number; plump?: number; stripes?: number;
+  colors?: { coat?: ColorLike; belly?: ColorLike; points?: ColorLike | null; nose?: ColorLike; eye?: ColorLike };
+  seed?: number; detail?: number; material?: ClayOptions;
+}): { group: THREE.Group; head: THREE.Group; body: THREE.Mesh };
+/** Share (0..1) of back's on-screen box that front's box covers. Keep it under about 0.3 where characters are level. */
+export declare function overlap(camera: THREE.PerspectiveCamera, front: THREE.Object3D, back: THREE.Object3D): number;
 export declare function bead(color?: ColorLike, options?: { gloss?: number }): THREE.MeshPhysicalMaterial;
 /** A white ball with a bead pupil, looking along +z. userData.pupil is the pupil mesh. */
 export declare function eye(radius?: number, options?: { white?: ColorLike; pupil?: ColorLike; pupilSize?: number }): THREE.Group;
 
-export interface PieceOptions { seed?: number; lumps?: number; dents?: number; detail?: number; material?: ClayOptions; floor?: number; ao?: number; paint?: (x: number, y: number, z: number) => ColorLike | null }
+export interface PieceOptions { seed?: number; lumps?: number; dents?: number; detail?: number; material?: ClayOptions; floor?: number; ao?: number; paint?: (x: number, y: number, z: number, normal: THREE.Vector3) => ColorLike | null }
 /** A shape to a ready clay mesh: sculpted with lumps, clay material, shadows on. */
 export declare function piece(f: Shape, bounds: Bounds, color: ColorLike | THREE.Material, options?: PieceOptions): THREE.Mesh;
 

@@ -1,4 +1,4 @@
-# Round 2: the two weak prompts and the one over budget
+# Round 2: the weak prompts, the one over budget, and the ok ones
 
 Round 1 (`../README.md`) rated two prompts weak, and both for the same kind of reason: the skill had no tool or
 rule for the thing that went wrong, so six rounds of looking and fixing could not get there. Round 2 adds those
@@ -18,8 +18,26 @@ blind rerun (a fresh agent, the prompt, and nothing else) is still to do.
 ![penguin on a phone](compare-penguin-phone.jpg)
 ![balloons](compare-balloons.jpg)
 
-`scenes/` has the three rebuilt scenes and `results/` their stills and WebPs (`penguin-slide-phone.webp` is a
+## The prompts rated ok
+
+The same approach for the other prompts rated ok, including the balloon on the ground from prompt 10.
+
+| # | Prompt | Round 1 | Cause | What changed in the skill | Round 2 |
+|---|---|---|---|---|---|
+| 4 | Red fox curled under a tree, autumn leaves | ok | Nothing in the skill said how to build an animal, so it came out as a smooth lump with no paws and a small face. | `kit.critter()`: chest and haunch, legs with paws, head with muzzle, ears and eyes, a thin, brush or stub tail, in `stand`, `loaf` or `curl`, with belly, socks and tail tip painted on. "Animals" in shapes.md, a line in SKILL.md. | Curled nose to tail with the chin on the brush, a readable face, black paws and ear tips, white tail tip. Clearly better. |
+| 1 | Cat asleep on a windowsill, rain | ok | The same: a long featureless loaf. | `kit.critter()` again (`loaf`, `eyes: 'closed'`, `stripes`). | A tabby loaf with ears, a face, a cream chest and the tail round the front. Better. The closed eyes read as half open at small sizes. |
+| 8 | Snail racing a turtle | ok | A low camera with the lanes one behind the other: when level the snail hid 61% of the turtle (measured). Nothing in the skill checked for it. | `kit.overlap(camera, front, back)` and a checklist line: under 0.3 at the worst moment. | Higher camera and wider lanes: 13% at the worst moment. Both read all the way through. The lawn is still flat green. |
+| 2 | Bread rising in a little oven | ok | One flat colour, and the crumb was a separate skin with a dark seam round it. | `kit.baked()`, a paint for baked food (golden top, browned lips on the cuts, paler sides, crumb in the cuts, flour). The paint function now gets the surface normal. | One piece, browned and with no seams. Only a little better: the oven and its slab still dominate, and that framing problem is not solved. |
+| 10 | The balloon lying on the launch field | looked like an airship | A whole balloon turned on its side and squashed. | `op.folds()` for slack cloth. | Half filled: the crown end has air in it, the rest lies in folds, with the basket tipped at the mouth. Reads as a balloon now, though more like a sleeping bag than real fabric up close. Scene still in budget (5.3 s, 1.68 M). |
+
+![fox](compare-fox.jpg)
+![cat](compare-cat.jpg)
+![snail and turtle](compare-snail-turtle.jpg)
+![bread](compare-bread.jpg)
+![balloon on the ground](compare-balloon-lying.jpg)
+
+`scenes/` has the rebuilt scenes and `results/` their stills and WebPs (`penguin-slide-phone.webp` is a
 12 s autopilot run at 9:16). The look-ahead numbers come from `kit.reach` at 4 s of play, at the penguin's height,
 along the run.
 
-Still open from round 1: the other four prompts rated ok were not redone, and no prompt has had a blind rerun.
+Not redone: the robot, the ramen and the cake, which were rated good. No prompt has had a blind rerun yet.

@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 const lib = path.resolve(import.meta.dirname, '..', 'skills', 'claymation', 'assets', 'lib', 'claykit.js');
-const { sd, sculpt, sea, reach, frame, piece, paintGeometry } = await import(pathToFileURL(lib).href);
+const { sd, sculpt, sea, reach, frame, piece, paintGeometry, critter, overlap, baked } = await import(pathToFileURL(lib).href);
 // three as the kit sees it (installed under skills/claymation, not at the repository root)
 const THREE = await import(pathToFileURL(createRequire(lib).resolve('three')).href);
 
@@ -119,4 +119,42 @@ test('paint colours one piece in patches on top of its baked shading', () => {
   const g = paintGeometry(plain.geometry.clone(), () => 0x00ff00);
   assert.equal(g.attributes.color.getX(0), 0);
   assert.ok(plain.geometry.attributes.color.getX(0) > 0);
+});
+
+test('a critter stands on its paws in every pose, with a head that can turn', () => {
+  for (const pose of ['stand', 'loaf', 'curl']) {
+    const c = critter({ pose, ears: 'fox', tail: 'brush', detail: 40, colors: { points: 0x222222 } });
+    const box = new THREE.Box3().setFromObject(c.group);
+    assert.ok(Math.abs(box.min.y) < 0.02, `${pose} rests on the ground (min y ${box.min.y.toFixed(3)})`);
+    assert.ok(box.max.x - box.min.x > 0.6 && box.max.x - box.min.x < 2, `${pose} is about a unit long`);
+    assert.ok(c.body.geometry.index.count / 3 > 2000 && c.head.children.length >= 3, `${pose} has a body and a head with a nose and eyes`);
+  }
+  // the standing animal has four legs: count separate bits of body in a slice just above the ground
+  const s = critter({ pose: 'stand', tail: 'none', detail: 60 }), p = s.body.geometry.attributes.position, xs = [];
+  for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - 0.15) < 0.01) xs.push([p.getX(i), p.getZ(i)]);
+  const quarters = new Set(xs.map(([x, z]) => `${Math.sign(x)}${Math.sign(z)}`));
+  assert.equal(quarters.size, 4, 'a leg in each corner');
+  assert.ok(!xs.some(([x, z]) => Math.abs(x) < 0.1 || Math.abs(z) < 0.02), 'and daylight between them');
+});
+
+test('overlap is how much of the one behind the one in front hides, and a higher camera hides less', () => {
+  const box = () => new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4));
+  const front = box(), back = box(); front.position.set(0, 0.2, 0.4); back.position.set(0, 0.2, -0.4);
+  const low = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 100), high = low.clone();
+  frame(low, 16 / 9, { target: [0, 0.2, 0], dir: [0, 0.1, 1], width: 3, height: 1.7 });
+  frame(high, 16 / 9, { target: [0, 0.2, 0], dir: [0, 1.2, 1], width: 3, height: 1.7 });
+  const a = overlap(low, front, back), b = overlap(high, front, back);
+  assert.ok(a > 0.6, `low camera hides ${a.toFixed(2)}`);
+  assert.ok(b < a / 2, `high camera hides ${b.toFixed(2)}`);
+  back.position.x = 3;
+  assert.equal(overlap(low, front, back), 0);
+});
+
+test('baked bread is darker on top than down the side, and pale in its cuts', () => {
+  const cut = sd.capsule([-0.2, 0.3, 0], [0.2, 0.3, 0], 0.05), paint = baked({ cut, flour: 0 });
+  const top = paint(0.0, 0.2, 0.25, new THREE.Vector3(0, 1, 0)).clone(), side = paint(0.3, 0.05, 0, new THREE.Vector3(1, 0, 0)).clone();
+  const inCut = paint(0, 0.26, 0, new THREE.Vector3(0, 1, 0)).clone();
+  const lum = (c) => c.r + c.g + c.b;
+  assert.ok(lum(top) < lum(side), 'the top is browner than the side');
+  assert.ok(lum(inCut) > lum(side), 'the crumb is paler than the crust');
 });

@@ -152,6 +152,15 @@ export const op = {
   // Stretch a shape along each axis about the origin (a flattened ball is scale(sphere, 1, 0.6, 1)).
   scale: (f, sx, sy, sz) => { const m = Math.min(sx, sy, sz); return (x, y, z) => f(x / sx, y / sy, z / sz) * m; },
   // Squash a shape by bulging it sideways as it gets shorter (sy < 1 squashes, > 1 stretches) about the base y0.
+  // Soft folds in cloth or slack fabric (a curtain, a sack, a tent wall, a balloon lying half filled): ridges
+  // `spacing` apart across direction `across`, `depth` deep, wandering a little so they don't look machined.
+  folds: (f, across = [0, 0, 1], spacing = 0.12, depth = 0.02, seed = 1) => {
+    const l = Math.hypot(...across) || 1, a = across.map((v) => v / l);
+    return (x, y, z) => {
+      const u = (x * a[0] + y * a[1] + z * a[2]) / spacing + 0.6 * vnoise(x * 2.5, y * 2.5, z * 2.5, seed);
+      return f(x, y, z) - depth * (0.5 + 0.5 * Math.cos(u * Math.PI * 2)) ** 2;
+    };
+  },
   squash: (f, sy, y0 = 0) => { const sx = 1 / Math.sqrt(sy); return (x, y, z) => f(x / sx, y0 + (y - y0) / sy, z / sx) * Math.min(sx, sy); },
 };
 
@@ -495,21 +504,48 @@ export function eye(radius = 0.08, { white = 0xf7f2e8, pupil = 0x15110e, pupilSi
   return g;
 }
 
-// Colour a sculpted geometry in patches: paint(x, y, z) => colour, in the geometry's own space, multiplied into
+// Colour a sculpted geometry in patches: paint(x, y, z, normal) => colour, in the geometry's own space, multiplied into
 // its vertex colours (the baked occlusion). Use it through piece({ paint }), or to colour copies of one sculpt
 // differently: sculpt a shape once in white, then for each copy clone the geometry and paint the clone. Seven
 // balloons of one shape cost one sculpt.
 export function paintGeometry(geo, paint) {
-  const pos = geo.attributes.position, c = new THREE.Color();
+  const pos = geo.attributes.position, nrm = geo.attributes.normal, c = new THREE.Color(), n = new THREE.Vector3();
   if (!geo.attributes.color) geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.count * 3).fill(1), 3));
   const col = geo.attributes.color;
   for (let i = 0; i < pos.count; i++) {
-    const v = paint(pos.getX(i), pos.getY(i), pos.getZ(i));
+    if (nrm) n.fromBufferAttribute(nrm, i);
+    const v = paint(pos.getX(i), pos.getY(i), pos.getZ(i), n);
     if (v?.isColor) c.copy(v); else c.set(v);
     col.setXYZ(i, col.getX(i) * c.r, col.getY(i) * c.g, col.getZ(i) * c.b);
   }
   col.needsUpdate = true;
   return geo;
+}
+
+// A paint for anything baked (bread, pies, buns, cookies, a roast): golden where it faces up and the heat hit it,
+// deeper brown on the tops of ridges and along the lips of the cuts, paler down the sides and underneath, the
+// soft crumb showing in the cuts, and a dusting of flour. Plain one-colour bread reads as a toy; this is what
+// makes it look edible. cut is the distance function of the scoring (the shapes carved out), if any.
+//   piece(op.carve(0.03, loaf, cuts), bounds, 0, { paint: kit.baked({ cut: cuts }) })
+export function baked({ crust = 0xc8843f, deep = 0x8a4a1f, pale = 0xe7c58c, crumb = 0xf7dcae, flour = 0.35, cut = null, seed = 1 } = {}) {
+  const C = [crust, deep, pale, crumb].map((v) => new THREE.Color(v)), white = new THREE.Color(0xf7f2e8), out = new THREE.Color();
+  const sm = THREE.MathUtils.smoothstep;
+  return (x, y, z, n) => {
+    const up = n ? n.y : 1;
+    out.copy(C[2]).lerp(C[0], sm(up, -0.3, 0.45)).lerp(C[1], 0.55 * sm(up, 0.55, 0.95) * sm(y, 0.05, 0.25));
+    let inCut = 0;
+    if (cut) {
+      const d = cut(x, y, z); inCut = 1 - sm(d, 0.006, 0.02);
+      out.lerp(C[1], 0.8 * (1 - sm(Math.abs(d - 0.03), 0, 0.03)));        // the lips of the cuts brown most
+      out.lerp(C[3], inCut);                                                    // crumb inside the cut
+    }
+    if (flour > 0 && up > 0.3 && inCut < 0.5) {
+      // soft drifts of flour, thickest on the top, not salt-like specks
+      const h = 0.5 + 0.6 * vnoise(x * 14, y * 14, z * 14, seed) + 0.25 * vnoise(x * 45, y * 45, z * 45, seed + 3), lo = 0.85 - flour * 0.6;
+      out.lerp(white, 0.75 * sm(h, lo, lo + 0.12) * sm(up, 0.35, 0.85));
+    }
+    return out;
+  };
 }
 
 // A shape -> a ready mesh in one call: sculpt with hand-made lumps, clay material, shadows on.
@@ -585,6 +621,130 @@ export function roundedProfile(width, height, roll = Math.min(height, width / 4)
   for (let i = 0; i <= steps; i++) { const a = Math.PI / 2 - (i / steps) * Math.PI / 2; out.push([width - roll + Math.cos(a) * roll, height - roll + Math.sin(a) * roll]); }
   out.push([width, -0.02]);
   return out;
+}
+
+// A four-legged animal (a cat, a fox, a dog, a mouse, a bear cub) as a modeller would build one: a body that is
+// a chest and a haunch melted together, legs that end in paws you can see, a head with a muzzle, ears and eyes,
+// and a tail with a fat or thin profile. Without this, animals come out as a smooth loaf with a face stuck on.
+//   pose     'stand', 'loaf' (lying with the paws tucked under, front paws showing) or 'curl' (asleep nose to
+//            tail, the tail wrapped round the front)
+//   ears     'cat', 'fox' (tall and pointed), 'round' (mouse, bear), 'floppy' (dog), or 'none'
+//   muzzle   0 (a cat's flat face) to 1 (a fox's or a dog's long snout)
+//   tail     'thin' (cat), 'brush' (fox, squirrel), 'stub' (bear, rabbit) or 'none'
+//   eyes     'open' (glossy beads), 'closed' (a sleepy crease) or 'none'
+//   legs     0 to 1, short to long (standing pose)
+//   plump    about 1; 1.2 is a well-fed cat
+//   colors   { coat, belly, points, nose, eye }: belly is the chest, chin, muzzle and tail tip; points (optional)
+//            darkens the ears' tips and the socks, as on a fox
+//   stripes  0 to 1, tabby bands across the back and tail
+// Facing +x, standing on y = 0, nose to rump about 1 unit long: scale the group to size. Returns
+// { group, head, body }: head is a group pivoting at the head's centre, so it can turn and nod, and body is the
+// piece of body, legs and tail. Breathing is kit.squash(body, ...) on a slow sine.
+export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'thin', eyes = 'open', legs = 0.5, plump = 1,
+  colors = {}, stripes = 0, seed = 1, detail = 90, material = {} } = {}) {
+  const C = { coat: 0xd9823b, belly: 0xf3e6d0, points: null, nose: 0x3a2a26, eye: 0x1a120d, ...colors };
+  const p = plump;
+  // A tube along a smooth path, its radius following a profile over 0..1 (fat-middled for a brush tail).
+  const tube = (pts, rad, n = 14) => {
+    const at = (u) => {
+      const f = u * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), t = f - i;
+      const P = (k) => pts[Math.max(0, Math.min(pts.length - 1, k))];
+      const a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2);
+      return [0, 1, 2].map((j) => 0.5 * ((2 * b[j]) + (-a[j] + c[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (-a[j] + 3 * b[j] - 3 * c[j] + d[j]) * t * t * t));
+    };
+    const parts = [];
+    for (let k = 0; k < n; k++) parts.push(sd.capsule(at(k / n), at((k + 1) / n), rad(k / n), rad((k + 1) / n)));
+    return { f: op.union(...parts), end: at(1), at };
+  };
+  const tailRad = { thin: (u) => (0.045 - 0.012 * u) * p, brush: (u) => (0.06 + 0.09 * Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.7) * p, stub: () => 0.06 * p }[tail];
+  // Soft region edges, so painted patches blend over a few cells instead of following the mesh in steps.
+  const W = 0.025, above = (v, t) => THREE.MathUtils.smoothstep(v, t - W, t + W), below = (v, t) => 1 - above(v, t);
+  let parts = [], tailT = null, headAt, headYaw = 0, headPitch = 0, bellyF, sockY = -1, pawAt = null;
+  if (pose === 'stand') {
+    const h = 0.16 + 0.3 * legs, by = h + 0.14 * p;
+    parts.push(op.blend(0.14, sd.ellipsoid(0.2, by + 0.02, 0, 0.24 * p, 0.17 * p, 0.15 * p), sd.ellipsoid(-0.2, by, 0, 0.23 * p, 0.165 * p, 0.15 * p)));
+    for (const x of [0.22, -0.21]) for (const z of [-0.085, 0.085]) {
+      parts.push(sd.capsule([x, by - 0.03, z * p], [x + 0.01, 0.06, z], 0.062 * p, 0.045));
+      parts.push(sd.ellipsoid(x + 0.04, 0.034, z, 0.066, 0.036, 0.05));
+    }
+    parts.push(sd.capsule([0.3, by + 0.06, 0], [0.4, by + 0.17, 0], 0.09 * p, 0.075));
+    headAt = [0.44, by + 0.2, 0]; headPitch = -0.1;
+    if (tailRad) tailT = tube(tail === 'brush' ? [[-0.38, by + 0.02, 0], [-0.55, by - 0.08, 0], [-0.68, by - 0.1, 0.02], [-0.82, by - 0.04, 0.03]]
+      : tail === 'stub' ? [[-0.38, by + 0.04, 0], [-0.45, by + 0.07, 0]] : [[-0.38, by + 0.04, 0], [-0.52, by + 0.1, 0], [-0.58, by + 0.26, 0.02], [-0.53, by + 0.4, 0.03]], tailRad);
+    bellyF = (x, y, z) => Math.max(below(y, by - 0.08 * p) * above(y, h + 0.03) * below(Math.abs(x), 0.34), above(x, 0.3) * below(y, by + 0.12) * above(y, by - 0.1));
+    sockY = 0.12;
+  } else if (pose === 'loaf') {
+    parts.push(op.blend(0.12, sd.ellipsoid(-0.04, 0.19 * p, 0, 0.34 * p, 0.19 * p, 0.2 * p), sd.ellipsoid(0.18, 0.2 * p, 0, 0.19 * p, 0.18 * p, 0.18 * p)));
+    for (const z of [-0.075, 0.075]) parts.push(sd.ellipsoid(0.37, 0.036, z, 0.072, 0.038, 0.052));    // front paws
+    parts.push(sd.ellipsoid(-0.22, 0.05, 0.17 * p, 0.1, 0.05, 0.06));                                     // a hind foot
+    headAt = [0.37, 0.36 * p, 0]; headPitch = 0.05;
+    if (tailRad) tailT = tube(tail === 'stub' ? [[-0.36, 0.08, 0], [-0.42, 0.09, 0.02]]
+      : [[-0.34, 0.07, 0.03], [-0.3, 0.05, 0.19], [-0.05, 0.045, 0.255 * p], [0.2, 0.045, 0.225 * p], [0.31, 0.045, 0.13]], tailRad);
+    bellyF = (x, y, z) => above(x, 0.3) * above(y, 0.07) * below(y, 0.3) * below(Math.abs(z), 0.1);
+    sockY = 0.07;
+  } else {
+    // curl: the back is an arc open towards the camera (+z), the head rests at the front end and the tail wraps
+    // round in front to meet the nose.
+    const R = 0.25, spine = [];
+    for (let k = 0; k <= 6; k++) { const a = THREE.MathUtils.degToRad(-5 + k * 32); spine.push([R * Math.cos(a), 0.15 * p, -R * Math.sin(a) * 0.95]); }
+    parts.push(tube(spine, (u) => (0.16 + 0.03 * u) * p, 12).f);
+    parts.push(sd.ellipsoid(-0.12, 0.045, 0.1, 0.1, 0.045, 0.06));                                           // a hind foot
+    const pawY = (tail === 'brush' ? 0.22 : 0.12) * p;
+    for (const dx of [0, 0.11]) parts.push(sd.capsule([0.22 + dx * 0.4, 0.12, 0.08], [0.0 + dx, pawY, 0.31], 0.045, 0.035), sd.ellipsoid(-0.02 + dx, pawY, 0.34, 0.05, 0.03, 0.045));   // front paws over the tail
+    headAt = [0.15, (tail === 'brush' ? 0.27 : 0.19) * p, 0.21]; headYaw = -2.0; headPitch = 0.04;   // chin resting on the tail
+    if (tailRad) tailT = tube(tail === 'stub' ? [[-0.38, 0.1, -0.05], [-0.42, 0.1, 0]]
+      : [[-0.3, 0.1, -0.12], [-0.42, 0.08, 0.08], [-0.3, 0.07, 0.27 * p], [-0.04, 0.07, 0.34 * p], [0.18, 0.08, 0.3 * p], [0.3, 0.08, 0.2]], tailRad);
+    bellyF = (x, y, z) => above(z, 0.02) * below(z, 0.2) * below(y, 0.12) * above(x, 0.05);
+    sockY = -1; pawAt = [[-0.02, pawY, 0.34], [0.09, pawY, 0.34]];
+    sockY = 0.06;
+  }
+  if (tailT) parts.push(tailT.f);
+  const bodyF = op.blend(0.05, ...parts);
+  const coat = new THREE.Color(C.coat), belly = new THREE.Color(C.belly), pts = C.points != null ? new THREE.Color(C.points) : null;
+  const dark = coat.clone().multiplyScalar(0.62), tmp = new THREE.Color(), soft = (a) => THREE.MathUtils.smoothstep(a, 0, 1);
+  const bodyPaint = (x, y, z) => {
+    tmp.copy(coat);
+    if (stripes > 0) { const s = Math.sin(x * 34 + Math.sin(z * 9) * 1.5); if (y > 0.18) tmp.lerp(dark, stripes * soft((s - 0.35) / 0.4)); }
+    if (bellyF) tmp.lerp(belly, 0.95 * bellyF(x, y, z));
+    if (pts && y < sockY) tmp.lerp(pts, soft((sockY - y) / 0.04));
+    if (pts && pawAt) for (const q of pawAt) tmp.lerp(pts, soft((0.065 - Math.hypot(x - q[0], y - q[1], z - q[2])) / 0.02));   // dark paws
+    if (tailT && tail === 'brush') { const e = tailT.end, d = Math.hypot(x - e[0], y - e[1], z - e[2]); tmp.lerp(belly, soft((0.16 - d) / 0.05)); }
+    return tmp;
+  };
+  const bb = pose === 'stand' ? [-0.98, -0.01, -0.3, 0.5, 0.95, 0.3] : [-0.58, -0.01, -0.33, 0.55, 0.5, 0.45];
+  const body = piece(bodyF, bb, C.coat, { seed, lumps: 0.9, dents: 3, detail, material: { scale: 6, prints: 0.7, ...material }, paint: bodyPaint });
+  // The head, in its own space: facing +x, centred on the skull.
+  const ml = 0.05 + 0.15 * muzzle, hp = [op.blend(0.06, sd.ellipsoid(0, 0, 0, 0.13, 0.115, 0.125), sd.capsule([0.05, -0.03, 0], [0.05 + ml, -0.05, 0], 0.075 - 0.025 * muzzle, 0.045 - 0.012 * muzzle))];
+  if (muzzle < 0.5) hp.push(sd.ellipsoid(0.06, -0.04, 0.045, 0.06, 0.045, 0.05), sd.ellipsoid(0.06, -0.04, -0.045, 0.06, 0.045, 0.05));   // round cheeks
+  const ear = (side) => {
+    const z = side * 0.07;
+    if (ears === 'cat') return op.move(op.rotateX(sd.cone(0, 0, 0, 0.055, 0.012, 0.1), side * -0.4), -0.015, 0.075, z);
+    if (ears === 'fox') return op.move(op.rotateX(sd.cone(0, 0, 0, 0.07, 0.012, 0.17), side * -0.3), -0.02, 0.07, z);
+    if (ears === 'round') return sd.ellipsoid(-0.03, 0.1, side * 0.085, 0.025, 0.055, 0.055);
+    if (ears === 'floppy') return op.move(op.rotateX(sd.ellipsoid(0, -0.06, 0, 0.055, 0.1, 0.025), side * 0.25), -0.02, 0.04, side * 0.12);
+    return null;
+  };
+  for (const s of [-1, 1]) { const e = ear(s); if (e) hp.push(e); }
+  let headF = op.blend(0.03, ...hp);
+  const lids = eyes === 'closed' ? op.union(...[-1, 1].map((s) => sd.coil([[0.085, 0.032, s * 0.04], [0.1, 0.022, s * 0.06], [0.095, 0.03, s * 0.085]], 0.008))) : null;
+  if (lids) headF = op.carve(0.006, headF, lids);
+  headF = op.carve(0.008, headF, sd.coil([[0.05 + ml + 0.02, -0.07, -0.02], [0.05 + ml + 0.035, -0.08, 0], [0.05 + ml + 0.02, -0.07, 0.02]], 0.006));   // mouth
+  const headPaint = (x, y, z) => {
+    tmp.copy(coat);
+    if (stripes > 0 && y > 0.04) tmp.lerp(dark, stripes * soft((Math.sin(z * 60) - 0.4) / 0.4) * soft((0.06 - x) / 0.04));
+    tmp.lerp(belly, 0.95 * Math.max(below(y, -0.035), above(x, 0.07) * below(y, muzzle >= 0.5 ? -0.01 : 0)));
+    if (pts && y > 0.15) tmp.lerp(pts, soft((y - 0.15) / 0.04));
+    if (lids) tmp.multiplyScalar(1 - 0.45 * (1 - THREE.MathUtils.smoothstep(lids(x, y, z), 0.004, 0.016)));   // the crease of a shut eye, darkened along its line
+    return tmp;
+  };
+  const head = new THREE.Group();
+  head.add(piece(headF, [-0.16, -0.14, -0.2, 0.12 + ml + 0.05, 0.3, 0.2], C.coat, { seed: seed + 1, lumps: 0.5, dents: 1, detail: detail * 1.6, floor: null, material: { scale: 6, prints: 0.6, ...material }, paint: headPaint }));
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.022 + 0.006 * muzzle, 16, 12), bead(C.nose)); nose.position.set(0.05 + ml + 0.035, -0.04 + 0.005 * muzzle, 0); nose.scale.set(0.8, 0.8, 1.2); head.add(nose);
+  if (eyes === 'open') for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.026, 18, 14), bead(C.eye)); e.position.set(0.085, 0.03, s * 0.062); e.castShadow = true; head.add(e); }
+  head.position.set(...headAt); head.rotation.set(0, headYaw, headPitch, 'YXZ');
+  head.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  const group = new THREE.Group(); group.add(body, head);
+  return { group, head, body };
 }
 
 // A sea of clay: one big slab pushed up into rolling swells, the way an animator models a sea for stop motion.
@@ -836,6 +996,25 @@ export function frame(camera, aspect, { target = [0, 0, 0], dir = [0, 0.5, 1], t
 // travels) and returns the distance at which the point leaves the picture (or `max`). Divide by the player's
 // speed for seconds of warning. A game wants 2 s or more at the starting speed and over 1 s at top speed on
 // every screen shape; a sideways runner on a tall phone has about 1 s until the camera moves behind the player.
+// How much of one character the other hides on screen: the share (0..1) of back's on-screen box that front's box
+// covers. Check it at the moments two characters are level (a race, a chase, a pair walking). Over about 0.3 and
+// the one behind stops reading: raise the camera so the far one sits higher in the frame, spread the lanes, or
+// make the far one bigger, until it is under 0.3 at the worst moment.
+export function overlap(camera, front, back) {
+  camera.updateMatrixWorld(); camera.updateProjectionMatrix(); front.updateMatrixWorld(true); back.updateMatrixWorld(true);
+  const rect = (o) => {
+    const b = new THREE.Box3().setFromObject(o), r = [Infinity, Infinity, -Infinity, -Infinity], v = new THREE.Vector3();
+    for (let k = 0; k < 8; k++) {
+      v.set(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z).project(camera);
+      r[0] = Math.min(r[0], v.x); r[1] = Math.min(r[1], v.y); r[2] = Math.max(r[2], v.x); r[3] = Math.max(r[3], v.y);
+    }
+    return r;
+  };
+  const a = rect(front), b = rect(back);
+  const w = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])), h = Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  return (w * h) / Math.max(1e-9, (b[2] - b[0]) * (b[3] - b[1]));
+}
+
 export function reach(camera, from, along, { max = 60, step = 0.05 } = {}) {
   camera.updateMatrixWorld(); camera.updateProjectionMatrix();
   const d = new THREE.Vector3(...along).normalize(), p = new THREE.Vector3();
