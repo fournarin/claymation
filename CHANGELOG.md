@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **A fresh pair of eyes on a part you doubt.** Step 4 of SKILL.md now lets the agent show a reviewer that has seen nothing the still and one yes-or-no question about a part it is unsure of. In a test on old renders (`evals/fresh-eyes/`) it saw a known flaw when the question named it, but it is not a way to find flaws nobody suspected: with questions written from the prompt alone it caught 1 of 6. Idea from u/WillowFar6967 on r/ClaudeCode.
+
 ## 1.3.0 (2026-12-23)
 
 Most of this release comes from a second round of evals: the five prompts that came out "ok" and the two that came out "weak" were run again, the causes went into the kit and the skill, and then fresh agents redid all seven from the prompt alone. Those seven went from 0 good, 5 ok and 2 weak to 4 good, 3 ok and none weak. Everything is in `evals/round2/`, including the blind runs and what still looks wrong.
