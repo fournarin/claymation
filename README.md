@@ -15,7 +15,8 @@ An agent skill for Claude Code, Codex, Cursor and other coding agents. All three
 <p align="center"><img src="gallery/reel.webp" width="960" alt="A showreel of five clay scenes from the repo, each captioned with the one-line request it answers: a frog on a lily pond, a breakfast table, a floating island at night, a playable frog game and a snail on a mossy log"></p>
 
 <p align="center">
-<a href="https://fournarin.github.io/claymation/games/pad-hop/"><b>Play Pad Hop in your browser</b></a> &nbsp;·&nbsp;
+<a href="https://fournarin.github.io/claymation/showcase/"><b>Clips and the prompts behind them</b></a> &nbsp;·&nbsp;
+<a href="https://fournarin.github.io/claymation/games/pad-hop/">Play Pad Hop</a> &nbsp;·&nbsp;
 <a href="https://fournarin.github.io/claymation/playground/">Sculpt in the playground</a> &nbsp;·&nbsp;
 <a href="https://fournarin.github.io/claymation/">All live demos</a> &nbsp;·&nbsp;
 <a href="#install">Install</a> &nbsp;·&nbsp;
