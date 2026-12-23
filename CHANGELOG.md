@@ -1,21 +1,25 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 (2026-12-23)
 
-### Changed
-- **Scenes build about 40% faster, with the same clay.** `sculpt()` no longer allocates in the loops that visit every grid cell, and the value noise behind lumps and dents makes no closures per sample. Every vertex, normal, colour and index is byte for byte what it was: on the example scenes and the eval scenes, build time went from 29.0 s to 17.0 s and from 60.5 s to 35.6 s in total on one Linux CPU, and the geometry digests did not change.
+Most of this release comes from a second round of evals: the five prompts that came out "ok" and the two that came out "weak" were run again, the causes went into the kit and the skill, and then fresh agents redid all seven from the prompt alone. Those seven went from 0 good, 5 ok and 2 weak to 4 good, 3 ok and none weak. Everything is in `evals/round2/`, including the blind runs and what still looks wrong.
 
 ### Added
+- **The sea.** `kit.sea()` is a stretch of water made of long swells that lean and break, with foam on the crests and round the shores you give it. It loops cleanly, and `heightAt(x, z, t)` tells a boat or a buoy where the surface is. The lighthouse eval, which had a flat sheet for a sea, uses it.
+- **Four-legged animals.** `kit.critter()` builds a cat, a fox, a dog, a mouse or a bear cub standing, curled up or as a loaf, with a choice of ears, muzzle and tail, open or closed eyes, coat, belly, points and stripes. The cat and fox evals were rebuilt on it, and blind agents picked it up on their own.
+- **Colour in patches.** `piece(..., { paint })` and `kit.paintGeometry()` colour a piece by position and normal, so a belly, a stripe or a scorched crust is paint on one shape and not a second shape on top.
+- **Baked food.** `kit.baked()` paints a dark crust, pale sides, a scored cut and a dusting of flour on bread, buns and pies.
+- `op.folds()` creases a shape in soft folds, for cloth, a sack, or a balloon lying on the grass.
+- `kit.reach()` measures how far ahead the camera can see along a track, and the docs give the rule for a runner game: two seconds ahead at the starting speed, one at top speed, on a phone as well as a wide screen. The penguin game went from 1.2 s to 3.3 s of look-ahead on a phone.
+- `kit.overlap()` says how much of one character the one in front hides. The snail used to hide 61% of the turtle in the race eval; now 13%. There is a line for it in the skill's checklist.
+- `render.mjs --stats` shows how big each piece's sculpting cells are on screen, and lists the pieces whose detail is finer than the screen can show. The balloon eval took 26 s and 3.5 M triangles to build; trimming what the list pointed at brought it to 4 s and 1.7 M.
 - `npm run bench` (`scripts/bench-build.mjs`): each scene's build time and a digest of its geometry, to show a speed change moved no vertex.
-
-## 1.3.0 (2026-12-22)
-
-### Added
 - **A rainy light.** `light: 'rainy'` is cool, soft and a little dim, for wet days and grey skies; it suits a blue-grey backdrop. It sits beside `studio`, `morning`, `golden`, `overcast` and `night` in `kit.LIGHTS`, the playground's picker, `?light=` links and the `LightName` type. Thanks [@flaviomartil](https://github.com/flaviomartil) (#14).
 - **Sound in Pad Hop.** A soft plop for each hop, a splash when the frog misses a pad and a thud when the run ends any other way, all made in Web Audio with no sound files. A sound button (or <kbd>M</kbd>) mutes it, and the choice is remembered. Thanks [@flaviomartil](https://github.com/flaviomartil) (#13).
 - A test that fails when a new light preset is missing from the playground, the link loader or the types.
 
 ### Changed
+- **Scenes build about 40% faster, with the same clay.** `sculpt()` no longer allocates in the loops that visit every grid cell, and the value noise behind lumps and dents makes no closures per sample. Every vertex, normal, colour and index is byte for byte what it was: on the example scenes and the eval scenes, build time went from 29.0 s to 17.0 s and from 60.5 s to 35.6 s in total on one Linux CPU, and the geometry digests did not change.
 - The README links the playground and the evals.
 - `.claude-plugin/plugin.json` carries the package version again; it had stayed at 1.0.0.
 
