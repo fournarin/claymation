@@ -1,6 +1,6 @@
 {
   "name": "claymation",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "description": "Stop-motion clay scenes, loops, web pages and games in three.js: plasticine with finger marks, frames that boil, movement on twos, a tabletop set and a macro lens.",
   "author": { "name": "Narinthon Yangngam", "url": "https://github.com/fournarin" },
   "repository": "https://github.com/fournarin/claymation",

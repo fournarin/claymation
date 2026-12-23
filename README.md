@@ -76,7 +76,7 @@ It also carries the lessons that took many rounds of fixing: how wide a blend ca
 
 <p align="center"><img src="gallery/relight.jpg" width="960" alt="The floating balloon island three times: in studio light, in golden evening light and at night"></p>
 
-Relight any scene with one word, and render it as a PNG still up to 4K, or as an MP4, WebP or GIF loop in 16:9, square or a 9:16 reel. The same file plays live in the browser, as a full-window scene, as the hero of a [landing page](https://fournarin.github.io/claymation/pages/landing/) that blends into the page, or as a game.
+Relight any scene with one word (`studio`, `morning`, `golden`, `overcast`, `rainy` or `night`), and render it as a PNG still up to 4K, or as an MP4, WebP or GIF loop in 16:9, square or a 9:16 reel. The same file plays live in the browser, as a full-window scene, as the hero of a [landing page](https://fournarin.github.io/claymation/pages/landing/) that blends into the page, or as a game.
 
 ## What it is good for
 
