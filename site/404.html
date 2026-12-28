@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>404 — Page not found · claymation</title>
+  <style>
+    @font-face {
+      font-family: Archivo;
+      src: url('/claymation/draw/fonts/archivo.woff2') format('woff2');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      background: radial-gradient(ellipse at 45% 38%, #fff6e5, #f3e7d3 58%, #e6d7be);
+      color: #2b2422;
+      font: 600 18px/1.5 Archivo, system-ui, sans-serif;
+    }
+    main { padding: 2rem 1rem; }
+    .clay {
+      font-size: min(5vw, 19px);
+      width: 12em;
+      height: 4em;
+      margin: 2em auto 1.8em;
+      border-radius: 55% 45% 36% 41% / 76% 72% 28% 24%;
+      background: radial-gradient(ellipse at 35% 10%, #ff7952, #db3f28 60%, #a82d1c);
+      box-shadow: inset 0 -.4em .6em #81241766, .25em .4em .55em #54280c40;
+      transform: rotate(-3deg);
+    }
+    .clay::before, .clay::after {
+      content: '';
+      display: inline-block;
+      width: 2.4em;
+      height: 2.5em;
+      border-radius: 48% 52% 46% 54%;
+      background: radial-gradient(circle at 64% 44%, #2b2422 24%, transparent 26%), #fffdf7;
+      box-shadow: inset -.15em -.2em .25em #d6c7b9, 0 .18em .2em #72221366;
+      transform: translateY(-.7em);
+    }
+    .clay::after { transform: translateY(-1em) rotate(12deg); }
+    h1 { font-size: clamp(1.6rem, 5vw, 2.75rem); line-height: 1.1; letter-spacing: -.04em; }
+    a { display: inline-block; padding: .6em 1.3em; background: #2b2422; color: #fff6e5; border-radius: 2em; }
+    a:hover { background: #553b30; }
+    a:focus-visible { outline: 3px solid #2b2422; outline-offset: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="clay" aria-hidden="true"></div>
+    <h1>404. Someone sat on this page.</h1>
+    <a href="/claymation/">Back to drawing</a>
+  </main>
+</body>
+</html>
