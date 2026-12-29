@@ -1,5 +1,7 @@
 <h1 align="center"><a href="https://fournarin.github.io/claymation/"><img src="gallery/title.webp" width="640" alt="claymation"></a></h1>
 
+<p align="center"><a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.es.md">Español</a></p>
+
 <p align="center"><b>A clay kit for three.js and your coding agent.</b><br>Draw something and it comes alive. Describe a scene and it becomes a film.</p>
 
 <p align="center"><a href="https://news.ycombinator.com/item?id=51090336"><picture><source media="(prefers-color-scheme: dark)" srcset="gallery/number-one-dark.webp"><img src="gallery/number-one-light.webp" width="440" alt="Number one on Hacker News, 28 December 2026"></picture></a><br>Shared by <a href="https://x.com/threejs/status/2137535652090810645">Three.js</a>, on the <a href="https://tympanus.net/codrops/discover/claymation/">Codrops</a> Discover page, and built by <a href="#come-and-help">32 people</a>.</p>
