@@ -84,6 +84,24 @@ test('the splitter announces its range and value, and Home and End move it to th
   assert.match(js, /split = \(pct\) => \{[\s\S]*?setAttribute\('aria-valuenow'/, 'split() keeps aria-valuenow in step, so a drag updates it too');
 });
 
+test('the play and frame buttons show their keyboard shortcuts in their tooltips', () => {
+  const html = read('site/playground/index.html'), js = read('site/playground/playground.js');
+  assert.match(html, /<button[^>]*id="play"[^>]*aria-label="Pause"[^>]*title="Pause \(Space\)"/);
+  assert.match(html, /<button[^>]*id="back"[^>]*aria-label="One frame back"[^>]*title="One frame back \(,\)"/);
+  assert.match(html, /<button[^>]*id="next"[^>]*aria-label="One frame forward"[^>]*title="One frame forward \(\.\)"/);
+  const body = js.match(/function label\(\) \{([\s\S]*?)\n\}/)[1];
+  const btn = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+  const update = (playing) => new Function('playing', '$', body)(playing, () => btn);
+  update(true);
+  assert.equal(btn.textContent, '❚❚');
+  assert.equal(btn.attrs['aria-label'], 'Pause');
+  assert.equal(btn.title, 'Pause (Space)');
+  update(false);
+  assert.equal(btn.textContent, '▶');
+  assert.equal(btn.attrs['aria-label'], 'Play');
+  assert.equal(btn.title, 'Play (Space)');
+});
+
 test('the frame buttons have names, pause first and wrap round the ends', () => {
   const html = read('site/playground/index.html'), js = read('site/playground/playground.js');
   assert.match(html, /<button[^>]*id="back"[^>]*aria-label="One frame back"/);
