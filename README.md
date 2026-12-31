@@ -47,6 +47,8 @@ claymation is a clay kit for three.js, with a skill that teaches your coding age
 
 Good for launch loops, page heroes, greetings, title letters and small games.
 
+Need a starting point? Try these [prompt recipes](docs/prompts.md).
+
 ```bash
 npx skills add fournarin/claymation
 ```
