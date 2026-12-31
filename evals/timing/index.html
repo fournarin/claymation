@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Timing by hand: a comparison</title>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.min.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+    } }
+  </script>
+  <style>
+    body { margin: 0; padding: 24px; background: #f5e9d6; color: #2b2422; font: 16px/1.5 system-ui, sans-serif; }
+    h1 { margin: 0 0 4px; font-size: 24px; } p { margin: 0 0 16px; max-width: 70ch; }
+    .films { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    figure { margin: 0; } canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; background: #e6d6bd; } figcaption { padding-top: 8px; font-weight: 700; } figcaption small { display: block; font-weight: 400; }
+    .strip { display: flex; gap: 1px; margin-top: 6px; } .strip i { flex: 1; height: 10px; background: #2b2422; } .strip i.held { background: #d9a441; } .strip i.now { background: #d1453b; }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; } nav a, button { font: inherit; font-weight: 700; padding: 8px 14px; border: 0; border-radius: 8px; background: #e6d6bd; color: inherit; text-decoration: none; cursor: pointer; } nav a[aria-current] { background: #2b2422; color: #fbf5ea; }
+  </style>
+</head>
+<body>
+  <h1>Which one was moved by hand?</h1>
+  <p id="note" role="status">Rolling the clay…</p>
+  <nav id="nav"><button type="button" id="pause">Pause</button></nav>
+  <div class="films" id="films"></div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { createStage } from '../../skills/claymation/assets/lib/claystage.js';
+    import { handled, holds, watch } from './timing.js';
+
+    const SCENES = ['lily-pond', 'bunny', 'snail-log', 'balloon-hill'], asked = new URLSearchParams(location.search).get('scene'), name = SCENES.includes(asked) ? asked : SCENES[0];
+    const $ = (s) => document.querySelector(s), make = (tag, text = '') => Object.assign(document.createElement(tag), { textContent: text });
+    for (const s of [...SCENES].reverse()) { const a = make('a', s); a.href = `?scene=${s}`; if (s === name) a.setAttribute('aria-current', 'page'); $('#nav').prepend(a); }
+
+    const KINDS = [['Now', 'every pose stands for one frame', false, false], ['Uneven holds', 'quiet poses stand for two or three', true, false], ['Uneven holds and drift', 'and nothing goes back to quite the same spot', true, true]];
+    const films = [];
+    try {
+      const mod = await import(`../../skills/claymation/assets/scenes/${name}.js`);
+      for (const [title, about, held, drift] of KINDS) {
+        const figure = make('figure'), canvas = make('canvas'), words = make('figcaption', title), strip = make('div'); strip.className = 'strip';
+        canvas.width = canvas.height = 640; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `${name}: ${title}`);
+        words.append(make('small', about)); figure.append(canvas, words, strip); $('#films').append(figure);
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+        const renderer = new THREE.WebGLRenderer({ canvas, preserveDrawingBuffer: true }); renderer.setPixelRatio(1); renderer.setSize(640, 640, false);
+        const { scene, hand } = handled(mod), stage = await createStage(scene, { renderer, width: 640, height: 640 }), { moves, picked } = watch(stage);
+        if (drift) hand.picked = picked;
+        const poses = held ? holds(moves) : moves.map((_, f) => f);
+        strip.append(...poses.map((p, f) => { const i = make('i'); if (f && p === poses[f - 1]) i.className = 'held'; return i; }));
+        films.push({ stage, poses, strip });
+      }
+      const { fps, seconds } = films[0].stage.meta, n = films[0].poses.length;
+      // Draws frame f of every film, so that all of them are always at the same moment.
+      const show = (f) => { for (const { stage, poses, strip } of films) { stage.shoot(poses[f % n] / fps); [...strip.children].forEach((i, k) => i.classList.toggle('now', k === f % n)); } };
+      let f = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const label = () => { $('#pause').textContent = playing ? 'Pause' : 'Play'; };
+      $('#pause').onclick = () => { playing = !playing; label(); };
+      label(); show(0); setInterval(() => { if (playing && !document.hidden) show(++f); }, 1000 / fps);
+      window.timing = { show, n, fps, poses: films.map((x) => x.poses), stop() { playing = false; label(); } };
+      $('#note').textContent = `${name}, ${seconds} seconds at ${fps} poses a second. The bar under a film has one mark per frame: yellow means the pose from before is still standing.`;
+    } catch (e) { $('#note').textContent = `Could not load the scene: ${e.message}`; console.error(e); }
+  </script>
+</body>
+</html>
