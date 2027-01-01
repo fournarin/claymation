@@ -2325,7 +2325,7 @@ export function claySet(scene, setOpts = {}) {
   const fill = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   const rim = new THREE.DirectionalLight(0xffffff, 1);
   root.add(key, key.target, fill, rim);
-  const out = { root, key, fill, rim, backdrop: wall, exposure: 1 };
+  const out = { root, key, fill, rim, backdrop: wall, exposure: 1, lamp };
   out.setLight = (name) => {
     const [kc, ki, kd, fs, fg, fi, rc, ri, ex] = LIGHTS[name] || name;
     key.color.set(kc); key.intensity = ki; key.position.set(kd[0], kd[1], kd[2]).multiplyScalar(size / 4);

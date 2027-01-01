@@ -218,6 +218,22 @@ test('the game mounts on the same stage, takes presses on its frame clock and dr
   stage.dispose();
 });
 
+test('the browser stage mounts a sequence and seeks across its shot cut', async () => {
+  const page = fakePage({ reducedMotion: true });
+  const scene = {
+    meta: { fps: 2, loop: true, lens: false },
+    shots: [
+      { frames: 2, build: () => ({ name: 'first' }) },
+      { frames: 2, build: () => ({ name: 'second' }) },
+    ],
+  };
+  const stage = await mount(page, 't=1', scene);
+  assert.equal(stage.live.name, 'second', 'the exact cut frame starts the second shot');
+  stage.shoot(0.5);
+  assert.equal(stage.live.name, 'first');
+  stage.dispose();
+});
+
 test('?demo lets the frog play itself', async () => {
   const page = fakePage();
   const stage = await mount(page, 'demo', '../games/pad-hop/scene.js');
