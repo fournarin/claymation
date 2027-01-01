@@ -1,4 +1,5 @@
-# The site builders and their tests compare generated text byte for byte.
+# Site tests compare generated text byte for byte, and the CLI shebang needs LF.
 *.html text eol=lf
 *.js text eol=lf
 *.md text eol=lf
+*.mjs text eol=lf
