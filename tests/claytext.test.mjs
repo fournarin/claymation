@@ -73,6 +73,18 @@ test('prices can be spelled: $ € £ ¥ are letters of the font, closed, on the
   assert.equal(text('$5', 0xd8453b, { size: 0.5 }).children.length, 2);
 });
 
+test('what a phone types can be spelled: curly quotes, the dashes from short to long, and … as three dots', () => {
+  assert.equal(textShape('IT’S “CLAY” ‘OK’ – — …').letters.map((l) => l.char).join(''), 'IT’S“CLAY”‘OK’–—…');
+  const wide = textShape('-–—', { wobble: 0 }).letters.map((l) => l.bounds[3] - l.bounds[0]);
+  assert.ok(wide[0] < wide[1] && wide[1] < wide[2], `- – — come out longer and longer (${wide})`);
+  // Two slanted marks side by side come closer together than upright ones, and the lumps text() presses in later
+  // join them into one blob unless there is clear air between them, all the way up. The same goes for the three dots.
+  for (const [ch, xs] of [['“', [0]], ['”', [0]], ['…', [-0.16, 0.16]]]) for (let seed = 1; seed <= 8; seed++) {
+    const l = textShape(ch, { wobble: 0, seed }).letters[0];
+    for (const x of xs) for (let y = l.bounds[1]; y <= l.bounds[4]; y += 0.01) assert.ok(l.f(x, y, 0) > 0.01, `${ch} stays apart at x ${x}, y ${y.toFixed(2)}, seed ${seed}`);
+  }
+});
+
 test('letters are laid out left to right, with spaces and lines', () => {
   const s = textShape('AB C\nD', { wobble: 0 });
   const x = Object.fromEntries(s.letters.map((l) => [l.char, l]));
