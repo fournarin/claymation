@@ -50,6 +50,7 @@ Pick the backdrop colour from the subject's world, desaturated: a pale sky blue 
 | `rainy` | cool, soft, low contrast, slightly dim | wet days, grey skies, melancholy scenes. Pair with a blue-grey backdrop |
 | `underwater` | soft blue-green key straight above, dim cool fill, gentle contrast | fish and whale scenes. Pair with a deep blue-green backdrop |
 | `night` | blue moonlight with a strong rim | night scenes. Add warm `PointLight`s in windows or lamps for contrast |
+| `lamplight` | warm lamp from the front left, soft dusk fill, bright enough to read faces | a room in the evening |
 | `candle` | warm, dim, one low light close by with long shadows | bedtime scenes, a birthday cake, anything lit by a flame |
 | `snow` | clean white key, blue in the shadows, bright | snow, ice, winter days. Pair with a pale blue backdrop |
 
@@ -98,9 +99,9 @@ The window is measured at the target. Anything far behind it looks smaller and l
 
 For a tall frame made on purpose (a reel or a story), turn the set so long things run diagonally away from the camera rather than straight across: put everything in one group and rotate it (`world.rotation.y = -0.4`). Let the ends run off the frame. Keep the subject in the upper middle, and leave the empty backdrop above it for captions (snail-log).
 
-### Preview frames for 9:16
+### A 9:16 film for Reels, Shorts and TikTok
 
-Before rendering a full reel, render the opening, middle and end frames with `--size reel --still 0`, `--still` at half the scene length, and `--still end`. Add a fourth frame at the main action if it peaks elsewhere. In every frame, keep the subject and any words away from the top, bottom and right edges, where captions and buttons sit in social apps. Check that the focus band falls on the eyes or the action. If the subject drifts into a margin in only one frame, fix the framing or the movement for that beat rather than shrinking the whole set.
+Give `frame` `safe: true`. On a 9:16 screen the window then lands in the part no app covers (of 1080x1920: 288 to 1248 down, 120 to 888 across), and other shapes are left alone. The window takes half the height, so fill the rest: sky, a cloud or treetops above, and grass, a path or floorboards below, where the caption goes. A `tallDir` a little higher than `dir` (`[0.1, 0.34, 1]`) lays the ground out under the caption. `--check --size reel` says when a button or a caption would cover the face. Look at `--still 0`, the main action and `--still end` at `--size reel`, and set `lens.focus` so the band falls on the eyes there too: with `safe` they sit near 0.6.
 
 ## The lens: `meta.lens`
 

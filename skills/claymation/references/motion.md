@@ -43,8 +43,7 @@ Stop-motion effects are made of things that are replaced or re-posed each frame,
 - **Ripples.** Thin rings of pale, shiny clay, scaled up and hidden after a few frames (lily-pond).
 - **Steam and smoke.** Three to five puffs of white clay rising on a wobbly path, growing and then shrinking away, in staggered phases. Sculpt them once and re-pose them each frame. Slightly transparent, with no cast shadow (breakfast).
 - **Splashes.** A few drops thrown up on an arc, plus rings (pad-hop).
-- **Eye blinks.** Scale the eye's y down to 0.1 for 1 or 2 frames.
-- **Walk cycle.** Feet alternate on four poses (contact, down, passing, up) every 2 frames. The body bobs down on the down pose. Move the root forward in steps, not smoothly.
+- **Blinks, walks and acting.** `kit.person()` and `kit.critter()` have them (`references/characters.md`). For a figure of your own: `kit.blink(t, seconds)`, `kit.act(t, keys)` for poses with wind-up and overshoot, and `kit.rig` with `kit.gait` for legs whose feet stay where they are put down.
 
 ## Simulations and games (`loop: false`)
 

@@ -8,6 +8,7 @@
 //                              [--light golden] [--nolens] [--grain 0] [--ss 2] [--frames] [--workers 4] [--stats]
 //                              [--still end] [--crop x,y,w,h] [--loopcheck] [--clear] [--fast] [--watch]
 //                              [--glb] [--shapes] [--obj] [--at 1.5] [--set] [--scale 0.05]
+//                              [--check]
 //   node render.mjs --serve    [--size hd] [--fast]   (warm JSON-lines stdio renderer for rapid iterative stills)
 //   node render.mjs --version  (or -v; --help or -h prints this)
 //
@@ -24,6 +25,10 @@
 // --workers N spreads looping video frames across N headless processes (auto-enabled on software GL).
 // --loopcheck measures how far the last frame is from the first, against an ordinary step between two frames,
 // and says whether the loop jumps where it wraps.
+// --check measures what first renders nearly always get wrong, and says where and how to fix it: clay that touches
+// nothing, feet that slide, things that pass through each other, a subject that is small, blurred, turned away or lost
+// against the backdrop, an empty frame, a loop that jumps. Writes <out>-check.png with the places boxed. Exits 2 if
+// there is anything to FIX. It does not say whether the picture is good: look at it as well.
 // --clear leaves out the paper behind the scene, so stills, --frames PNGs and WebP are see-through round the clay (MP4 cannot be,
 // and with no floor there are no shadows on it): for a logo or a title over a page of any colour.
 // --fast writes uncompressed lossless PNGs (zlib level 0) for rapid preview iteration.
@@ -75,7 +80,7 @@ if (args.includes('--version') || args.includes('-v')) {
 // Every option render.mjs understands. A misspelled one used to be quietly ignored, so
 // --szie 4k rendered at the normal size and --sill 1 rendered a whole video; now it stops.
 const KNOWN_OPTS = ['help', 'version', 'serve', 'still', 'sheet', 'mp4', 'mp4-fps', 'webp', 'gif', 'gif-width', 'width', 'out', 'size',
-  'seconds', 'fps', 'light', 'nolens', 'grain', 'ss', 'frames', 'workers', 'stats', 'crop', 'loopcheck',
+  'seconds', 'fps', 'light', 'nolens', 'grain', 'ss', 'frames', 'workers', 'stats', 'crop', 'loopcheck', 'check',
   'clear', 'fast', 'watch', 'glb', 'shapes', 'obj', 'at', 'set', 'scale'];
 const editDistance = (a, b) => {
   const row = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -585,7 +590,7 @@ const wantFrames = want('frames');
 const wantMp4 = want('mp4') || mp4FpsRaw != null || !(clear || want('gif') || want('webp') || wantFrames);
 const wantWebp = want('webp') || (clear && !wantFrames);
 const wantGif = want('gif');
-const isVideo = !exporting && !want('stats') && !want('loopcheck') && still == null && sheet == null;
+const isVideo = !exporting && !want('stats') && !want('loopcheck') && !want('check') && still == null && sheet == null;
 const ssGiven = hasOpt('ss');
 const ssRaw = opt('ss', null);
 if (ssGiven) {
@@ -881,6 +886,20 @@ if (opt('stats', false)) {
   if (draws > 400) warn.push('many draw calls: merge small static pieces or clone fewer');
   for (const w of warn) console.log('  ! ' + w);
   exit(0);
+}
+if (want('check')) {
+  const { checkStage } = await import('./check.mjs');
+  const { findings, boxes } = checkStage({ stage, renderer, gl, fps, seconds, buildSeconds });
+  const shot = Buffer.from(shootRaw(0)), line = Math.max(2, Math.round(W / 480));
+  for (const [x0, y0, x1, y1] of boxes) {
+    const X0 = Math.floor(x0 * W), X1 = Math.ceil(x1 * W), Y0 = Math.floor(y0 * H), Y1 = Math.ceil(y1 * H);
+    for (let y = Math.max(0, Y0); y < Math.min(H, Y1); y++) for (let x = Math.max(0, X0); x < Math.min(W, X1); x++) if (x < X0 + line || x >= X1 - line || y < Y0 + line || y >= Y1 - line) { const q = (y * W + x) * 4; shot[q] = 255; shot[q + 1] = 40; shot[q + 2] = 90; }
+  }
+  for (const level of ['FIX', 'LOOK', 'INFO']) for (const f of findings) if (f.level === level) console.log(`${level.padEnd(5)}${f.what}${f.fix ? `\n      -> ${f.fix}` : ''}`);
+  const fixes = findings.filter((f) => f.level === 'FIX').length;
+  if (boxes.length) { fs.writeFileSync(`${out}-check.png`, encodePNG(W, H, shot)); console.log(`places boxed in ${out}-check.png`); }
+  console.log(fixes ? `${fixes} to fix` : 'nothing to fix that can be measured: now look at it');
+  exit(fixes ? 2 : 0);
 }
 if (opt('loopcheck', false)) {
   // Mean change per pixel between two frames, 0..255. A loop closes when its wrap (last frame -> first) is a

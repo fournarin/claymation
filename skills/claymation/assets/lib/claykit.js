@@ -13,6 +13,7 @@
 
 import * as THREE from 'three';
 import { carveWasm } from './claywasm.js';
+import { rig, gait, touch } from './claypose.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // 1. Shapes: signed distance functions. A shape is a function (x, y, z) -> distance, negative inside.
@@ -1754,6 +1755,7 @@ export function eye(radius = 0.08, { white = 0xf7f2e8, pupil = 0x15110e, pupilSi
   const w = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 24), clay(white, { detail: 0.4, prints: 0, boil: 0.001, shine: 0.8 }));
   const p = new THREE.Mesh(new THREE.SphereGeometry(radius * pupilSize, 24, 16), bead(pupil));
   p.position.z = radius * (1 - pupilSize * 0.55);
+  p.userData.eye = true;
   w.castShadow = p.castShadow = true;
   g.add(w, p);
   g.userData.pupil = p;
@@ -1895,10 +1897,13 @@ export function roundedProfile(width, height, roll = Math.min(height, width / 4)
 //            pupil), stripe (the colour of the tabby bands) and ear (the hollow of the ears)
 //   stripes  0 to 1, tabby bands across the back and tail
 // Facing +x, standing on y = 0, nose to rump about 1 unit long: scale the group to size. Returns
-// { group, head, body }: head is a group pivoting at the head's centre, so it can turn and nod, and body is the
-// piece of body, legs and tail. Breathing is kit.squash(body, ...) on a slow sine.
+// { group, head, body, pose, walk, walkAlong, bones }: head is a group pivoting at the head's centre, so it can turn
+// and nod, and body is the piece of body, legs and tail. Breathing is kit.squash(body, ...) on a slow sine. walk(d)
+// puts the paws where they belong after distance d (move the group by the same d), walkAlong(kit.path(...), d) does
+// both, and pose({ wag, tail, neck, blink, feet }) is for everything else.
 export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'thin', eyes = 'open', legs = 0.5, plump = 1,
   colors = {}, stripes = 0, seed = 1, detail = 90, material = {} } = {}) {
+  for (const [what, got, known] of [['pose', pose, ['stand', 'sit', 'loaf', 'curl']], ['ears', ears, ['cat', 'fox', 'round', 'floppy', 'long', 'none']], ['tail', tail, ['thin', 'brush', 'stub', 'none']], ['eyes', eyes, ['open', 'closed', 'none']]]) if (!known.includes(got)) throw new Error(`critter: no ${what} called "${got}". There is ${known.join(', ')}`);
   const C = { coat: 0xd9823b, belly: 0xf3e6d0, points: null, nose: 0x3a2a26, eye: 0x1a120d, ...colors };
   const p = plump;
   // A tube along a smooth path, its radius following a profile over 0..1 (fat-middled for a brush tail).
@@ -1916,7 +1921,8 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
   const tailRad = { thin: (u) => (0.045 - 0.012 * u) * p, brush: (u) => (0.06 + 0.09 * Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.7) * p, stub: () => 0.06 * p }[tail];
   // Soft region edges, so painted patches blend over a few cells instead of following the mesh in steps.
   const W = 0.025, above = (v, t) => THREE.MathUtils.smoothstep(v, t - W, t + W), below = (v, t) => 1 - above(v, t);
-  let parts = [], tailT = null, headAt, headYaw = 0, headPitch = 0, bellyF, sockY = -1, pawAt = null;
+  const flopC = new THREE.Color(C.coat).multiplyScalar(0.55);
+  let parts = [], frame = null, tailT = null, headAt, headYaw = 0, headPitch = 0, bellyF, sockY = -1, pawAt = null;
   if (pose === 'stand') {
     const h = 0.16 + 0.3 * legs, by = h + 0.14 * p;
     parts.push(op.blend(0.14, sd.ellipsoid(0.2, by + 0.02, 0, 0.24 * p, 0.17 * p, 0.15 * p), sd.ellipsoid(-0.2, by, 0, 0.23 * p, 0.165 * p, 0.15 * p)));
@@ -1925,10 +1931,10 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
       parts.push(sd.ellipsoid(x + 0.04, 0.034, z, 0.066, 0.036, 0.05));
     }
     parts.push(sd.capsule([0.3, by + 0.06, 0], [0.4, by + 0.17, 0], 0.09 * p, 0.075));
-    headAt = [0.44, by + 0.2, 0]; headPitch = -0.1;
+    headAt = [0.44, by + 0.2, 0]; headPitch = -0.1; frame = { h, by };
     if (tailRad) tailT = tube(tail === 'brush' ? [[-0.38, by + 0.02, 0], [-0.55, by - 0.08, 0], [-0.68, by - 0.1, 0.02], [-0.82, by - 0.04, 0.03]]
       : tail === 'stub' ? [[-0.38, by + 0.04, 0], [-0.45, by + 0.07, 0]] : [[-0.38, by + 0.04, 0], [-0.52, by + 0.1, 0], [-0.58, by + 0.26, 0.02], [-0.53, by + 0.4, 0.03]], tailRad);
-    bellyF = (x, y, z) => Math.max(below(y, by - 0.08 * p) * above(y, h + 0.03) * below(Math.abs(x), 0.34), above(x, 0.3) * below(y, by + 0.12) * above(y, by - 0.1));
+    bellyF = (x, y, z) => Math.max(below(y, by - 0.08 * p) * above(y, h + 0.03) * below(Math.abs(x), 0.34), 1 - THREE.MathUtils.smoothstep(Math.hypot((x - 0.44) / 0.17, (y - by + 0.01) / 0.17, z / 0.15), 0.8, 1.05));
     sockY = 0.12;
   } else if (pose === 'loaf') {
     parts.push(op.blend(0.12, sd.ellipsoid(-0.04, 0.19 * p, 0, 0.34 * p, 0.19 * p, 0.2 * p), sd.ellipsoid(0.18, 0.2 * p, 0, 0.19 * p, 0.18 * p, 0.18 * p)));
@@ -1991,12 +1997,14 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
     // The tips lean out. Leaning in, the outer edge of the base would stick out of the head.
     if (ears === 'cat') return op.move(op.rotateX(sd.cone(0, 0, 0, 0.06, 0.012, 0.13), side * 0.35), -0.015, 0.07, z);
     if (ears === 'fox') return op.move(op.rotateX(sd.cone(0, 0, 0, 0.07, 0.012, 0.17), side * 0.3), -0.02, 0.065, z);
+    if (ears === 'long') return op.move(op.rotateX(op.rotateZ(op.blend(0.02, sd.capsule([0, 0, 0], [0, 0.17, 0], 0.03, 0.038), sd.capsule([0, 0.17, 0], [0, 0.25, 0], 0.038, 0.014)), 0.18), side * 0.2), -0.03, 0.085, side * 0.052);
     if (ears === 'round') return sd.ellipsoid(-0.03, 0.1, side * 0.085, 0.025, 0.055, 0.055);
-    if (ears === 'floppy') return op.move(op.rotateX(sd.ellipsoid(0, -0.06, 0, 0.055, 0.1, 0.025), side * 0.25), -0.02, 0.04, side * 0.12);
+    if (ears === 'floppy') return op.move(op.rotateX(op.union(sd.ellipsoid(0, -0.075, 0, 0.058, 0.095, 0.03), sd.capsule([0, 0, 0], [0, -0.05, 0], 0.036, 0.036)), side * -0.28), -0.02, 0.075, side * 0.118);
     return null;
   };
-  for (const s of [-1, 1]) { const e = ear(s); if (e) hp.push(e); }
-  let headF = op.blend(0.03, ...hp);
+  const flop = ears === 'floppy' ? op.union(ear(-1), ear(1)) : null;      // a dog's ears are flaps laid on the head, a shade darker
+  if (!flop) for (const s of [-1, 1]) { const e = ear(s); if (e) hp.push(e); }
+  let headF = op.blend(0.03, ...hp); if (flop) headF = op.blend(0.008, headF, flop);
   const lids = eyes === 'closed' ? op.union(...[-1, 1].map((s) => sd.coil([[0.085, 0.032, s * 0.04], [0.1, 0.022, s * 0.06], [0.095, 0.03, s * 0.085]], 0.008))) : null;
   if (lids) headF = op.carve(0.006, headF, lids);
   // The mouth is a shallow groove, darkened by the paint: cut thinner than a few cells it came out torn.
@@ -2008,6 +2016,7 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
     tmp.lerp(belly, 0.95 * Math.max(below(y, -0.035), above(x, 0.07) * below(y, muzzle >= 0.5 ? -0.01 : 0)));
     if (inner && y > 0.095) tmp.lerp(inner, soft((n.x - 0.45) / 0.3) * soft((y - 0.095) / 0.02) * soft((0.19 - y) / 0.02));        // the hollow of the ear
     if (pts && y > 0.15) tmp.lerp(pts, soft((y - 0.15) / 0.04));
+    if (flop) tmp.lerp(inner ?? pts ?? flopC, 1 - soft((flop(x, y, z) - 0.004) / 0.008));
     tmp.multiplyScalar(1 - 0.5 * (1 - THREE.MathUtils.smoothstep(lips(x, y, z), 0.001, 0.009)));
     if (lids) tmp.multiplyScalar(1 - 0.45 * (1 - THREE.MathUtils.smoothstep(lids(x, y, z), 0.004, 0.016)));   // the crease of a shut eye, darkened along its line
     return tmp;
@@ -2015,14 +2024,89 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
   const head = new THREE.Group();
   head.add(piece(headF, [-0.16, -0.14, -0.2, 0.12 + ml + 0.05, 0.3, 0.2], C.coat, { seed: seed + 1, lumps: 0.5, dents: 1, detail: detail * 1.6, floor: null, material: { scale: 6, prints: 0.6, ...material }, paint: headPaint }));
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.022 + 0.006 * muzzle, 16, 12), bead(C.nose)); nose.position.set(0.05 + ml + 0.035, -0.04 + 0.005 * muzzle, 0); nose.scale.set(0.8, 0.8, 1.2); head.add(nose);
-  if (eyes === 'open') for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.026, 18, 14), bead(C.eye)); e.position.set(0.085, 0.03, s * 0.062); e.castShadow = true; head.add(e);
+  if (eyes === 'open') for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.026, 18, 14), bead(C.eye)); e.position.set(0.085, 0.03, s * 0.062); e.castShadow = true; e.userData.eye = true; head.add(e);
     if (C.iris != null) {                                  // a coloured eye: the bead is the iris, with a pupil pressed on the front of it
       e.material = bead(C.iris); const q = new THREE.Mesh(e.geometry, bead(C.eye)); q.scale.set(0.35, 0.68, 0.42); q.position.set(0.0195, 0.001, s * 0.006); e.add(q);
     } }
   head.position.set(...headAt); head.rotation.set(0, headYaw, headPitch, 'YXZ');
   head.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-  const group = new THREE.Group(); group.add(body, head);
-  return { group, head, body };
+  const group = new THREE.Group(); group.name = 'critter'; group.userData.figure = true; group.add(body, head);
+  const seeing = head.children.filter((m) => m !== nose && m.geometry?.type === 'SphereGeometry');
+  const bodyMat = () => clay(0xffffff, { offset: seed * 1.37, scale: 6, prints: 0.7, ...material, vertexColors: true, rest: true });
+  return { group, head, body, ...moving({ group, head, body, headAt, tailT, frame, plump: p, seeing, bodyMat }) };
+}
+
+// What moves an animal: bones under the clay, made the first time it is asked to move, so one that lies still costs
+// nothing more. walk(d) is for a standing animal; pose() wags the tail of any, and blinks.
+const GAITS = {
+  walk: { cycle: 1.5, down: 0.66, lift: 0.17, off: { BL: 0, FL: 0.25, BR: 0.5, FR: 0.75 }, bob: 0.012, pitch: 0 },
+  trot: { cycle: 2.1, down: 0.5, lift: 0.24, off: { BL: 0, FR: 0.02, BR: 0.5, FL: 0.52 }, bob: 0.03, pitch: 0.015 },
+  run: { cycle: 3.6, down: 0.3, lift: 0.34, off: { BL: 0, BR: 0.1, FL: 0.5, FR: 0.6 }, bob: 0.03, pitch: 0.13 },
+};
+function moving({ group, head, body, headAt, tailT, frame, plump: p, seeing, bodyMat }) {
+  let R = null; const feet = {}, E = new THREE.Euler(), Q = new THREE.Quaternion();
+  const bones = () => {
+    if (R) return R;
+    const y = frame?.by ?? headAt[1] * 0.6, spec = { rump: { at: [-0.2, y, 0], flesh: [[[-0.25, y, 0], [-0.08, y, 0], 0.15 * p]] }, chest: { at: [0.02, y, 0], parent: 'rump', flesh: [[[0.1, y + 0.02, 0], [0.26, y + 0.02, 0], 0.15 * p]] }, neck: { at: [0.3, y + 0.06, 0], parent: 'chest', flesh: frame ? [[[0.34, y + 0.1, 0], [0.4, y + 0.17, 0], 0.08 * p]] : [] } };
+    if (!frame) { spec.rump = { at: [0, 0, 0], flesh: [[[-0.2, 0.15, 0], [0.25, 0.15, 0], 0.2 * p]] }; spec.chest = { at: [0.02, y, 0], parent: 'rump' }; }
+    if (frame) for (const [n, x, z] of [['FL', 0.22, -0.085], ['FR', 0.22, 0.085], ['BL', -0.21, -0.085], ['BR', -0.21, 0.085]]) {
+      const top = y - 0.03, mid = frame.h * 0.52, front = n[0] === 'F';
+      spec[n] = { at: [x, top, z * p], parent: front ? 'chest' : 'rump', flesh: [[[x, top - 0.1, z * p], [x + 0.005, mid, z], 0.056]] };
+      spec[n + '2'] = { at: [x + 0.005, mid, z], parent: n, flesh: [[[x + 0.005, mid, z], [x + 0.01, 0.07, z], 0.05]] };
+      spec[n + '3'] = { at: [x + 0.01, 0.06, z], parent: n + '2', flesh: [[[x + 0.01, 0.034, z], [x + 0.06, 0.034, z], 0.042]] };
+      feet[n] = [x + 0.01, 0.06, z];
+    }
+    if (tailT) for (let k = 0; k < 3; k++) spec['tail' + k] = { at: tailT.at(k / 3), parent: k ? 'tail' + (k - 1) : 'rump', flesh: [[tailT.at(k / 3 + 0.04), tailT.at((k + 0.5) / 3), 0.05], [tailT.at((k + 0.5) / 3), tailT.at((k + 1) / 3), 0.05]] };
+    body.material.dispose(); body.material = bodyMat();
+    R = rig(group, spec, [body], { soft: 0.07, even: 6 });
+    R.bones.neck.add(head); head.position.set(headAt[0] - spec.neck.at[0], headAt[1] - spec.neck.at[1], headAt[2]);
+    return R;
+  };
+  // All lengths are the animal's own (about 1 long). feet: { FL: [x, y, z] } moves a paw from where it rests: front or
+  // back, left or right. pitch tips the chest up, wag swings the tail (-1 to 1), tail lifts it, blink shuts the eyes.
+  function pose({ x = 0, y = 0, pitch = 0, bend = 0, roll = 0, turn = 0, wag = 0, tail = 0, neck = 0, blink = false, feet: F = {}, paws = {}, yaws = {} } = {}) {
+    const r = bones(), b = r.bones; r.reset();
+    const u = touch({ x, y, pitch, bend, roll, turn, tail, neck }, 3);       // never quite where it was meant to be
+    neck += 0.018 * u[0]; turn += 0.01 * u[1]; roll += 0.006 * u[2];
+    b.rump.position.x += x; b.rump.position.y += y; b.rump.quaternion.setFromEuler(E.set(roll, 0, pitch)); b.chest.quaternion.setFromEuler(E.set(0, turn, bend)); b.neck.quaternion.setFromEuler(E.set(0, 0, neck - (pitch + bend) * 0.7));
+    for (const n of Object.keys(feet)) {
+      const at = feet[n], f = F[n] ?? [0, 0, 0], to = [at[0] + f[0], at[1] + f[1], at[2] + f[2]];
+      r.limb(n, n + '2', at, to, n[0] === 'F' ? [-1, 0, 0] : [1, 0, 0]);          // elbows bend back, the knees of the hind legs forward
+      r.face(n + '3', Q.setFromEuler(E.set(0, yaws[n] ?? 0, -(paws[n] ?? 0))).clone());
+    }
+    if (tailT) for (let k = 0; k < 3; k++) b['tail' + k].quaternion.setFromEuler(E.set(frame ? 0 : wag * 0.12, wag * (frame ? 0.34 : 0.16), -tail * 0.3));
+    for (const e of seeing) e.scale.y = blink ? 0.12 : 1;
+    r.update();
+  }
+  // d is how far it has come, in scene units; move the group by the same and no paw slides. gait is 'walk', 'trot' or
+  // 'run'. end is the length of the walk, where it comes to a stand. Anything pose() takes can be added.
+  function walk(d, { gait: kind = 'walk', stride = 1, end = Infinity, start = 0, ...extra } = {}, place = null) {
+    if (!frame) throw new Error("critter: only an animal made with pose: 'stand' can walk");
+    const G = GAITS[kind]; if (!G) throw new Error(`critter: no gait called "${kind}". There is ${Object.keys(GAITS).join(', ')}`);
+    bones();
+    const k = 1 / group.scale.y, D = d * k, L = end * k, S = start * k, h = frame.h, going = L - S, want = G.cycle * h * stride;
+    const cycle = Number.isFinite(going) ? going / Math.max(1, Math.round(going / want)) : want, still = D <= S || D >= L ? 0 : Math.min(1, (D - S) / (cycle * 0.3), (L - D) / (cycle * 0.3)), ph = ((D - S) / cycle) * Math.PI * 2;
+    const F = {}, paws = {}, yaws = {};
+    for (const n of Object.keys(feet)) {
+      const g = gait(D, { cycle, off: G.off[n], down: G.down, start: S, end: L }), lift = g.lift * G.lift * h;
+      if (place) { const [x, z, yaw] = place(g.at / k, feet[n]); F[n] = [x - feet[n][0], lift, z - feet[n][2]]; yaws[n] = yaw; } else F[n] = [g.at - D, lift, 0];
+      paws[n] = g.lift > 0 ? g.lift * 0.9 * (1 - 1.3 * g.u) : 0;
+    }
+    const two = Math.cos(ph * 2 + 0.6);
+    pose({ ...extra, y: (extra.y ?? 0) - (kind === 'run' ? 0.05 : 0.03) * still + G.bob * two * still * (kind === 'run' ? 0 : 1) + (kind === 'run' ? 0.05 * Math.max(0, Math.sin(ph + 2.6)) * still : 0), pitch: (extra.pitch ?? 0) + G.pitch * Math.sin(ph + 0.6) * still, bend: (extra.bend ?? 0) + (kind === 'run' ? -0.12 * Math.sin(ph) * still : 0),
+      roll: (extra.roll ?? 0) + (kind === 'walk' ? 0.03 * Math.sin(ph) * still : 0), neck: (extra.neck ?? 0) + 0.05 * two * still, wag: extra.wag ?? Math.sin(ph) * 0.35 * still, feet: F, paws, yaws });
+  }
+  // Walk along a kit.path(): puts the animal at distance d along it, facing the way it goes.
+  function walkAlong(way, d, opts = {}) {
+    const end = opts.end ?? (way.closed ? Infinity : way.length), at = Math.min(end, Math.max(opts.start ?? 0, d)), here = way.at(at), yaw = Math.atan2(-here.dir[1], here.dir[0]), k = group.scale.y;
+    group.position.x = here.x; group.position.z = here.z; group.rotation.y = yaw;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    walk(at, { ...opts, end }, (along, [fx, , fz]) => {
+      const q = way.at(along), a = Math.atan2(-q.dir[1], q.dir[0]), X = q.x + (Math.cos(a) * fx + Math.sin(a) * fz) * k - here.x, Z = q.z + (-Math.sin(a) * fx + Math.cos(a) * fz) * k - here.z;
+      return [(X * c - Z * s) / k, (X * s + Z * c) / k, a - yaw];
+    });
+  }
+  return { pose, walk, walkAlong, get bones() { return bones().bones; } };
 }
 
 // The same water as sea(), evaluated on a fixed grid. Pack the static noise of the six neighbours once.
@@ -2282,6 +2366,7 @@ export const LIGHTS = {
   rainy: [0xc7d3df, 1.7, [-1.6, 5.2, 2.0], 0xa9bcca, 0x7e8a84, 1.5, 0xcfe0ee, 0.7, 0.94],
   underwater: [0xbff0e4, 2.4, [0, 5.0, 0], 0xcdeef0, 0x6f9ea6, 1.2, 0xc4ecf4, 0.8, 1.05],
   night: [0xa8c4ff, 1.1, [3.0, 4.0, -1.5], 0x3a4a78, 0x2a2230, 0.7, 0x9fb8ff, 1.6, 1.1],
+  lamplight: [0xffd2a0, 2.3, [-2.6, 3.0, 2.6], 0x8f8fb4, 0x8a5a3e, 0.85, 0xffc890, 0.8, 1.02],
   candle: [0xffbe84, 2.8, [-3.2, 1.4, 1.2], 0x4a4660, 0x40281c, 0.25, 0xffb070, 0.6, 1.0],
   snow: [0xfffdfa, 3.0, [-2.6, 3.4, 2.6], 0xdce9ff, 0x9db8e6, 1.2, 0xe8f1ff, 1.1, 1.05],
 };
@@ -2412,10 +2497,12 @@ export function hop(t, dur = 0.8, height = 0.5) {
 // around it, a little lower, rather than the whole wide set shrunk into a strip with floor above and below.
 //   kit.frame(camera, aspect, { target: [0, 0.3, 0], dir: [0, 0.45, 1], width: 6, height: 3.2,
 //                               tallDir: [0, 0.8, 1], tallTarget: [0, 0.2, 0.3], tallWidth: 2.6, tallHeight: 4 })
+// For Reels, Shorts and TikTok give safe: true. On a 9:16 screen the window then goes in the part that no app covers
+// with its buttons and captions (of 1080x1920: 120 to 888 across, 288 to 1248 down). Fill the rest with set.
 // The window is measured at the target, so things far behind it look smaller and leave room at the sides:
 // put something there, or give a narrower width. It returns the camera's distance from the target.
 export function frame(camera, aspect, { target = [0, 0, 0], dir = [0, 0.5, 1], tallDir = null, width = 4, height = 3, fov = 30, tallFov = 40,
-  tallTarget = null, tallWidth = null, tallHeight = null } = {}) {
+  tallTarget = null, tallWidth = null, tallHeight = null, safe = false } = {}) {
   const tall = aspect < 1;
   if (tall) {
     if (tallDir) dir = tallDir;
@@ -2426,8 +2513,12 @@ export function frame(camera, aspect, { target = [0, 0, 0], dir = [0, 0.5, 1], t
   camera.fov = tall ? tallFov : fov;
   camera.aspect = aspect;
   const v = Math.tan((camera.fov * Math.PI) / 360);
-  const dist = Math.max(height / 2 / v, width / 2 / (v * aspect));
+  const clear = safe && aspect < 0.65, dist = Math.max(height / 2 / v / (clear ? 0.5 : 1), width / 2 / (v * aspect) / (clear ? 0.711 : 1));
   const d = new THREE.Vector3(...dir).normalize();
+  if (clear) {                                            // slide the camera so that the target lands in the middle of it
+    const right = new THREE.Vector3(0, 1, 0).cross(d).normalize(), up = d.clone().cross(right);
+    target = new THREE.Vector3(...target).addScaledVector(up, -0.2 * dist * v).addScaledVector(right, 0.067 * dist * v * aspect).toArray();
+  }
   camera.position.set(target[0] + d.x * dist, target[1] + d.y * dist, target[2] + d.z * dist);
   camera.lookAt(target[0], target[1], target[2]);
   camera.updateProjectionMatrix();
