@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -17,7 +17,7 @@ const entries = () => Object.entries(pkg.exports).flatMap(([sub, target]) => (!s
 
 test('every export points at a file that is in the package, with types beside it', () => {
   // A list of packages up to npm 11, and an object with a package under each name from npm 12 on.
-  const [pack] = Object.values(JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: root, encoding: 'utf8' }))), packed = pack.files.map((f) => f.path);
+  const [pack] = Object.values(JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: root, encoding: 'utf8' }))), packed = pack.files.map((f) => f.path);
   for (const [sub, target] of entries()) {
     if (sub === './package.json') continue;
     for (const file of [target.default, target.types]) {

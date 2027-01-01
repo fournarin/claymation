@@ -1,0 +1,4 @@
+# The site builders and their tests compare generated text byte for byte.
+*.html text eol=lf
+*.js text eol=lf
+*.md text eol=lf
