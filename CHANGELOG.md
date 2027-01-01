@@ -22,6 +22,7 @@
 - Ways to support the work: a star, or a sponsorship. `npm fund` shows it too.
 
 ### Added
+- The creatures can fall asleep: `life.play('sleep')`, and they nod off by themselves when left alone. By lschiaffino (#402).
 - `doodle().add()` and the drawings in `claymation/doodle` take `paint`: a sheet of up to 8 clays laid over a shape. `packPaint()` makes one short enough for a link.
 
 ### Fixed

@@ -36,7 +36,7 @@ export const PEOPLE = {
   StarAtNyte: { color: 0x7b3f78, ears: 'cat', does: 'model', thing: 0x3f9be0, did: 'Make clay from a picture, by measuring it, and thick or thin lines for your drawings', pr: [161, 175] },
   '73anthonyL': { color: 0xff7d68, ears: 'round', does: 'tip', thing: 0x343a55, did: 'The playground buttons name their keyboard shortcuts', pr: [162] },
   pkray2012: { color: 0xd9a868, ears: 'frog', does: 'help', thing: 0xdf3b2c, did: 'The command line answers --version and -h', pr: [164] },
-  lschiaffino: { color: 0x8c2f3e, ears: 'none', does: 'snow', thing: 0x2f6fc4, did: 'A snow light, so white clay stays white, and a frog for "Draw one for me"', pr: [170, 301] },
+  lschiaffino: { color: 0x8c2f3e, ears: 'none', does: 'snow', thing: 0x2f6fc4, did: 'A snow light, so white clay stays white, a frog for "Draw one for me", and the nap', pr: [170, 301, 402] },
   'Dev-priyaa': { color: 0xffb3c9, ears: 'cat', does: 'save', thing: 0x3657a8, did: '"Keep it" works with storage blocked', pr: [176] },
   wrvnnull: { color: 0x7d9a86, ears: 'round', does: 'undo', thing: 0xf7b92b, did: 'The Undo button says how to undo from the keyboard', pr: [193] },
   AtharvVhanalkar: { color: 0x48557d, ears: 'none', does: 'whale', thing: 0x3f9be0, did: 'A whale, a penguin, a butterfly and a crab for "Draw one for me"', pr: [196, 200, 281, 282] },
