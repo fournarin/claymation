@@ -102,6 +102,26 @@ And in Svelte:
 
 Again, the scene is read on mount; wrap it in `{#key scene}` to swap scenes.
 
+In Next.js, with the App Router, save this as app/clay.js:
+
+'use client';
+
+import { useEffect, useRef } from 'react';
+import { mountStage } from 'claymation/mount';
+import * as island from 'claymation/scenes/balloon-hill.js';
+
+export default function Clay() {
+  const box = useRef(null);
+  useEffect(() => {
+    const canvas = box.current.appendChild(document.createElement('canvas'));
+    canvas.style.cssText = 'display: block; width: 100%; height: 100%';
+    const stage = mountStage({ scene: island, canvas, clear: true });
+    return () => { canvas.remove(); stage.then((s) => s.dispose()); };
+  }, []);
+  return <div ref={box} style={{ aspectRatio: '16 / 9' }} />;
+}
+Then put <Clay /> on any page, with import Clay from './clay'; in app/page.js. 'use client' lets the component use the browser, and the effect runs only there, so nothing is sculpted on the server. Import the scene in this file: a server page can't hand it over as a prop.
+
 The pieces are there on their own too, for a three.js app of your own: `piece()`, `clay()`, `claySet()` and the rest from `claymation/kit`, the lens from `claymation/post`, and `createStage()` from `claymation/stage`. Types are included (add `@types/three@0.162` for three's own).
 
 ## Drawings that come alive
