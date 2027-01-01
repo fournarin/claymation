@@ -83,7 +83,7 @@ export function build({ THREE, kit, scene, camera, aspect, headless }) {
 **People, animals and places come first.** Read `references/characters.md` for any scene with somebody in it:
 
 - People are `kit.person({ hair, top, hat, face, ... })`. They `act()` through named poses and moods, `walkAlong()` a path without sliding, look at things, talk, sit and hold. Never build a person from blobs.
-- Four-legged animals are `kit.critter()`, which also walks, trots and runs. Never a loaf with a face blended on.
+- An animal on all fours is `kit.critter()`, which walks, trots and runs. One that uses its hands is `kit.person({ animal: 'fox' })`, which acts like a person. Never a loaf with a face blended on.
 - Places are `kit.ground()`, `hill`, `tree`, `house`, `room`, `sofa`, `table`, `scatter` and so on. Build what only this story has yourself, and spend your time there.
 
 Read `references/shapes.md` before modelling anything else. The short version:
@@ -109,6 +109,7 @@ node scripts/render.mjs path/to/scene.js --still 1.5 --out out/name   # no displ
 node scripts/render.mjs path/to/scene.js --still 1.5 --fast --watch   # warm re-render on save with fast lossless PNG
 node scripts/render.mjs --serve --size hd --fast                      # persistent JSON-lines stdio renderer: send {scene,still,out,...}, get {ok,file,ms,...}
 node scripts/render.mjs path/to/scene.js --sheet 6 --out out/name     # 6 poses across the loop
+node scripts/render.mjs path/to/scene.js --mp4 --draft --out out/d     # the timing, small and rough, three times as fast
 node scripts/render.mjs path/to/scene.js --still 1.5 --crop 600,200,320,180 --ss 4 --out out/zoom  # a box, drawn 4x
 node scripts/render.mjs path/to/scene.js --loopcheck                  # does the last frame lead into the first?
 node scripts/render.mjs path/to/scene.js --clear --webp               # no paper behind it: a title or logo for a page

@@ -8,7 +8,7 @@
 //                              [--light golden] [--nolens] [--grain 0] [--ss 2] [--frames] [--workers 4] [--stats]
 //                              [--still end] [--crop x,y,w,h] [--loopcheck] [--clear] [--fast] [--watch]
 //                              [--glb] [--shapes] [--obj] [--at 1.5] [--set] [--scale 0.05]
-//                              [--check]
+//                              [--check] [--draft]
 //   node render.mjs --serve    [--size hd] [--fast]   (warm JSON-lines stdio renderer for rapid iterative stills)
 //   node render.mjs --version  (or -v; --help or -h prints this)
 //
@@ -36,6 +36,8 @@
 // --serve runs a persistent JSON-lines stdio renderer: send one JSON object per line on stdin with
 //   { scene, out?, still?, size?, fast?, clear?, nolens?, light?, grain?, fps?, seconds?, ss?, reload?, nocache? }
 //   and receive { ok: true, file, width, height, ms, buildMs, shootMs, readMs, pngMs } or { ok: false, error }.
+// --draft is for judging movement: the same poses at the same times, small (360 on the short side) and roughly sculpted,
+// in about a third of the time. Use it with --mp4 or --sheet until the acting is right, then render once without it.
 // --stats lists the pieces that cost most to sculpt and to draw, so you know which to make cheaper.
 //
 // --glb writes a binary glTF with the camera and the loop as stop-motion keyframes (or one pose with --at);
@@ -81,7 +83,7 @@ if (args.includes('--version') || args.includes('-v')) {
 // --szie 4k rendered at the normal size and --sill 1 rendered a whole video; now it stops.
 const KNOWN_OPTS = ['help', 'version', 'serve', 'still', 'sheet', 'mp4', 'mp4-fps', 'webp', 'gif', 'gif-width', 'width', 'out', 'size',
   'seconds', 'fps', 'light', 'nolens', 'grain', 'ss', 'frames', 'workers', 'stats', 'crop', 'loopcheck', 'check',
-  'clear', 'fast', 'watch', 'glb', 'shapes', 'obj', 'at', 'set', 'scale'];
+  'clear', 'fast', 'draft', 'watch', 'glb', 'shapes', 'obj', 'at', 'set', 'scale'];
 const editDistance = (a, b) => {
   const row = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
@@ -512,7 +514,11 @@ if (serveMode) {
 const mod = await import(pathToFileURL(scenePath).href);
 const base = { ...DEFAULT_META, ...(mod.meta || {}) };
 const sizeArg = opt('size', null);
-const [W, H] = sizeArg ? parseSize(sizeArg) : parseSize(base.size);
+const draft = hasOpt('draft') && !process.argv.includes('--check');
+let [W, H] = sizeArg ? parseSize(sizeArg) : parseSize(base.size);
+if (!draft && !sizeArg && hasOpt('mp4') && hasOpt('width') && !hasOpt('gif') && !hasOpt('webp')) { const k = Number(opt('width')) / W; if (k > 0) [W, H] = [W, H].map((n) => 2 * Math.round((n * k) / 2)); }
+if (draft && !sizeArg) { const k = 360 / Math.min(W, H); if (k < 1) [W, H] = [W, H].map((n) => 2 * Math.round((n * k) / 2)); }
+if (draft) globalThis.CLAY_DRAFT = 0.5;              // half the sculpting detail and a smaller shadow map: see claykit.js
 if (!(Number.isInteger(W) && Number.isInteger(H) && W > 0 && H > 0)) { console.error(`Unknown --size ${sizeArg}. Use ${Object.keys(SIZES).join(', ')} or WxH.`); process.exit(1); }
 const overrides = {};
 const fpsRaw = opt('fps', null);

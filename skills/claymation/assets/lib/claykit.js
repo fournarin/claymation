@@ -1012,6 +1012,7 @@ function finishGeometry(posArr, nrmArr, colArr, idxArr, bounds, cell, started) {
 
 function carve(f0, bounds, { detail = 48, maxSamples = 3e6, ao = 1, aoReach = 0.25, floor = null } = {}) {
   const started = performance.now();
+  detail *= globalThis.CLAY_DRAFT ?? 1;             // render.mjs --draft
   const [b0, b1, b2, b3, b4, b5] = bounds;
   const vol = (b3 - b0) * (b4 - b1) * (b5 - b2);
   const cell = Math.max(1 / detail, Math.cbrt(vol / maxSamples));
@@ -2403,7 +2404,7 @@ export function claySet(scene, setOpts = {}) {
   key.castShadow = true;
   const ss = shadowSize ?? size * 0.7;
   Object.assign(key.shadow.camera, { left: -ss, right: ss, top: ss, bottom: -ss, near: 0.1, far: size * 6 });
-  key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
+  key.shadow.mapSize.setScalar(globalThis.CLAY_DRAFT ? 1024 : 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
   // lampSize: how wide the key lamp is for its distance. 0 keeps one softness everywhere and is quicker to draw; 0.1 is a softbox.
   lamp.value.set(lampSize * 1.6, (lampSize * 1.6) / (2 * ss));     // the depth range below is 3.2 ss
   if (lampSize > 0) Object.assign(key.shadow, { normalBias: 0.004, bias: -0.0006 });

@@ -21,15 +21,18 @@ ana.act(t, [[0, 'stand'], [0.8, 'wave'], [2.4, { ...kit.POSES.akimbo, mood: 'pro
 | `bottom`, `shoes`, `apron`, `scarf`, `glasses` | `{ color }`, then colours (`glasses: true` is white) |
 | `build`, `legs`, `headSize` | thin 0.8 to stout 1.5, short 0.55 to long 1.5, about 1. A child: `legs: 0.65, headSize: 1.15` |
 | `skin`, `eyes`, `cheeks` | a colour, `{ size, iris }`, `false` for no blush |
+| `animal` | `cat` `dog` `fox` `raccoon` `bear` `mouse` `rabbit` `pig`, with `coat`, `belly`, `points` (see "Animals that act like people") |
 
-What you leave out (`face`, `nose`, `build`, `legs`) differs by `seed`. In a film with several people, choose them on purpose.
+What you leave out (`face`, `nose`, `build`, `legs`, the colours of the clothes) differs by `seed`. In a film with several people, choose them on purpose.
+
+This is where a character starts, not where it ends. Give each one thing nobody else has, made for this story: a tool belt, a letter bag, a bandage on the nose, one odd sock. `piece()` it and add it to a bone: `ana.bones.chest.add(bag)` (also `hips`, `neck`, `handL`, `handR`), or `ana.head.add(...)`.
 
 ### Acting
 
 `act(t, keys, { loop, with })` goes from pose to pose the way an animator does: hold, a small wind-up, a quick move, a little too far, settle. A key is `[time, pose]` or `[time, pose, { move: 0.33, snap: 1 }]`; `snap: 0` with a longer `move` is soft and slow. A pose is a name, an object, or a function of the seconds since its time, for something that goes on (a knock, a nod). Give `loop: meta.seconds` when the film loops. Hold each pose 0.5 s or more: three or four strong poses in 4 seconds is plenty.
 
-- **Names** (`kit.POSES`): `stand` `wave` `cheer` `akimbo` `point` `think` `shrug` `bow` `scared` `clap` `dance` `jump` `nod` `no` `carry` `crouch` `sleep` `facepalm`. Build on one: `{ ...kit.POSES.point, mood: 'angry' }`. Some are functions: `(s) => ({ ...kit.POSES.wave(s), mood: 'sad' })`.
-- **Moods**: `neutral` `happy` `joy` `sad` `angry` `surprised` `scared` `sleepy` `asleep` `proud` `sly` `thinking`. Or set the parts: `mouth` (`flat` `smile` `grin` `frown` `oh` `oo` `ah` `ee` `wobble`), `lids` 0 to 1, `brows: [up, inner end up]`.
+- **Names** (`kit.POSES`): `stand` `wave` `cheer` `akimbo` `point` `think` `shrug` `bow` `scared` `clap` `dance` `jump` `nod` `no` `carry` `crouch` `sleep` `facepalm` `laugh` `sneeze` (winds up for half a second, then goes). Build on one: `{ ...kit.POSES.point, mood: 'angry' }`. Some are functions: `(s) => ({ ...kit.POSES.wave(s), mood: 'sad' })`.
+- **Moods**: `neutral` `happy` `joy` `sad` `angry` `surprised` `scared` `sleepy` `asleep` `proud` `sly` `thinking`, `laugh` and `content` (eyes shut with joy), `ouch` (eyes screwed up). Or set the parts: `mouth` (`flat` `smile` `smirk` `grin` `laugh` `frown` `oh` `oo` `ah` `ee` `wobble`), `eyes` (`open` `shut` `happy` `squeeze`), `lids` 0 to 1, `brows: [up, inner end up]`.
 - **Body**: `handL` and `handR` are `[out, up from the shoulders, forward]`, at most about 0.33 away; `footL`/`footR`, `hips: [x, y, z]`, `lean`, `sway`, `twist`, `nod`, `turn`, `tilt`, `shrug`, `lift`. `gripL`/`gripR`: `relaxed` `open` `fist` `point`; `palmL` and `fingersL` are directions. L is the figure's own left.
 - **Looking**: `gaze: [x, y, z]` turns the eyes to a point in the world. `look: [side, up]`, -1 to 1, turns them by hand. Look first, then move: a glance one beat before the action tells the audience what is coming.
 - **Touching**: `touchL`/`touchR: [x, y, z]` puts the hand on a point in the world (a door, a friend's shoulder).
@@ -49,7 +52,11 @@ ana.walkAlong(way, Math.min(1, t / 2.5) * way.length, { mood: 'happy' });   // m
 
 Distance drives the feet, so they never slide. About 0.9 units a second is a stroll. `run: true` runs. Hands given in the options (`handL`) carry something while the legs walk. Once it has arrived, `act()` with keys that start at the time it arrives; change `group.rotation.y` a little per frame to turn round. To walk on the spot, `walk(d)` and roll the set by `d`.
 
-## Animals: `kit.critter(opts)`
+## Animals that act like people
+
+`kit.person({ animal: 'raccoon', scarf: 0xe2b33c })` is an animal on two legs with everything a person has: poses, moods, `act`, `walkAlong`, `hold`, hats and clothes (`top: { color }` dresses it, otherwise it wears its fur). Use it when the animal does something with its hands: cooks, steals a pie, reads. `wag` in a pose swings the tail.
+
+## Animals on four legs: `kit.critter(opts)`
 
 `pose`: `stand` `sit` `loaf` `curl`. `ears`: `cat` `fox` `round` `floppy` `long` `none`. `tail`: `thin` `brush` `stub` `none`. `muzzle` 0 (cat) to 1 (wolf), `legs`, `plump`, `stripes`, `colors: { coat, belly, points, nose }`. Scale the group: a cat beside a person is about 0.45, a dog 0.6.
 

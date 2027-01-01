@@ -77,7 +77,7 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
   const hasFloor = set.backdrop?.visible !== false, FLOOR = 0.06;
   const loose = new Map(), near = new Map(), centre = things.map(() => []), feet = things.map(() => []), frames = [];
   const contactAt = new Set([0, Math.floor(POSES / 3), Math.floor((2 * POSES) / 3)]);
-  let level = null;
+  let level = null; const lows = [], sheets = new Map();
   at.forEach((t, i) => {
     stage.pose(t); scene.updateMatrixWorld(true); camera.updateMatrixWorld(); frames.push({ t, ...look() });
     things.forEach((T, k) => { const b = new THREE.Box3(); let any = false; for (const m of T.meshes) if (shown(m)) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); b.expandByPoint(v.copy(g.boundingSphere.center).applyMatrix4(m.matrixWorld)); any = true; } centre[k][i] = any ? b.getCenter(new THREE.Vector3()) : null; });
@@ -92,7 +92,7 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
       for (let j = 0; j < p.count; j += skip) {
         v.fromBufferAttribute(p, j).applyMatrix4(m.matrixWorld); const l = base + L.of[j], k = key(v.x, v.y, v.z); let c = cells.get(k);
         if (!c) cells.set(k, c = [l]); else if (c[c.length - 1] !== l && !c.includes(l)) c.push(l);
-        const o = lump[l]; if (v.y < o.low) o.low = v.y; o.box.expandByPoint(v);
+        const o = lump[l]; if (v.y < o.low) { o.low = v.y; o.lx = v.x; o.lz = v.z; } o.box.expandByPoint(v);
         if (n && (skip > 1 || (j & 3) === 0)) { nrm.fromBufferAttribute(n, j).applyMatrix3(nm); if (nrm.y > 0.85 * nrm.length()) { o.upN++; if (Math.abs(v.y) < 0.014) { o.flatN++; if (v.y < 0.002) o.under++; } } }
       }
       // Big triangles (a plane, a box) leave gaps between their corners: fill them in.
@@ -111,6 +111,7 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
     lump.forEach((o, l) => { const w = (o.box.max.x - o.box.min.x) * (o.box.max.z - o.box.min.z); if (w > W) { W = w; wide = l; } if (hasFloor && o.low < FLOOR) held.add(top(l)); }); if (wide != null && !hasFloor) held.add(top(wide));
     lump.forEach((o, l) => { const id = `${o.m.uuid}:${o.q}`; const e = near.get(id) ?? near.set(id, { o, air: 0, seen: 0 }).get(id); e.seen++; e.o = o; if (!held.has(top(l))) e.air++; });
     if (i === 0) level = lump;
+    lows.push(things.map((_, k) => lump.reduce((best, o) => o.thing === k && (!best || o.low < best.low) ? { low: o.low, lx: o.lx, lz: o.lz } : best, null)));
   });
   const frustum = new THREE.Frustum(); stage.pose(at[0]); scene.updateMatrixWorld(true); camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   const onScreen = (box) => { const c = box.getCenter(new THREE.Vector3()).project(camera), a = box.getSize(new THREE.Vector3()).length(); return frustum.intersectsBox(box) && Math.abs(c.x) < 1.05 && Math.abs(c.y) < 1.05 && c.z < 1 ? [c.x, c.y, a] : null; };
@@ -128,6 +129,18 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
   if (hasFloor && level) { const done = new Set(); for (const o of level) { const s = o.box.getSize(new THREE.Vector3()); if (o.upN > 30 && o.flatN / o.upN > 0.25 && o.under > o.flatN * 0.04 && o.under < o.flatN * 0.96 && Math.max(s.x, s.z) > 0.6 && !done.has(o.thing)) { done.add(o.thing); say('FIX', `${things[o.thing].name} lies level with the floor, so the floor shows through it in flecks`, 'raise its top to y 0.03 or more', { box: o.box, i: 0 }); } } }
 
   const ground = things.map((_, k) => k).filter((k) => { const s = new THREE.Box3().setFromObject(things[k].root).getSize(new THREE.Vector3()); return s.y < 0.35 * Math.max(s.x, s.z) && Math.min(s.x, s.z) > 2.4 && !things[k].meshes.some((m) => m.userData.eye); });      // a lawn, a table, a pond: not the subject
+  // A boat a little above its lake, a crate a little above its lawn: too near to hang on purpose.
+  {
+    stage.pose(at[0]); scene.updateMatrixWorld(true);
+    for (const k of ground) { const grid = new Map(); for (const m of things[k].meshes) { if (!solid(m) || !shown(m)) continue; const p = m.geometry.attributes.position; for (let j = 0; j < p.count; j++) { v.fromBufferAttribute(p, j).applyMatrix4(m.matrixWorld); const q = `${Math.round(v.x / 0.15)},${Math.round(v.z / 0.15)}`; if (!(grid.get(q) >= v.y)) grid.set(q, v.y); } } sheets.set(k, grid); }
+    const boxes = things.map((T) => new THREE.Box3().setFromObject(T.root)), under = (k, l) => { let y = hasFloor ? 0 : -Infinity; for (const [g, grid] of sheets) if (g !== k) y = Math.max(y, grid.get(`${Math.round(l.lx / 0.15)},${Math.round(l.lz / 0.15)}`) ?? -Infinity); return y; };
+    things.forEach((T, k) => {
+      if (ground.includes(k) || ['cloud', 'sun', 'moon'].includes(T.root.name)) return; const size = boxes[k].getSize(new THREE.Vector3()).length(); if (size < 0.3) return;
+      const gaps = lows.map((L) => L[k] && L[k].low - under(k, L[k])); if (gaps.some((g) => g == null || !(g > 0.025 && g < 0.3))) return;
+      const l = lows[0][k], carried = things.some((_, j) => j !== k && !ground.includes(j) && boxes[j].min.y < l.low && boxes[j].max.y > l.low - 0.03 && l.lx > boxes[j].min.x && l.lx < boxes[j].max.x && l.lz > boxes[j].min.z && l.lz < boxes[j].max.z);
+      if (!carried) say('FIX', `${T.name} hovers ${f2(Math.min(...gaps))} above what is under it, near ${where(boxes[k].getCenter(new THREE.Vector3()))}`, 'lower it until it presses in; a boat sits with its hull a third under the water', { box: boxes[k], i: 0 });
+    });
+  }
 
   // ---- the subject -----------------------------------------------------------------------------------------------
   const area = things.map((_, k) => frames.map((f) => { let n = 0; for (const q of f.map) if (q === k + 1) n++; return n / f.map.length; })), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
