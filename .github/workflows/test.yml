@@ -20,7 +20,7 @@ jobs:
     defaults:
       run:
         shell: bash
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 30 || 20 }}
+    timeout-minutes: ${{ matrix.os != 'ubuntu-latest' && 30 || 20 }}
     strategy:
       fail-fast: false
       matrix:
@@ -57,10 +57,16 @@ jobs:
           case "$RUNNER_OS" in
             Linux) sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg ;;
             Windows) choco install ffmpeg -y --no-progress ;;
-            macOS) brew install ffmpeg ;;
+            macOS)
+              brew install ffmpeg-full
+              bin="$(brew --prefix ffmpeg-full)/bin"
+              export PATH="$bin:$PATH"
+              echo "$bin" >> "$GITHUB_PATH"
+              ;;
           esac
           ffmpeg -version
           ffprobe -version
+          ffmpeg -hide_banner -encoders | grep -w libwebp_anim
       - name: Install the renderer (three, headless-gl, pngjs)
         if: steps.changed.outputs.code == 'true'
         run: npm run setup
@@ -71,7 +77,8 @@ jobs:
         if: steps.changed.outputs.code == 'true'
         run: |
           # Two Chrome suites at once can exhaust the Windows runner's network buffers.
-          if [ "$RUNNER_OS" = Windows ]; then
+          # On macOS the scene timing test also needs a quiet runner.
+          if [ "$RUNNER_OS" != Linux ]; then
             node --test --test-concurrency=1 tests/*.test.mjs
           else
             npm test
