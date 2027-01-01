@@ -27,6 +27,13 @@ export async function mountStage({ scene, canvas, params = new URLSearchParams()
   const mod = typeof scene === 'string' ? await import(new URL(scene, document.baseURI).href) : scene;
   const fullPage = !canvas;
   if (!canvas) { canvas = document.createElement('canvas'); document.body.prepend(canvas); }
+  // Without a size in CSS a canvas grows with its pixels, so every resize below would set off the next one. Doubling them shows it.
+  const { width, height } = canvas, box = () => `${canvas.clientWidth}x${canvas.clientHeight}`, was = box();
+  canvas.width = width * 2; canvas.height = height * 2;
+  const unsized = box() !== was;
+  canvas.width = width; canvas.height = height;
+  if (unsized && fullPage) { document.body.style.margin = '0'; Object.assign(canvas.style, { display: 'block', width: '100%', height: '100dvh' }); }
+  else if (unsized) Object.assign(canvas.style, { width: `${width}px`, aspectRatio: `${width} / ${height}` });
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: clear, antialias: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
   const size = () => [canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight];
   let quality = 1;   // lowered by the frame timer below when the GPU cannot keep up

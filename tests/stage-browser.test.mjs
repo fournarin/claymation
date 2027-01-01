@@ -180,6 +180,37 @@ test('a frame never has more than maxPixels, however sharp the screen', async ()
   stage.dispose();
 });
 
+// A canvas as a browser measures it: by its CSS, or by its pixels where there is none. The window is 320x180.
+function measured(canvas) {
+  const wide = () => { const w = canvas.style.width; return !w ? canvas.width : w.endsWith('px') ? parseFloat(w) : 320; };
+  const tall = () => { const [w, h] = (canvas.style.aspectRatio || '').split(' / '); return canvas.style.height ? 180 : h ? wide() * h / w : canvas.height; };
+  Object.defineProperties(canvas, { clientWidth: { get: wide }, clientHeight: { get: tall } });
+}
+
+test('a canvas without a size in CSS keeps one size, whatever its pixels', async () => {
+  const { mountStage } = await import(pathToFileURL(path.join(root, 'assets', 'stage', 'stage.js')).href);
+  for (const [passed, pixels, css] of [[false, [300, 150], [320, 180]], [true, [200, 100], [200, 100]]]) {
+    const page = fakePage(), { canvas } = page;
+    measured(canvas);
+    [canvas.width, canvas.height] = pixels;
+    const pending = mountStage({ scene: '../scenes/starter.js', ...(passed && { canvas }) });
+    await page.flush();
+    const stage = await pending;
+    for (let i = 0; i < 3; i++) page.observers.forEach((o) => o.cb());
+    assert.deepEqual([canvas.clientWidth, canvas.clientHeight], css);
+    assert.deepEqual([canvas.width, canvas.height], css.map((n) => n * 2), 'two pixels for each CSS pixel');
+    stage.dispose();
+  }
+});
+
+test('a canvas with a size in CSS keeps its style, even when its pixels match it', async () => {
+  const page = fakePage();
+  Object.assign(page.canvas, { width: 320, height: 180 });
+  const stage = await mount(page);
+  assert.deepEqual(page.canvas.style, {});
+  stage.dispose();
+});
+
 test('frames that run long lower the resolution, a step at a time', async () => {
   const page = fakePage();
   const stage = await mount(page);
