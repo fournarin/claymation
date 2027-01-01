@@ -20,7 +20,7 @@
 ### README
 - It opens with a drawing getting up as clay, two buttons, and what to type to give the kit to an agent. Installing used to be three screens down. The translations open the same way.
 - Ways to support the work: a star, or a sponsorship. `npm fund` shows it too.
-- A badge from [Trendshift](https://trendshift.io/repositories/435966), where claymation was the number one JavaScript repository of the day on 29 December 2026.
+- Two badges: [Trendshift](https://trendshift.io/repositories/435966), where claymation was the number one JavaScript repository of the day on 29 December 2026, and [Trendoday Rising](https://trendoday.com/github/rising/2026/12/28), where it was number one on 28 December.
 
 ### Added
 - The creatures can fall asleep: `life.play('sleep')`, and they nod off by themselves when left alone. By lschiaffino (#402).
