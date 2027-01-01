@@ -89,6 +89,34 @@ test('invalid --ss, --workers, --fps, --mp4-fps, --seconds, --grain, and --sheet
   }
 });
 
+test('invalid --at, --scale, and --gif-width stop before writing anything and name the option', () => {
+  for (const [args, flag] of [
+    [['--obj', '--at', 'abc'], '--at'],
+    [['--obj', '--at'], '--at'],
+    [['--obj', '--at', 'NaN'], '--at'],
+    [['--obj', '--scale', 'abc'], '--scale'],
+    [['--obj', '--scale', '0'], '--scale'],
+    [['--obj', '--scale', '-1'], '--scale'],
+    [['--obj', '--scale'], '--scale'],
+    [['--still', '0', '--gif-width', 'abc'], '--gif-width'],
+    [['--still', '0', '--gif-width'], '--gif-width'],
+    [['--still', '0', '--width', 'abc'], '--width'],
+  ]) {
+    const outDir = path.join(tmp, `bad-${flag.slice(2)}-${Math.random().toString(36).slice(2, 8)}`);
+    const out = path.join(outDir, 'model');
+    let err;
+    try {
+      render(bunny, '--size', '160x120', ...args, '--out', out);
+    } catch (e) {
+      err = e;
+    }
+    assert.ok(err, `expected ${args.join(' ')} to fail`);
+    assert.equal(err.status, 1, `expected exit code 1 for ${args.join(' ')}`);
+    assert.match(err.stderr, new RegExp(`^${flag} must be`));
+    assert.equal(fs.existsSync(outDir), false, `expected nothing written for ${args.join(' ')}`);
+  }
+});
+
 test('--clear --frames writes transparent PNG frames without webp or mp4', () => {
   const out = path.join(tmp, 'clear-frames');
   render(bunny, '--size', '120x90', '--seconds', '0.25', '--fps', '8', '--clear', '--frames', '--out', out);

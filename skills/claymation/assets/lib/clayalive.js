@@ -141,9 +141,33 @@ export const ACTS = {
     { squash: 0.97, sway: 0.3, mouth: 'laugh' },
     {},
   ),
+  // asleep: the eyes get heavy, open once more, then give in; two slow breaths, and awake with a start: who was that?
+  sleep: S(
+    { squash: 0.99, shut: 0.3, look: [0, -0.1] },
+    { squash: 0.98, shut: 0.45, look: [0, -0.2] },
+    ...hold({ squash: 0.97, shut: 0.6, bend: 0.03, look: [0, -0.3] }, 3),
+    { squash: 0.96, shut: 0.85, bend: 0.06 },
+    { squash: 0.95, shut: 1, bend: 0.09 },
+    { squash: 1, shut: 0.35, bend: 0.02 },
+    { squash: 0.99, shut: 0.45, bend: 0.03, look: [0, -0.2] },
+    { squash: 0.98, shut: 0.65, bend: 0.06, look: [0, -0.3] },
+    { squash: 0.96, shut: 0.85, bend: 0.09 },
+    ...Array.from({ length: 36 }, (_, i) => { const air = (1 - Math.cos(i / 18 * 2 * Math.PI)) / 2; return { squash: 0.95 + 0.08 * air, shut: 1, bend: 0.15 - 0.03 * air, sway: 0.12 * air }; }),
+    { squash: 1.16, y: 0.08, sway: 0.7, mouth: 'oh' },
+    { squash: 1.08, y: 0.12, sway: 0.8, mouth: 'oh' },
+    { squash: 0.84, sway: -0.3, mouth: 'oh' },
+    { squash: 1.05, mouth: 'oh' },
+    ...hold({ mouth: 'oh', look: [0, 0] }, 4),
+    { shut: 1, look: [-0.5, 0], mouth: 'flat' },
+    ...hold({ look: [-1, 0.1], twist: -0.22, mouth: 'flat' }, 6),
+    { shut: 1, look: [0, 0], mouth: 'flat' },
+    ...hold({ look: [1, 0.1], twist: 0.22, mouth: 'flat' }, 6),
+    { shut: 1, look: [0.3, 0], twist: 0.1 },
+    {},
+  ),
   amazed: S({ squash: 0.9, mouth: 'oh' }, { squash: 1.12, mouth: 'oh' }, ...hold({ squash: 1.03, mouth: 'oh' }, 6), { shut: 1 }, {}),
 };
-const IDLE = ['look', 'hop', 'wave', 'peek', 'shy', 'dance', 'stretch', 'sneeze', 'puzzled', 'yawn', 'nod', 'no', 'shiver', 'cheer', 'spin', 'go'];
+const IDLE = ['look', 'hop', 'wave', 'peek', 'shy', 'dance', 'stretch', 'sneeze', 'puzzled', 'yawn', 'nod', 'no', 'shiver', 'cheer', 'spin', 'sleep', 'go'];
 
 export function alive(d, { seed = 1, calm = false } = {}) {
   let s = (seed * 7919 + 17) % 2147483647, frame = 0, act = null, at = 0, wait = 10; const turns = [...IDLE];

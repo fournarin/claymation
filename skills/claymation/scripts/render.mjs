@@ -538,6 +538,33 @@ const mp4Fps = mp4FpsRaw == null ? 24 : Number(mp4FpsRaw);
 if (mp4FpsRaw === true || !Number.isInteger(mp4Fps) || mp4Fps < 1) { console.error(`--mp4-fps must be a positive whole number, not ${mp4FpsRaw}`); process.exit(1); }
 const clear = opt('clear', false) !== false;
 if (clear && ['mp4', 'mp4-fps', 'gif', 'crop', 'sheet'].some(hasOpt)) { console.error('--clear works with --still and --webp (or --frames)'); process.exit(1); }
+const atRaw = opt('at', null);
+let exportAt = null;
+if (atRaw != null) {
+  const n = Number(atRaw);
+  if (atRaw === true || String(atRaw).trim() === '' || !Number.isFinite(n)) {
+    console.error(`--at must be a number of seconds, not ${atRaw}`);
+    process.exit(1);
+  }
+  exportAt = n;
+}
+const scaleRaw = opt('scale', null);
+let exportScale = 1;
+if (scaleRaw != null) {
+  const n = Number(scaleRaw);
+  if (scaleRaw === true || String(scaleRaw).trim() === '' || !(Number.isFinite(n) && n > 0)) {
+    console.error(`--scale must be a positive number, not ${scaleRaw}`);
+    process.exit(1);
+  }
+  exportScale = n;
+}
+const widthFlag = hasOpt('width') ? '--width' : '--gif-width';
+const smallRaw = opt('width', opt('gif-width', Math.min(W, 640)));
+const small = Math.round(Number(smallRaw));
+if (smallRaw === true || String(smallRaw).trim() === '' || !(Number.isFinite(small) && small >= 2)) {
+  console.error(`${widthFlag} must be a positive number of pixels, not ${smallRaw}`);
+  process.exit(1);
+}
 const useLens = overrides.lens !== false && base.lens !== false;
 const out = opt('out', path.join('out', path.basename(scenePath, '.js')));
 fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -559,10 +586,6 @@ const wantMp4 = want('mp4') || mp4FpsRaw != null || !(clear || want('gif') || wa
 const wantWebp = want('webp') || (clear && !wantFrames);
 const wantGif = want('gif');
 const isVideo = !exporting && !want('stats') && !want('loopcheck') && still == null && sheet == null;
-const smallRaw = opt('width', opt('gif-width', Math.min(W, 640)));
-const small = Math.round(Number(smallRaw));
-if (!(Number.isFinite(small) && small >= 2)) { console.error(`--width must be a positive number of pixels, not ${smallRaw}`); process.exit(1); }
-
 const ssGiven = hasOpt('ss');
 const ssRaw = opt('ss', null);
 if (ssGiven) {
@@ -794,8 +817,8 @@ if (sliceEnv) {
 const t0 = Date.now();
 if (exporting) {
   const { toGLB, toOBJ } = await import('../assets/lib/clayexport.js');
-  const at = opt('at', null) == null ? null : Number(opt('at'));
-  const scale = Number(opt('scale', 1)), withSet = opt('set', false) !== false;
+  const at = exportAt;
+  const scale = exportScale, withSet = opt('set', false) !== false;
   const name = path.basename(out);
   if (opt('glb', false) !== false) {
     const buf = await toGLB(stage.scene, { stage, at, shapes: opt('shapes', false) !== false, set: withSet, scale, name });
