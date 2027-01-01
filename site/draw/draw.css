@@ -38,7 +38,9 @@ header a:hover, header button:hover { text-decoration: underline; }
 header .home { font-weight: 900; font-stretch: 75%; font-size: 25px; margin-right: auto; }
 
 .say { position: absolute; z-index: 1; left: var(--side); top: clamp(84px, 15svh, 170px); width: min(52vw, 760px); pointer-events: none; }
-h1 { margin: 0; font-weight: 900; font-stretch: 62.5%; font-size: min(7.7vw, 15.5svh, 128px); max-width: 6em; line-height: .88; letter-spacing: -.012em; text-wrap: balance; }
+/* While the letters are on their way, others squeezed to their width keep the page from jumping. */
+@font-face { font-family: 'Archivo meanwhile'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Roboto-Bold'), local('Roboto'), local('Liberation Sans Bold'); size-adjust: 70%; }
+h1 { margin: 0; font-family: Archivo, 'Archivo meanwhile', sans-serif; font-weight: 900; font-stretch: 62.5%; font-size: min(7.7vw, 15.5svh, 128px); max-width: 6em; line-height: .88; letter-spacing: -.012em; text-wrap: balance; }
 .say p { margin: 20px 0 0; font-size: clamp(16px, 1.45vw, 20px); line-height: 1.42; max-width: 31ch; color: var(--soft); }
 /* Once somebody draws, the paper is theirs: the headline steps back to a line and leaves the room. */
 .say h1, .say p { transition: opacity .3s steps(4); } .begun .say h1, .begun .say .what { opacity: 0; } .begun .say .paper, .gift .paper, .broken .paper { display: none; }
@@ -50,6 +52,7 @@ h1 { margin: 0; font-weight: 900; font-stretch: 62.5%; font-size: min(7.7vw, 15.
 .paper svg, .acts svg, .proof figcaption svg { fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linejoin: round; stroke-linecap: round; }
 /* Somebody without a drawing at hand tries one of these. */
 .samples { display: flex; align-items: center; gap: 2px; margin-top: 20px; } .samples span { font-size: 15px; font-weight: 650; color: var(--soft); max-width: 9ch; line-height: 1.25; margin-right: 10px; }
+.paper, .samples button { touch-action: none; }      /* a line begun on one of them by accident does not pull the page away */
 .samples button { pointer-events: auto; padding: 5px 5px 6px; background: #fffdf8; border-radius: 3px; box-shadow: 0 1px 2px #2b242230, 0 7px 14px -5px #2b242245; transition: transform .2s steps(3); } .samples img { display: block; width: clamp(56px, 5.3vw, 76px); aspect-ratio: .84; object-fit: cover; }
 .samples button:nth-of-type(1) { transform: rotate(-4deg); } .samples button:nth-of-type(2) { transform: rotate(3deg) translateY(4px); } .samples button:nth-of-type(3) { transform: rotate(-2deg); } .samples button:nth-of-type(4) { transform: rotate(5deg) translateY(3px); } .samples button:hover { transform: translateY(-7px) scale(1.07); z-index: 1; }
 .begun .say .paper, .begun .samples, .gift .paper, .gift .samples, .broken .paper, .broken .samples { display: none; }
@@ -186,7 +189,7 @@ dialog { border: 0; padding: 0; background: none; color: var(--ink); width: 100%
   .under { font-size: min(17px, 4.6vw); } .peek { margin-right: 12px; } .peek img + img { display: none; }
   header { padding-top: 10px; gap: 18px; font-size: 16px; } header .home { font-size: 22px; }
   .say { top: 62px; right: var(--side); width: auto; } h1 { font-size: min(14.6vw, 9.4svh); max-width: 6em; text-wrap: wrap; } .say .what { display: none; } .broken .say .what { display: block; margin-top: 12px; }
-  .bench { flex-direction: column-reverse; align-items: stretch; gap: clamp(0px, 3vw - 14px, 12px); padding-bottom: 6px; } .lumps { justify-content: space-between; gap: 0; } .lumps button { width: 12%; min-width: 0; height: clamp(54px, 10vw, 88px); }
+  .bench { flex-direction: column-reverse; align-items: stretch; gap: clamp(0px, 3vw - 14px, 12px); padding-bottom: 6px; } .lumps { justify-content: space-between; gap: 0; } .lumps { min-height: clamp(54px, 10vw, 88px); } .lumps button { width: 12%; min-width: 0; height: clamp(54px, 10vw, 88px); }
   .acts { justify-content: space-between; margin: 0 -12px; } .acts button { min-width: 0; flex: 1; padding: 0 2px; font-size: 12px; } .acts #keep { flex: none; padding: 0 min(18px, 4vw) 2px; font-size: min(17px, 4.3vw); } .hint { left: 0; bottom: calc(80px + clamp(54px, 10vw, 88px)); font-size: min(21px, 3.3svh); }
   .films li, .films li:nth-child(-n+5) { grid-column: 1 / -1; } .films .onair { aspect-ratio: 1.28; padding: 16px 18px; } .start { grid-template-columns: 1fr; } .seen { grid-template-columns: 1fr 1fr; }
 }

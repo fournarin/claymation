@@ -78,7 +78,8 @@ function grain(name) {
 }
 // Lines wait here, { points, color, upTo, fill }, until the clay has taken their place.
 const inked = new Set();
-function paint() { pen.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight); for (const l of inked) crayonLine(l); }
+// A busy Chrome can leave old lines standing on a sheet it was told to clear, so an empty one is also put out of sight.
+function paint() { ink.style.visibility = inked.size ? '' : 'hidden'; pen.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight); for (const l of inked) crayonLine(l); }
 function crayonLine({ points, color: name, upTo = points.length, fill = 0, width = 1 }) {
   if (points.length < 2) return;
   pen.strokeStyle = pen.fillStyle = grain(name); pen.lineWidth = unit() * crayonWidth(width); pen.lineCap = pen.lineJoin = 'round'; pen.beginPath();
@@ -99,7 +100,7 @@ function* arrive(b, from, lines) {
 function* land(b, from) {
   b.hangs = true; while (!rested()) yield; b.hangs = false;                                                                   // it hangs where it was drawn until the hand is done with it
   const cat = beings.find((q) => q.guest); if (cat && beings.length > 2 && canvas.clientWidth < canvas.clientHeight) moves.push(goHome(cat));      // a phone's table is small, and it is theirs now
-  makeRoom(b, extent(b));
+  makeRoom(b);
   if (b.up) { b.life.play('look'); yield* until(b); b.landed = performance.now(); return; }          // a sun stays in the sky
   if (from > 0.02) { b.life.freeze({ squash: 1.08, sway: 0.6, look: [0, -0.6], mouth: 'oh' }); for (const y of fall(from)) { b.life.at[1] = y; yield; } b.life.hold = null; }
   thup(0.8); b.life.play('drop'); yield* until(b); b.landed = performance.now(); if (b.photo) b.life.play('dance'); else if (beings.length > 1) b.life.play('look', { mirror: b.d.origin[0] > 0 }); else b.life.play('wave');
@@ -233,7 +234,7 @@ function raise(all) {
   rising.push({ lines: all, ops, d: kit.doodle([], { seed, gpu: true }), i: 0, done() { stand(birth(ops, { seed, lines: all, made: this.d }), drawnAs); } }); if (calm.matches) sculptOn();
 }
 function stand(made, drawnAs) {
-  if (!made.script) makeRoom(made, extent(made)); picked = false; history.push({ b: made, made: true }); for (let i = 1; i < made.ops.length; i++) history.push({ b: made }); made.fresh = !calm.matches && drawnAs; made.born = [made.d.origin[0], made.low]; pace = max(800, pace * 0.8); plop(); store();
+  if (!made.script) makeRoom(made); picked = false; history.push({ b: made, made: true }); for (let i = 1; i < made.ops.length; i++) history.push({ b: made }); made.fresh = !calm.matches && drawnAs; made.born = [made.d.origin[0], made.low]; pace = max(800, pace * 0.8); plop(); store();
   if (!chosen) { const names = Object.keys(COLORS); choose(names[(names.indexOf(color) + 1 + Math.floor(Math.random() * 5)) % 6], true); }
 }
 
@@ -241,13 +242,16 @@ function stand(made, drawnAs) {
 // table has filled up.
 const extent = (b) => [b.d.origin[0] + b.d.left, b.d.origin[0] + b.d.right];
 const shift = (b, dx, dy = 0) => { b.ops[0] = { ...b.ops[0], stroke: b.ops[0].stroke.map(([x, y]) => [x + dx, y + dy]) }; };
-function* shuffle(b, dx) {
-  const from = b.d.origin[0], end = (b.goes ?? from) + dx; shift(b, dx); b.goes = end;
-  const n = calm.matches ? 1 : min(8, 3 + round(Math.abs(dx) * 4)); for (let i = 1; i <= n; i++) { if (b.gone || b.goes !== end) return; if (i === n) b.goes = null; b.d.origin[0] = from + (end - from) * i / n; b.life.at[1] = b.up + (i < n && !b.up ? 0.12 * Math.abs(Math.sin(i / n * Math.PI * 2)) : 0); yield; }
+// Where somebody will stand once they have hopped there. Who is pushed again on the way counts from there.
+const standsAt = (b) => b.goes ?? b.d.origin[0], shuffle = (b, dx) => { const end = standsAt(b) + dx; shift(b, dx); b.goes = end; return hop(b, end); };
+function* hop(b, end) {
+  const from = b.d.origin[0], n = calm.matches ? 1 : min(8, 3 + round(Math.abs(end - from) * 4)); for (let i = 1; i <= n; i++) { if (b.gone || b.goes !== end) return; if (i === n) b.goes = null; b.d.origin[0] = from + (end - from) * i / n; b.life.at[1] = b.up + (i < n && !b.up ? 0.12 * Math.abs(Math.sin(i / n * Math.PI * 2)) : 0); yield; }
 }
-function makeRoom(who, [x0, x1]) {
+const spread = (b) => [standsAt(b) + b.d.left, standsAt(b) + b.d.right];
+function makeRoom(who) {
+  const [x0, x1] = spread(who);
   if (who.up) { crowded = true; return; }                                                    // there is room for everybody under a sun
-  const gap = 0.12, mid = (x0 + x1) / 2, rest = beings.filter((b) => b !== who && !b.up).map((b) => ({ b, e: extent(b) })); let lo = x0, hi = x1;
+  const gap = 0.12, mid = (x0 + x1) / 2, rest = beings.filter((b) => b !== who && !b.up).map((b) => ({ b, e: spread(b) })); let lo = x0, hi = x1;
   const left = rest.filter(({ e }) => (e[0] + e[1]) / 2 <= mid).sort((p, q) => q.e[1] - p.e[1]), right = rest.filter(({ e }) => (e[0] + e[1]) / 2 > mid).sort((p, q) => p.e[0] - q.e[0]);
   for (const { b, e } of left) { const dx = min(0, lo - gap - e[1]); if (dx) moves.push(shuffle(b, dx)); lo = e[0] + dx; }
   for (const { b, e } of right) { const dx = max(0, hi + gap - e[0]); if (dx) moves.push(shuffle(b, dx)); hi = e[1] + dx; }
@@ -348,7 +352,7 @@ const nearby = ([x, y]) => beings.filter((b) => b.d.group.visible && x > extent(
 function pickUp(e) {
   const at = onSheet(e), b = touched(e)?.b ?? nearby(at); if (!b?.d.group.visible) return;
   if (b.goes != null) { b.d.origin[0] = b.goes; b.goes = null; } b.guest = false; b.fresh = null; b.script = null; b.hangs = false;
-  hand = { kind: 'carry', id: e.pointerId, b, at, x: b.d.origin[0], y: b.life.at[1], was: { op: b.ops[0], x: b.d.origin[0], up: b.up }, seen: b.d.origin[0], loose: 0 };
+  hand = { kind: 'carry', id: e.pointerId, b, at, x: b.d.origin[0], y: b.life.at[1], was: { op: b.ops[0], x: b.d.origin[0], up: b.up, row: beings.map((q) => [q, standsAt(q)]) }, seen: b.d.origin[0], loose: 0 };
   b.life.freeze({ squash: 1.06, sway: 0, look: [0, -0.6], mouth: 'oh' }); squeak(); navigator.vibrate?.(9); b.life.step(); refresh();
 }
 let following = 0;
@@ -361,8 +365,8 @@ function carryTo(e) {
 function putDown({ b, was, moved }) {
   if (!moved) { b.life.hold = null; b.life.at[1] = b.up; b.life.play('giggle'); return store(); }
   const from = b.life.at[1]; shift(b, b.d.origin[0] - was.x, was.up ? from - was.up : 0); b.up = was.up ? aloft(b.ops, b.d) : 0;             // a sun that is hung lower is still a sun, until it is too low
-  history.push({ b, back() { b.ops[0] = was.op; b.goes = null; b.d.origin[0] = was.x; b.up = was.up; b.script = null; b.life.hold = null; b.life.at[1] = b.up; b.life.play('look'); makeRoom(b, extent(b)); } });
-  b.script = comeDown(b, from); makeRoom(b, extent(b)); store(); say('Moved.'); if (calm.matches) refresh();
+  history.push({ b, back() { b.ops[0] = was.op; b.goes = null; b.d.origin[0] = was.x; b.up = was.up; b.script = null; b.life.hold = null; b.life.at[1] = b.up; b.life.play('look'); for (const [q, x] of was.row) if (q !== b && beings.includes(q) && Math.abs(x - standsAt(q)) > 0.01) moves.push(shuffle(q, x - standsAt(q))); } });
+  b.script = comeDown(b, from); makeRoom(b); store(); say('Moved.'); if (calm.matches) refresh();
 }
 function* comeDown(b, from) {
   if (!calm.matches && from - b.up > 0.02) for (const y of fall(from - b.up)) { b.life.at[1] = b.up + y; yield; }
@@ -374,7 +378,7 @@ if (mover) {
     if (!carrying || open) return; if (e.key === 'Escape') { carry(false); return mover.focus(); }
     // Without a finger the arrows carry whoever came last.
     const way = { ArrowRight: 1, ArrowLeft: -1 }[e.key], b = history.findLast((h) => beings.includes(h.b))?.b ?? beings.at(-1); if (!way || !b || hand || document.activeElement !== mover) return;
-    e.preventDefault(); if (b.goes != null) return; const was = { op: b.ops[0], x: b.d.origin[0], up: b.up }, edge = half() - 0.1, x = min(edge - b.d.right, max(-edge - b.d.left, was.x + way * 0.25)); if (Math.abs(x - was.x) < 0.01) return;
+    e.preventDefault(); if (b.goes != null) return; const was = { op: b.ops[0], x: b.d.origin[0], up: b.up, row: beings.map((q) => [q, standsAt(q)]) }, edge = half() - 0.1, x = min(edge - b.d.right, max(-edge - b.d.left, was.x + way * 0.25)); if (Math.abs(x - was.x) < 0.01) return;
     b.guest = false; b.fresh = null; b.d.origin[0] = x; putDown({ b, was, moved: true });
   });
 }
@@ -663,4 +667,4 @@ canvas.addEventListener('webglcontextlost', () => setTimeout(() => { if (stage.r
 let seen = true, open = false;
 const run = () => (seen && !open && !held ? stage.play() : stage.pause());
 new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }).observe(table); run();
-import('./keep.js').then((m) => { keeper = m.keep({ finish() { rise(); sculptOn(); }, recipe: () => { const mine = beings.filter((b) => !b.guest); return (mine.length ? cast(mine) : beings).map(({ seed, ops }) => ({ seed, ops })); }, encode, sceneCode, kit, given, photo: ofPhoto, still() { stage.redraw(); const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = canvas.width; c.height = canvas.height; g.drawImage(canvas, 0, 0); g.drawImage(ink, 0, 0, c.width, c.height); return c; }, focus() { const mine = beings.filter((b) => !b.guest), all = mine.length ? mine : beings; if (!all.length) return null; const xs = all.flatMap(extent), [x, y] = toScreen((min(...xs) + max(...xs)) / 2, all.reduce((s, b) => s + b.d.origin[1] + b.d.foot + b.d.height / 2, 0) / all.length); return [x / canvas.clientWidth, y / canvas.clientHeight]; }, setOpen(v) { open = v; run(); } }); keeper.drawnOn(); });
+import('./keep.js').then((m) => { keeper = m.keep({ finish() { rise(); sculptOn(); }, recipe: () => { const mine = beings.filter((b) => !b.guest); return (mine.length ? cast(mine) : beings).map(({ seed, ops }) => ({ seed, ops })); }, encode, sceneCode, kit, given, photo: ofPhoto, still() { stage.redraw(); const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = canvas.width; c.height = canvas.height; g.drawImage(canvas, 0, 0); if (inked.size) g.drawImage(ink, 0, 0, c.width, c.height); return c; }, focus() { const mine = beings.filter((b) => !b.guest), all = mine.length ? mine : beings; if (!all.length) return null; const xs = all.flatMap(extent), [x, y] = toScreen((min(...xs) + max(...xs)) / 2, all.reduce((s, b) => s + b.d.origin[1] + b.d.foot + b.d.height / 2, 0) / all.length); return [x / canvas.clientWidth, y / canvas.clientHeight]; }, setOpen(v) { open = v; run(); } }); keeper.drawnOn(); });

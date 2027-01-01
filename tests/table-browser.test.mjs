@@ -24,7 +24,7 @@ test('a line drawn before the clay is here becomes clay when it comes', { skip, 
   const t = await tab(1280, 800); await t.send('Network.enable'); await t.send('Network.emulateNetworkConditions', { offline: false, latency: 200, downloadThroughput: 400e3, uploadThroughput: 1e5 });
   const gone = t.go(url(), { init: undrawn }); assert.ok((await t.until('!!window.early', 20000)) >= 0); const line = circle(560, 450, 110);
   await t.js(pointer('down', line[0])); for (const p of line.slice(1)) await t.js(pointer('move', p)); await t.js(pointer('up', line.at(-1))); assert.equal(await t.js(live), false, 'the clay is not here yet'); assert.ok(await t.js(`document.documentElement.classList.contains('begun')`), 'the words step aside');
-  await gone; assert.ok((await t.until(live, 60000)) >= 0); assert.ok((await t.until(`${mine}.length === 1`, 20000)) >= 0, 'it is clay'); assert.ok(await t.js(`${mine}[0].d.width > 0.6`), 'as large as it was drawn'); assert.deepEqual(t.logs, []); await t.close();
+  await gone; assert.ok((await t.until(live, 60000)) >= 0); assert.ok((await t.until(`${mine}.length === 1`, 20000)) >= 0, 'it is clay'); assert.ok(await t.js(`${mine}[0].d.width > 0.6`), 'as large as it was drawn'); assert.ok((await t.until(`document.querySelector('#ink').style.visibility === 'hidden'`, 20000)) >= 0, 'and nothing is left of the crayon'); assert.deepEqual(t.logs, []); await t.close();
 });
 
 test('the hand moves somebody, others make room, and Undo and a link know where they stand', { skip, timeout: 120000 }, async () => {
@@ -37,7 +37,9 @@ test('the hand moves somebody, others make room, and Undo and a link know where 
   assert.ok((await t.until(`${still} && draw.beings[0].life.at[1] < 0.02`, 20000)) >= 0, 'it comes down'); await wait(900); const now = await t.js(places); assert.ok(now[0] > was[0] + 1.3, `moved: ${was} to ${now}`);
   assert.ok(await t.js(`(() => { const [p, q] = draw.beings.map((b) => [b.d.origin[0] + b.d.left, b.d.origin[0] + b.d.right]); return p[1] < q[0] || q[1] < p[0]; })()`), 'nobody stands inside anybody'); assert.equal(await t.js('draw.beings.length'), 2, 'and no line was drawn');
   const shared = await t.js(`draw.recipe().map(({ ops }) => { const xs = ops[0].stroke.map((p) => p[0]); return (Math.min(...xs) + Math.max(...xs)) / 2; })`); shared.forEach((x, i) => assert.ok(Math.abs(x - now[i]) < 0.1, 'a link puts them where they stand'));
-  await t.click('#undo'); await wait(900); assert.ok(Math.abs((await t.js(places))[0] - was[0]) < 0.02, 'Undo puts it back'); await t.close();
+  await t.click('#undo'); await wait(900); (await t.js(places)).forEach((x, i) => assert.ok(Math.abs(x - was[i]) < 0.02, 'Undo puts everybody back'));
+  // Undo at once, while the others are still hopping out of the way.
+  await t.js(pointer('down', a)); await t.js(pointer('move', b)); await t.js(pointer('up', b)); await wait(150); await t.click('#undo'); assert.ok((await t.until(`${still} && draw.beings.every((b) => b.goes == null)`, 20000)) >= 0); (await t.js(places)).forEach((x, i) => assert.ok(Math.abs(x - was[i]) < 0.02, `also in the middle of it: ${x}, not ${was[i]}`)); await t.close();
 });
 
 test('a second photo stands beside the first, and a line that was not finished stays', { skip, timeout: 150000 }, async () => {

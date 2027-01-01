@@ -7,6 +7,7 @@
 - Another photo stands beside whoever is already on the table, and the row moves up to make room. It used to clear the table. Only a table that is full gets cleared, and Undo brings everybody back. Lines that were not clay yet stay too.
 - **Move**, the button with a hand: drag somebody to another place. The others make room, and Undo puts everybody back.
 - Lines drawn while the page is still loading are kept and become clay. They used to be lost.
+- A finger that begins on a button on the first page no longer pulls the page away, and the page no longer jumps while its letters load.
 - Quick taps on the buttons no longer zoom the page on a phone, and the camera no longer comes closer by itself while somebody is being poked.
 - Four drawings to try it with, for whoever has none at hand. The creature jumps out of the paper, and the paper stays beside it.
 - A round arrow beside the paper turns a drawing that was photographed from the side.
