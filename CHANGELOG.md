@@ -5,6 +5,10 @@
 ### On the site
 - A drawing on paper gets up as clay. **Bring a paper drawing to life** takes a photo or opens one, and so does pasting a picture or dropping one on the page. It keeps its own colours and lines: a creature drawn alone is cut out whole, and a page full of things gets up as one slab, with a button to switch. It is read in the browser and never sent anywhere. A link holds the clay, not the photo. The film can begin with the photo.
 - Another photo stands beside whoever is already on the table, and the row moves up to make room. It used to clear the table. Only a table that is full gets cleared, and Undo brings everybody back. Lines that were not clay yet stay too.
+- **Eraser**: touch a line, a sticker or a limb and it comes off. Rub in from the edge and the clay there goes, rub inside a drawing from a photo and the place takes the colour round it. One Undo takes back one stroke of it.
+- **Draw**, which was Lines: while it is down, a finger draws on clay that is already there, a photo too, and a tap is a dot. How thick the line is can be set beside it, as before.
+- The last lump of clay is any colour you like. A link and the code for a web page keep it.
+- A line comes out in the colour that was picked. It used to turn black, or take the colour of the creature it touched, and the clay in hand changed by itself after the first drawing and after **Draw one**.
 - **Move**, the button with a hand: drag somebody to another place. The others make room, and Undo puts everybody back.
 - Lines drawn while the page is still loading are kept and become clay. They used to be lost.
 - A finger that begins on a button on the first page no longer pulls the page away, and the page no longer jumps while its letters load.
@@ -24,6 +28,7 @@
 
 ### Added
 - The creatures can fall asleep: `life.play('sleep')`, and they nod off by themselves when left alone. By lschiaffino (#402).
+- `doodle().takeOff()` takes one thing off a creature from anywhere in the pile and can put it back, and the drawings in `claymation/doodle` take any colour as `'#rrggbb'`.
 - `doodle().add()` and the drawings in `claymation/doodle` take `paint`: a sheet of up to 8 clays laid over a shape. `packPaint()` makes one short enough for a link.
 
 ### Fixed

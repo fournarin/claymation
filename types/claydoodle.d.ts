@@ -54,6 +54,10 @@ export interface Doodle {
   nearest(x: number, y: number, inset?: number): Point;
   /** Call after changing a mark that is already on it. */
   remark(): void;
+  /** Take one thing off from anywhere in the pile: an entry of done. What was drawn on it goes too. gone says where each was in done, in the order they went; back() puts them all back. */
+  takeOff(entry: unknown): { gone: number[]; back(): void };
+  /** Everything that was done to it after the first shape, oldest first. */
+  done: unknown[];
   /** Take back the last thing done. False when only the body is left. */
   undo(): boolean;
   /** Move several pieces that are stuck on, each laid on the clay again only once. */

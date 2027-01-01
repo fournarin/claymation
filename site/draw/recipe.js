@@ -25,8 +25,8 @@ export function simplify(p, eps = 0.007) {
 
 // A ready-made piece is its place in STICKER_NAMES, counted from 1, then where it is, its size and its turn. Colour 31 is
 // the piece's own. A line of another thickness has that in tenths after its count. A face is a place on the piece that wears it. Pages from before there were any of
-// these read such a link as no drawing.
-const KIND = ['stroke', 'limb', 'mark', 'sticker', 'wide', 'face', 'paint'], OWN = 31, ROUND = Math.PI * 2;
+// these read such a link as no drawing. A colour that is none of the eight, '#rrggbb', stands before the thing that has it.
+const KIND = ['stroke', 'limb', 'mark', 'sticker', 'wide', 'face', 'paint', 'any'], OWN = 31, ROUND = Math.PI * 2;
 // A creature that was cut out of a photo also has its coloured sheet: how big it is, where it lies, its clays, the eyes.
 function paintIn(out, pair, { stroke, color, paint: { size: [w, h], rect, colors, sheet, eyes = [] } }) {
   out.push((6 << 5) | Math.max(0, NAMES.indexOf(color)), stroke.length); for (const [x, y] of stroke) pair(x, y);
@@ -42,8 +42,9 @@ export function encode(who) {
   for (const { seed, ops } of who) {
     out.push(seed & 255, ops.length);
     for (const o of ops) {
+      if (o.color?.[0] === '#') { const n = parseInt(o.color.slice(1), 16); out.push(7 << 5, n >> 16, (n >> 8) & 255, n & 255); }
       if (o.face) { out.push(5 << 5, 1); pair(...o.face); continue; }
-      if (o.sticker) { out.push((3 << 5) | (o.color ? NAMES.indexOf(o.color) : OWN), STICKER_NAMES.indexOf(o.sticker) + 1); pair(...o.at); out.push(Math.max(1, Math.round(clamp(o.size / 2, 0, 1) * 255)), Math.round((o.turn ?? 0) / ROUND * 256) & 255); continue; }
+      if (o.sticker) { out.push((3 << 5) | (o.color ? NAMES.indexOf(o.color) & 31 : OWN), STICKER_NAMES.indexOf(o.sticker) + 1); pair(...o.at); out.push(Math.max(1, Math.round(clamp(o.size / 2, 0, 1) * 255)), Math.round((o.turn ?? 0) / ROUND * 256) & 255); continue; }
       if (o.paint) { paintIn(out, pair, o); continue; }
       const k = o.stroke ? 0 : o.limb ? 1 : 2, pts = o.stroke ?? o.limb ?? o.mark.path, wide = o.stroke ? clamp(Math.round((o.width ?? 1) * 10), 1, 255) : 10;
       out.push(((wide === 10 ? k : 4) << 5) | Math.max(0, NAMES.indexOf(o.color)), pts.length); if (wide !== 10) out.push(wide);
@@ -64,11 +65,12 @@ export function decode(text) {
     while (i < b.length && who.length < 6) {
       const seed = next() || 1, n = next(), ops = [];
       for (let k = 0; k < n; k++) {
-        const head = next(), count = next(), kind = KIND[head >> 5], color = NAMES[head & 31];
+        let head = next(), any = null; if (KIND[head >> 5] === 'any') { any = `#${[next(), next(), next()].map((v) => v.toString(16).padStart(2, '0')).join('')}`; head = next(); }
+        const count = next(), kind = KIND[head >> 5], color = any ?? NAMES[head & 31];
         if (kind === 'sticker' && STICKER_NAMES[count - 1] && (color || (head & 31) === OWN)) {
           const at = pair(), size = Math.max(1, next()) / 255 * 2, t = next(); ops.push({ sticker: STICKER_NAMES[count - 1], at, size, turn: (t > 127 ? t - 256 : t) / 256 * ROUND, ...(color && { color }) }); continue;
         }
-        if (!kind || kind === 'sticker' || !color || !count) return null;
+        if (!kind || kind === 'any' || kind === 'sticker' || !color || !count) return null;
         if (kind === 'paint') { ops.push({ stroke: Array.from({ length: count }, pair), color, paint: paintOut(next, pair) }); continue; }
         if (kind === 'face') { ops.push({ face: pair() }); continue; }
         if (kind === 'wide') { const width = Math.max(1, next()) / 10; ops.push({ stroke: Array.from({ length: count }, pair), color, width }); continue; }

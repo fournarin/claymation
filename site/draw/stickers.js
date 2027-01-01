@@ -1,7 +1,7 @@
 // The sticker box: ready-made pieces of clay to press onto a drawing, like dressing a potato. Drag one out and it goes
 // where it is let go; tap it and it goes where such a thing belongs. A piece that is on somebody can be dragged somewhere
 // else, off the edge to take it away, or tapped for bigger, smaller and turn.
-import { COLORS, STICKER_NAMES as NAMES } from '../scenes/doodle.js';
+import { COLORS, colorOf, STICKER_NAMES as NAMES } from '../scenes/doodle.js';
 import { pad } from './pads.js';
 
 const $ = (s) => document.querySelector(s), { hypot, max, min, round, PI } = Math;
@@ -14,7 +14,8 @@ const ICONS = { smaller: ['Smaller', 'M5 12h14'], bigger: ['Bigger', 'M5 12h14M1
 export function stickerBox({ kit, canvas, toScreen, onSheet, unit, local, beings, birth, stand, did, note, say, begin, plop, squeak, refresh, room, calm, colour, last, full, crowd, remember, watch, finish, settle }) {
   const button = $('#box'), tray = $('#tray'), grip = $('#grip'), bench = $('.bench'), root = document.documentElement, { STICKERS, fitting } = kit;
   pad(button, tray);
-  const nameOf = (hex) => Object.keys(COLORS).find((c) => COLORS[c] === hex), sheetOf = (c, abc) => `url("${new URL(`./stickers/${abc ? 'abc-' : ''}${c ?? 'own'}.webp`, import.meta.url)}")`;
+  const nameOf = (hex) => Object.keys(COLORS).find((c) => COLORS[c] === hex), like = (c) => { const v = (n) => [n >> 16, (n >> 8) & 255, n & 255], a = v(colorOf(c)), far = (n) => v(COLORS[n]).reduce((t, w, i) => t + (w - a[i]) ** 2, 0); return Object.keys(COLORS).reduce((p, q) => (far(q) < far(p) ? q : p)); },       // the box has pictures in eight colours: for any other, the nearest
+    sheetOf = (c, abc) => `url("${new URL(`./stickers/${abc ? 'abc-' : ''}${c ? like(c) : 'own'}.webp`, import.meta.url)}")`;
   const isLetter = (name) => Boolean(STICKERS[name].letter), called = (name) => STICKERS[name].letter ?? CALLED[name];
   let paint = null, chosen = null;                                          // the colour the box is in, or its own; the piece the buttons are for: { b, s }
 
@@ -51,7 +52,7 @@ export function stickerBox({ kit, canvas, toScreen, onSheet, unit, local, beings
     if (!p && isLetter(name)) return write(b, name);
     const { d } = b, fit = fitting(d, name), sized = isLetter(name) && d.stuck.filter((s) => isLetter(s.sticker)).at(-1); if (sized) fit.size = sized.size;
     const color = shade(b, name), op = { sticker: name, at: (p ? spot(d, name, p, fit) : fit.at).map(tidy), size: tidy(fit.size), turn: tidy(fit.turn), ...(color && { color }) }, foot = d.foot;
-    b.guest = false; const s = d.stick({ ...op, color: COLORS[color] }); s.op = op; did(b, op); b.life.hold = null;
+    b.guest = false; const s = d.stick({ ...op, color: colorOf(color) }); s.op = op; did(b, op); b.life.hold = null;
     swellIn(b, s, d.foot - foot); const like = LIKES[name]; b.after = like; plop(); if (calm.matches) { s.pop = 1; d.pose(); refresh(); }
     say(`${called(name)} on`); pick(b, s);
   }
@@ -64,7 +65,7 @@ export function stickerBox({ kit, canvas, toScreen, onSheet, unit, local, beings
     const spots = kit.spelling(d, [...were.map((s) => s.sticker), name], { y }).map((q) => ({ at: q.at.map(tidy), size: tidy(q.size) }));
     const color = shade(b, name), op = { sticker: name, ...spots.pop(), turn: 0, ...(color && { color }) }, old = were.map((s) => [s, place(s)]), foot = d.foot;
     if (old.length) move_(b, were.map((s, i) => [s, spots[i]]));
-    b.guest = false; const s = d.stick({ ...op, color: COLORS[color] }); s.op = op; b.ops.push(op); b.life.hold = null;
+    b.guest = false; const s = d.stick({ ...op, color: colorOf(color) }); s.op = op; b.ops.push(op); b.life.hold = null;
     word = { b, ops: [...were.map((q) => q.op), op], y: y ?? op.at[1] };
     remember(b, () => { const at = b.ops.indexOf(op), mine = b.d.stuck.find((q) => q.op === op); if (at >= 0) b.ops.splice(at, 1); if (mine) b.d.unstick(mine); move_(b, old.map(([q, to]) => [b.d.stuck.find((n) => n.op === q.op), to]).filter(([n]) => n)); settle(b, null, 0); });
     let_(); swellIn(b, s, d.foot - foot); plop(); if (calm.matches) { s.pop = 1; d.pose(); refresh(); } say(`${called(name)} on`);
@@ -78,7 +79,7 @@ export function stickerBox({ kit, canvas, toScreen, onSheet, unit, local, beings
     const at = b.d.unstick(s); b.ops.splice(i, 1);
     move_(b, rest.map((q, n) => { const p = kit.spelling(b.d, rest.map((r) => r.sticker), { y: word.y })[n]; return [q, { at: p.at.map(tidy), size: tidy(p.size) }]; }));
     word = { ...word, ops: rest.map((q) => q.op) };
-    remember(b, () => { move_(b, old.map(([o, to]) => [b.d.stuck.find((n) => n.op === o), to]).filter(([n]) => n)); const n = b.d.stick({ ...op, ...gone, color: COLORS[op.color] }, at); n.op = op; b.ops.splice(min(i, b.ops.length), 0, op); settle(b, n, 0); });
+    remember(b, () => { move_(b, old.map(([o, to]) => [b.d.stuck.find((n) => n.op === o), to]).filter(([n]) => n)); const n = b.d.stick({ ...op, ...gone, color: colorOf(op.color) }, at); n.op = op; b.ops.splice(min(i, b.ops.length), 0, op); settle(b, n, 0); });
     settle(b, null, b.d.foot - foot); plop(); say(`${called(op.sticker)} off`); if (calm.matches) refresh();
   }
   back.onclick = erase;
@@ -132,13 +133,13 @@ export function stickerBox({ kit, canvas, toScreen, onSheet, unit, local, beings
   const same = (s) => ({ at: s.at, size: s.size, turn: s.turn, color: s.op.color });
   function change(b, s, to, from = same(s)) {
     if (isLetter(s.sticker)) word = null;
-    const set = (v) => { const { color, ...rest } = v; Object.assign(s.op, v); if (!color) delete s.op.color; b.d.restick(s, { ...rest, color: COLORS[color] }); };
+    const set = (v) => { const { color, ...rest } = v; Object.assign(s.op, v); if (!color) delete s.op.color; b.d.restick(s, { ...rest, color: colorOf(color) }); };
     const foot = b.d.foot; set({ ...from, ...to }); remember(b, () => { set(from); settle(b, null, 0); }); settle(b, s, b.d.foot - foot); if (calm.matches) { s.pop = 1; b.d.pose(); refresh(); }
   }
   function off(b, s) {
     if (isLetter(s.sticker)) word = null;
     const i = b.ops.indexOf(s.op), op = s.op, foot = b.d.foot; let_(); const at = b.d.unstick(s); b.ops.splice(i, 1); plop();
-    remember(b, () => { const n = b.d.stick({ ...op, color: COLORS[op.color] }, at); n.op = op; b.ops.splice(min(i, b.ops.length), 0, op); settle(b, n, 0); }); settle(b, null, b.d.foot - foot); say(`${CALLED[op.sticker]} off`); if (calm.matches) refresh();
+    remember(b, () => { const n = b.d.stick({ ...op, color: colorOf(op.color) }, at); n.op = op; b.ops.splice(min(i, b.ops.length), 0, op); settle(b, n, 0); }); settle(b, null, b.d.foot - foot); say(`${CALLED[op.sticker]} off`); if (calm.matches) refresh();
   }
   const grab = (e, { b, stuck: s }) => { b.script = null; b.life.at[1] = b.up; for (const q of b.d.stuck) q.pop = 1; b.life.freeze({ sway: 0, squash: 1, mouth: 'oh' }); const p = local(b, onSheet(e)); return { kind: 'sticker', id: e.pointerId, b, s, from: same(s), off: [p[0] - s.at[0], p[1] - s.at[1]], x: e.clientX, y: e.clientY }; };
   function move(h, e) {
