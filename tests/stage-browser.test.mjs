@@ -41,7 +41,12 @@ function fakePage({ width = 320, height = 180, reducedMotion = false } = {}) {
   globalThis.performance = { now: () => now };
   // Run animation frames: advance the fake clock by ms, one 60 Hz tick at a time.
   const run = (ms, step = 1000 / 60) => { for (let t = 0; t < ms; t += step) { now += step; const cbs = frames.splice(0); cbs.forEach((cb) => cb(now)); } };
-  const flush = async () => { for (let i = 0; i < 5; i++) { const cbs = frames.splice(0); cbs.forEach((cb) => cb(now)); await new Promise((r) => setTimeout(r, 0)); } };
+  // Run the waiting frames for five turns, and on until `loading` is there: on a slow computer the files of a page take
+  // longer than five turns. It gives up after 20 seconds.
+  const flush = async (loading) => {
+    let waits = Boolean(loading); const there = () => { waits = false; }; loading?.then(there, there);
+    for (let i = 0, t0 = Date.now(); i < 5 || (waits && Date.now() - t0 < 20000); i++) { const cbs = frames.splice(0); cbs.forEach((cb) => cb(now)); await new Promise((r) => setTimeout(r, 0)); }
+  };
   const key = (k) => (listeners.keydown || []).forEach((fn) => fn({ key: k, code: k === ' ' ? 'Space' : 'Key' + k.toUpperCase(), target: {}, preventDefault() {} }));
   // Run the waiting frames with a timestamp from before now, as a browser can after a long task.
   const stale = (ms) => { const cbs = frames.splice(0); cbs.forEach((cb) => cb(now - ms)); };
@@ -52,7 +57,7 @@ function fakePage({ width = 320, height = 180, reducedMotion = false } = {}) {
 async function mount(page, params = '', scene = '../scenes/starter.js', options = {}) {
   const { mountStage } = await import(pathToFileURL(path.join(root, 'assets', 'stage', 'stage.js')).href);
   const p = mountStage({ scene, params: new URLSearchParams(params), ...options });
-  await page.flush();
+  await page.flush(p);
   return p;
 }
 
@@ -230,7 +235,7 @@ test('a page can embed the stage in its own canvas and read the backdrop colour'
   const page = fakePage();
   const { mountStage } = await import(pathToFileURL(path.join(root, 'assets', 'stage', 'stage.js')).href);
   const pending = mountStage({ scene: '../scenes/balloon-hill.js', canvas: page.canvas, overrides: { lens: { vignette: 0 } } });
-  await page.flush();
+  await page.flush(pending);
   const stage = await pending;
   assert.equal(stage.meta.lens.vignette, 0);
   assert.equal(document.body.style.background, undefined, 'an embedded stage leaves the page background alone');
@@ -289,7 +294,7 @@ async function landing({ reducedMotion = false } = {}) {
   page.canvas.parentElement = { classList: { add() {} } };
   globalThis.location = { search: '' };
   const done = import(pathToFileURL(file).href);
-  await page.flush();
+  await page.flush(done);
   await done;
   const stage = globalThis.__stage;
   const moving = () => { const f = stage.clock.frame; page.run(400); return stage.clock.frame !== f; };
