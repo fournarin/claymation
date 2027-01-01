@@ -20,7 +20,7 @@ jobs:
     defaults:
       run:
         shell: bash
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 30 || 20 }}
     strategy:
       fail-fast: false
       matrix:
@@ -69,7 +69,13 @@ jobs:
         run: npm install --omit=optional --legacy-peer-deps --no-audit --no-fund
       - name: Test
         if: steps.changed.outputs.code == 'true'
-        run: npm test
+        run: |
+          # Two Chrome suites at once can exhaust the Windows runner's network buffers.
+          if [ "$RUNNER_OS" = Windows ]; then
+            node --test --test-concurrency=1 tests/*.test.mjs
+          else
+            npm test
+          fi
       - name: Check the type declarations
         if: steps.changed.outputs.code == 'true'
         run: npm run types
