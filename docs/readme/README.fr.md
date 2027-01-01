@@ -4,7 +4,7 @@
 
 <p align="center"><a href="https://fournarin.github.io/claymation/"><img src="../../gallery/paper.webp" width="960" alt="Quatre vrais dessins sur papier, chacun à côté de ce qu’il est devenu en pâte à modeler"></a></p>
 
-<p align="center"><a href="https://fournarin.github.io/claymation/"><b>Dessine le tien dans le navigateur</b></a><br>Rien à installer, rien n'est envoyé, et ça marche sur téléphone : tu peux le mettre entre les mains d'un enfant. Ajoute des yeux, un chapeau ou une moustache en pâte à modeler, place ta créature dans une mare de pâte, sur une île flottante ou à côté de tes propres mots, puis garde le film ou envoie-le sous forme de lien. Ensuite <a href="https://github.com/fournarin/claymation/discussions/32">montre-nous ce que tu as obtenu</a>, même les ratés.</p>
+<p align="center"><a href="https://fournarin.github.io/claymation/"><b>Fais ton dessin dans le navigateur</b></a><br>Rien à installer, rien n'est envoyé, et ça marche sur téléphone : tu peux le mettre entre les mains d'un enfant. Ajoute des yeux, un chapeau ou une moustache en pâte à modeler, place ta créature dans une mare de pâte, sur une île flottante ou à côté de tes propres mots, puis garde le film ou envoie-le sous forme de lien. Ensuite <a href="https://github.com/fournarin/claymation/discussions/32">montre-nous ce que ça a donné</a>, même si c'est raté.</p>
 
 <p align="center"><a href="../../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <b>Français</b> · <a href="README.pt-BR.md">Português</a> · <a href="README.th.md">ไทย</a></p>
 
@@ -12,23 +12,23 @@
 
 <p align="center"><a href="https://fournarin.github.io/claymation/"><img src="../../gallery/draw.webp" width="960" alt="Un chat en pâte à modeler rouge sur du papier. Un doigt dessine un cercle bleu à côté, qui gonfle, ouvre les yeux et se retrouve avec des jambes et des bras"></a></p>
 
-Prenez en photo un dessin sur papier et il se lève en pâte à modeler, avec ses propres couleurs et ses propres traits. La photo est lue dans votre navigateur, elle n’est envoyée nulle part et aucune IA ne la regarde. Vous pouvez ensuite enregistrer un film qui commence par le dessin. <a href="https://fournarin.github.io/claymation/">Essayez avec un dessin de votre frigo</a> ou avec l’un des quatre de la page.
+Prends en photo un dessin sur papier et il se lève en pâte à modeler, avec ses propres couleurs et ses propres traits. La photo est lue dans ton navigateur, elle n’est envoyée nulle part et aucune IA ne la regarde. Tu peux ensuite enregistrer un film qui commence par le dessin. <a href="https://fournarin.github.io/claymation/">Essaie avec un dessin accroché à ton frigo</a> ou avec l’un des quatre de la page.
 
-Les dessins viennent de <a href="https://github.com/facebookresearch/AnimatedDrawings#amateur-drawings-dataset">Amateur Drawings Dataset</a> (Meta, MIT)
+Les dessins viennent de l'<a href="https://github.com/facebookresearch/AnimatedDrawings#amateur-drawings-dataset">Amateur Drawings Dataset</a> (Meta, MIT).
 
-## C'est quoi
+## C'est quoi ?
 
-claymation est un kit de pâte à modeler pour three.js, avec un skill qui apprend à ton agent de codage à l'utiliser. Décris une scène : l'agent la sculpte, l'éclaire, l'anime à douze poses par seconde et rend la vidéo. Chaque forme est créée en code, sans modèles téléchargés ni IA vidéo. Idéal pour les boucles de lancement, les héros de page, les cartes de vœux, les lettres de titre et les petits jeux.
+claymation est un kit de pâte à modeler pour three.js, avec un skill qui apprend à ton agent de codage à l'utiliser. Décris une scène : l'agent la sculpte, l'éclaire, l'anime à douze poses par seconde et rend la vidéo. Chaque forme est créée en code, sans modèles téléchargés ni IA vidéo. Idéal pour les vidéos de lancement en boucle, les bannières de site, les cartes de vœux, les titres et les petits jeux.
 
 ```bash
 npx skills add fournarin/claymation
 ```
 
-Ça fonctionne dans Claude Code, Codex, Cursor et <a href="https://github.com/vercel-labs/skills">beaucoup d'autres</a>. Il te faut Node 22.20 ou plus récent, et ffmpeg pour la vidéo. Ensuite, demande quelque chose :
+Ça fonctionne avec Claude Code, Codex, Cursor et <a href="https://github.com/vercel-labs/skills">beaucoup d'autres</a>. Il te faut Node 22.20 ou plus récent, et ffmpeg pour la vidéo. Ensuite, demande quelque chose :
 
-> Un chat en pâte à modeler endormi sur le rebord d'une fenêtre pendant que la pluie coule sur la vitre, en boucle de 6 secondes.
+> Un chat en pâte à modeler endormi sur le rebord d'une fenêtre pendant que la pluie coule sur la vitre, dans une boucle de 6 secondes.
 
-L'agent regarde des images fixes de son propre travail et corrige ce qui ne va pas. Si tu as installé le skill il y a un moment, `npx skills update` le rend aussi rapide.
+L'agent regarde des images fixes de son propre travail et corrige ce qui ne va pas. Si tu as installé le skill il y a un moment, `npx skills update` installe la dernière version.
 
 <table>
 <tr>
@@ -64,6 +64,6 @@ Une scène, un jeu, une nouvelle astuce pour le kit : lance-toi, pas besoin de d
 
 ## Soutenir le projet
 
-claymation est gratuit et open source. Si le projet vous plaît, une étoile aide d'autres personnes à le trouver. S'il vous est utile, vous pouvez le soutenir sur <a href="https://github.com/sponsors/fournarin">GitHub Sponsors</a>, chaque mois ou une seule fois, à partir de 1 dollar.
+claymation est gratuit et open source. Si le projet te plaît, une étoile aide d'autres personnes à le trouver. S'il t'est utile, tu peux le soutenir sur <a href="https://github.com/sponsors/fournarin">GitHub Sponsors</a>, chaque mois ou une seule fois, à partir de 1 dollar.
 
 La <a href="../../README.md">version anglaise</a> fait référence. Si quelque chose sonne bizarre, corrige-le. <a href="../../LICENSE">Licence MIT</a>.
