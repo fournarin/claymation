@@ -17,7 +17,8 @@ export function serve(dir, { delay = 0, fail = () => false } = {}) {
   const close = server.close.bind(server); server.close = (...a) => { server.closeAllConnections?.(); return close(...a); };
   return new Promise((ok) => server.once('listening', () => ok(server)));
 }
-export const findChrome = () => [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((f) => f && fs.existsSync(f));
+export const findChrome = () => [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find((f) => f && fs.existsSync(f));
 // picture: the browser asked for this address as an image. A tab knows that from the request itself; without it, the
 // ending of the address has to do.
 export function browserLogError({ level, text, url = '' }, picture = /\.(?:jpe?g|png|gif|webp|avif)(?:[?#]|$)/i.test(url)) {
