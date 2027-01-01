@@ -26,6 +26,7 @@
 - `doodle().add()` and the drawings in `claymation/doodle` take `paint`: a sheet of up to 8 clays laid over a shape. `packPaint()` makes one short enough for a link.
 
 ### Fixed
+- Words with accents, like CAFÉ, SEÑOR or ÇA, can be rolled from clay on the command line, and so can ¿ and ¡. The letters É È Ê Ë Ñ Ü Ç Ã Å and the other common Latin accents used to stop with "no clay letter" outside a browser. Fixes #386.
 - `--at` and `--scale` stop on a value that isn't a number, instead of writing a broken file, and `--gif-width` is named when it is the one that is wrong. By Krrishkumar125 (#401).
 
 ### Tests
