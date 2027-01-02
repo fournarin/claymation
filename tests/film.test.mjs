@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 globalThis.self = globalThis;
-const root = path.resolve(import.meta.dirname, '..'), skill = path.join(root, 'skills/claymation'), lib = (f) => import(path.join(skill, 'assets/lib', f)), run = promisify(execFile);
+const root = path.resolve(import.meta.dirname, '..'), skill = path.join(root, 'skills/claymation'), lib = (f) => import(pathToFileURL(path.join(skill, 'assets/lib', f)).href), run = promisify(execFile);
 const three = createRequire(path.join(skill, 'package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
 const THREE = await import(pathToFileURL(three).href), kit = await lib('claykit.js'), pose = await lib('claypose.js'), folk = await lib('clayfolk.js'), sets = await lib('claysets.js'), fx = await lib('clayfx.js'), sound = await lib('claysound.js'), stage = await lib('claystage.js');
 
