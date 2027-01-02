@@ -417,8 +417,10 @@ $('example').onchange = async () => {
 
 // My scenes: the list is drawn afresh from storage every time, as another tab may have changed it.
 function showMine(note = '') {
+  const list = kept.all();
+  $('mine').textContent = list.length ? `My scenes (${list.length})` : 'My scenes';
   $('mine-note').textContent = note;
-  $('mine-list').replaceChildren(...kept.all().map(({ name }) => {
+  $('mine-list').replaceChildren(...list.map(({ name }) => {
     const row = document.createElement('li');
     row.dataset.name = name;
     for (const [act, text] of [['open', name], ['rename', 'Rename'], ['delete', 'Delete']]) {
@@ -430,6 +432,7 @@ function showMine(note = '') {
     return row;
   }));
 }
+showMine();      // for the number on the button
 $('mine').onclick = () => { showMine(); $('mine-name').value = opened; $('mine-box').showModal(); };
 $('mine-form').onsubmit = (e) => {
   e.preventDefault();

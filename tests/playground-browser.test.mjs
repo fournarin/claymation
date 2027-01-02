@@ -26,7 +26,7 @@ async function page({ draft = DRAFT, init = '', hash = '' } = {}) {
   return t;
 }
 const code = `[...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\\n')`, note = `document.querySelector('#mine-note').textContent`;
-const names = `[...document.querySelectorAll('#mine-list li')].map((l) => l.dataset.name)`;
+const button = `document.querySelector('#mine').textContent`, names = `[...document.querySelectorAll('#mine-list li')].map((l) => l.dataset.name)`;
 const key = async (t, k, text) => { await t.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: k, windowsVirtualKeyCode: { Enter: 13, Escape: 27 }[k], text }); await t.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: k }); };
 const press = async (t, sel) => { await t.js(`document.querySelector(${JSON.stringify(sel)}).focus()`); await key(t, 'Enter', '\r'); };
 const name = async (t, text) => { await t.js(`document.querySelector('#mine-name').select()`); await t.send('Input.insertText', { text }); await key(t, 'Enter', '\r'); };
@@ -34,8 +34,10 @@ const name = async (t, text) => { await t.js(`document.querySelector('#mine-name
 test('a scene is kept by name, opened again, renamed and deleted with the keyboard on a phone, and the draft stays', { skip, timeout: 180000 }, async () => {
   const t = await page(), row = (act) => `#mine-list [data-act=${act}]`;
   assert.ok((await t.until(`${code} === ${JSON.stringify(DRAFT)}`)) >= 0, 'the draft from before is there');
+  assert.equal(await t.js(button), 'My scenes', 'no number while there is nothing to count');
   await press(t, '#mine'); assert.ok(await t.js(`document.querySelector('#mine-box').matches(':modal')`));
   await name(t, '  Frog '); assert.deepEqual([await t.js(names), await t.js(note)], [['Frog'], 'Saved as “Frog”.']);
+  assert.equal(await t.js(button), 'My scenes (1)');
   const small = await t.js(`[...document.querySelectorAll('#mine-box button, #mine-name')].filter((b) => { const r = b.getBoundingClientRect(); return r.height < 44 || r.left < 0 || r.right > innerWidth; }).length`);
   assert.equal(small, 0, 'everything in it is big enough for a thumb and on the screen');
   await key(t, 'Escape'); assert.equal(await t.js(`document.activeElement.id`), 'mine', 'Escape goes back to the button');
@@ -55,8 +57,10 @@ test('a scene is kept by name, opened again, renamed and deleted with the keyboa
   assert.ok((await t.until(`localStorage.getItem('claymation.playground.draft').startsWith('// edited ')`, 5000)) >= 0);
   await t.go('about:blank'); await t.go(`http://127.0.0.1:${srv.address().port}/playground/`);
   assert.ok((await t.until(`${code}.startsWith('// edited // my draft')`)) >= 0, 'the draft is the last edit, as before');
+  assert.equal(await t.js(button), 'My scenes (1)', 'the number is there before the dialog is opened');
   await press(t, '#mine'); assert.deepEqual(await t.js(names), ['Toad'], 'it is there on the next visit');
   await press(t, row('delete')); assert.deepEqual([await t.js(names), await t.js(`document.activeElement.id`)], [[], 'mine-close']);
+  assert.equal(await t.js(button), 'My scenes');
   assert.deepEqual(t.logs, []); await t.close();
 });
 

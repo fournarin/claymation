@@ -33,8 +33,9 @@
              background-image: linear-gradient(45deg, transparent 50%, var(--soft) 50%), linear-gradient(135deg, var(--soft) 50%, transparent 50%);
              background-position: right 15px top 55%, right 10px top 55%; background-size: 5px 5px; background-repeat: no-repeat; }
     /* Eight buttons and a picker in one row at 1366, and the picker beside My scenes on a small phone. */
+    header { column-gap: 8px; }
     header .btn { padding: 0 10px; }
-    #example { width: 185px; text-overflow: ellipsis; }
+    #example { width: min(185px, 48vw); text-overflow: ellipsis; }
     label.toggle { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--soft); cursor: pointer; white-space: nowrap; }
     label.toggle input { accent-color: var(--red); width: 16px; height: 16px; margin: 0; }
 
