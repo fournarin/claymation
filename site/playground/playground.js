@@ -14,7 +14,7 @@ import {
 import { pack, unpack } from './link.js';
 
 const $ = (id) => document.getElementById(id);
-const EXAMPLES = ['ball', 'bunny', 'flower', 'rain', 'rocket', 'campfire', 'birthday-cake', 'jellyfish', 'relay-rover', 'little-train', 'starter', 'lily-pond', 'breakfast', 'balloon-hill', 'snail-log', 'clay-letters', 'doodle'];
+const EXAMPLES = ['ball', 'bunny', 'flower', 'rain', 'rocket', 'campfire', 'birthday-cake', 'jellyfish', 'relay-rover', 'little-train', 'starter', 'lily-pond', 'breakfast', 'balloon-hill', 'snail-log', 'ice-cream', 'snow-globe', 'clay-letters', 'doodle'];
 const store = {
   get: (k, d = null) => { try { return localStorage.getItem('claymation.playground.' + k) ?? d; } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem('claymation.playground.' + k, v); } catch { /* private mode */ } },

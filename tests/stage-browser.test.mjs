@@ -100,6 +100,19 @@ test('comma and period pause and step once around the loop unless the key is alr
   stage.dispose();
 });
 
+test('a scene that runs on steps forward past its seconds, and never back', async () => {
+  const page = fakePage();
+  const stage = await mount(page, '', '../games/pad-hop/scene.js');
+  assert.equal(stage.meta.loop, false);
+  const past = Math.round(stage.meta.seconds * stage.meta.fps) + 3;
+  stage.shoot(past / stage.meta.fps);
+  page.key('.');
+  assert.equal(stage.clock.frame, past + 1);
+  page.key(',');
+  assert.equal(stage.clock.frame, past + 1);
+  stage.dispose();
+});
+
 test('?t= holds one frame and ?fps= changes the frame rate', async () => {
   const page = fakePage();
   const held = await mount(page, 't=1.25');

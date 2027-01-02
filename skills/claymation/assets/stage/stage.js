@@ -123,10 +123,10 @@ export async function mountStage({ scene, canvas, params = new URLSearchParams()
     if (e.key === ',' || e.key === '.') {
       e.preventDefault();
       pause();
-      const { seconds, fps } = stage.meta;
+      const { seconds, fps, loop: loops } = stage.meta, at = Math.max(0, stage.clock.frame), by = e.key === ',' ? -1 : 1;
+      // Only a loop has ends to go round. What runs on, like a game, can't be played backwards.
       const count = Math.max(1, Math.round(seconds * fps));
-      const by = e.key === ',' ? -1 : 1;
-      stage.shoot(((Math.max(0, stage.clock.frame) + by + count) % count) / fps);
+      if (loops || by > 0) stage.shoot((loops ? (at + by + count) % count : at + by) / fps);
     }
     if (e.key === 's') { stage.redraw(); canvas.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `clay-${stage.clock.frame}.png`; a.click(); }); }
   };

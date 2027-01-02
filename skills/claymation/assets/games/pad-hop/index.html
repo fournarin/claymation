@@ -65,7 +65,7 @@
     applyMute();
     let stage;
     try {
-      stage = await mountStage({ scene: './scene.js', params: q });
+      stage = await mountStage({ scene: './scene.js', params: q, keys: false });
     } catch (e) {
       // Say so on the card rather than rolling clay forever (WebGL can be off: old devices, locked-down browsers).
       card(/webgl/i.test(e.message)
