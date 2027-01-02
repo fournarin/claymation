@@ -6,10 +6,13 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
 import os from 'node:os';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 
 globalThis.self = globalThis;
 const root = path.resolve(import.meta.dirname, '..'), skill = path.join(root, 'skills/claymation'), lib = (f) => import(path.join(skill, 'assets/lib', f)), run = promisify(execFile);
-const THREE = await import('three'), kit = await lib('claykit.js'), pose = await lib('claypose.js'), folk = await lib('clayfolk.js'), sets = await lib('claysets.js'), fx = await lib('clayfx.js'), sound = await lib('claysound.js'), stage = await lib('claystage.js');
+const three = createRequire(path.join(skill, 'package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
+const THREE = await import(pathToFileURL(three).href), kit = await lib('claykit.js'), pose = await lib('claypose.js'), folk = await lib('clayfolk.js'), sets = await lib('claysets.js'), fx = await lib('clayfx.js'), sound = await lib('claysound.js'), stage = await lib('claystage.js');
 
 test('a scene can ask for everything the later modules export', () => {
   for (const [file, mod] of [['./clayfolk.js', folk], ['./claysets.js', sets], ['./clayfx.js', fx]]) assert.deepEqual([...stage.LATER[file]].sort(), Object.keys(mod).sort(), file);
