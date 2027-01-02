@@ -1,0 +1,36 @@
+name: Publish
+
+# Puts a release on npm when it is published on GitHub. npm knows this repository and this file by name (Settings >
+# Trusted publisher on the package's page), so there is no token to keep, and the package page shows the commit it was
+# built from. Renaming this file means telling npm its new name.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write     # how npm sees that it is this workflow
+
+concurrency:
+  group: publish
+
+jobs:
+  npm:
+    if: github.repository == 'fournarin/claymation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24     # its npm is new enough for this, the one in 22 is not
+          registry-url: https://registry.npmjs.org
+      - name: Publish the version this release is named after
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "v$version" ]; then echo "::error::The release is $TAG and package.json says $version."; exit 1; fi
+          if [ -n "$(npm view "claymation@$version" version 2>/dev/null)" ]; then echo "::notice::$version is on npm already."; exit 0; fi
+          npm publish --ignore-scripts --tag "$([ "$PRERELEASE" = true ] && echo next || echo latest)"
