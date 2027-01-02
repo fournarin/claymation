@@ -137,6 +137,33 @@ test('a critter stands on its paws in every pose, with a head that can turn', ()
   assert.ok(!xs.some(([x, z]) => Math.abs(x) < 0.1 || Math.abs(z) < 0.02), 'and daylight between them');
 });
 
+test('a critter sits down and gets up again without moving a paw', () => {
+  const at = new THREE.Vector3(), place = (o) => o.getWorldPosition(at).clone();
+  for (const tail of ['thin', 'brush']) for (const legs of [0, 0.5, 1]) for (const plump of [1, 1.3]) {
+    const c = critter({ legs, tail, plump, detail: 40 }), p = c.body.geometry.attributes.position, what = `${tail} tail, legs ${legs}, plump ${plump}`;
+    const look = (sit) => { c.pose({ sit }); c.group.updateMatrixWorld(true); return { paws: ['FL', 'FR', 'BL', 'BR'].map((n) => place(c.bones[n + '3'])), rump: place(c.bones.rump), neck: place(c.bones.neck) }; };
+    const stand = look(0); let low = 0, sat;
+    for (let i = 1; i <= 10; i++) {
+      sat = look(i / 10);
+      sat.paws.forEach((q, k) => assert.ok(q.distanceTo(stand.paws[k]) < 0.005, `${what}: paw ${k} stays at sit ${i / 10}`));
+      for (let k = 0; k < p.count; k++) low = Math.min(low, p.getY(k));
+    }
+    assert.ok(low > -0.02, `${what}: nothing goes into the ground (${low.toFixed(3)})`);
+    assert.ok(sat.rump.y < 0.31 && sat.rump.y < stand.rump.y - 0.05, `${what}: the rump comes down`);
+    assert.ok(sat.neck.y - sat.rump.y > 0.06 + 0.15 * legs, `${what}: and the chest stays up`);
+    assert.ok(look(0).rump.distanceTo(stand.rump) < 1e-6, `${what}: up again`);
+  }
+  // A tail held low is lifted off the ground little by little, not at the first bit of sitting.
+  const low = critter({ legs: 0, plump: 1.3, tail: 'brush', detail: 40 }), q = low.body.geometry.attributes.position; let was = null, jump = 0;
+  for (let i = 0; i <= 50; i++) {
+    low.pose({ sit: i / 50, tail: -1 }); const now = Float32Array.from(q.array);
+    if (was) for (let k = 0; k < now.length; k++) jump = Math.max(jump, Math.abs(now[k] - was[k]));
+    was = now;
+  }
+  assert.ok(jump < 0.05, `the tail does not jump (${jump.toFixed(3)})`);
+  assert.throws(() => critter({ pose: 'loaf', detail: 16 }).pose({ sit: 1 }), /can sit down/);
+});
+
 test('a critter\'s ears lean out, and its eyes can have a colour', () => {
   for (const ears of ['cat', 'fox']) {
     const p = critter({ ears, eyes: 'none', detail: 60 }).head.children[0].geometry.attributes.position; let tip = 0;

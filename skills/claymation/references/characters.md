@@ -62,6 +62,7 @@ Distance drives the feet, so they never slide. About 0.9 units a second is a str
 
 - `walkAlong(path, d, { gait: 'walk' | 'trot' | 'run', wag })`, for one made with `pose: 'stand'`. A dog trots at about 1.2 units a second at scale 0.6.
 - `pose({ y, pitch, bend, turn, neck, wag, tail, blink, feet: { FL: [x, y, z] } })`. `wag: Math.sin(t * 14)` is a happy dog.
+- `sit` from 0 to 1, in `pose` or `walkAlong`, for one made with `pose: 'stand'`: it goes down on its haunches and comes up again, and the paws stay where they are. Let it come to a stop first, with `end`: `dog.walkAlong(path, d, { end: 2, sit, wag })`. To walk on, `start: 2` and a new `end`. The longer the `legs`, the more upright it sits: 0.7 or more for a dog or a cat that sits up, and with very short ones it nearly lies down.
 
 ## Places
 

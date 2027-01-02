@@ -1901,7 +1901,7 @@ export function roundedProfile(width, height, roll = Math.min(height, width / 4)
 // { group, head, body, pose, walk, walkAlong, bones }: head is a group pivoting at the head's centre, so it can turn
 // and nod, and body is the piece of body, legs and tail. Breathing is kit.squash(body, ...) on a slow sine. walk(d)
 // puts the paws where they belong after distance d (move the group by the same d), walkAlong(kit.path(...), d) does
-// both, and pose({ wag, tail, neck, blink, feet }) is for everything else.
+// both, and pose({ sit, wag, tail, neck, blink, feet }) is for everything else.
 export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'thin', eyes = 'open', legs = 0.5, plump = 1,
   colors = {}, stripes = 0, seed = 1, detail = 90, material = {} } = {}) {
   for (const [what, got, known] of [['pose', pose, ['stand', 'sit', 'loaf', 'curl']], ['ears', ears, ['cat', 'fox', 'round', 'floppy', 'long', 'none']], ['tail', tail, ['thin', 'brush', 'stub', 'none']], ['eyes', eyes, ['open', 'closed', 'none']]]) if (!known.includes(got)) throw new Error(`critter: no ${what} called "${got}". There is ${known.join(', ')}`);
@@ -1917,7 +1917,7 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
     };
     const parts = [];
     for (let k = 0; k < n; k++) parts.push(sd.capsule(at(k / n), at((k + 1) / n), rad(k / n), rad((k + 1) / n)));
-    return { f: op.union(...parts), end: at(1), at };
+    return { f: op.union(...parts), end: at(1), at, rad };
   };
   const tailRad = { thin: (u) => (0.045 - 0.012 * u) * p, brush: (u) => (0.06 + 0.09 * Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.7) * p, stub: () => 0.06 * p }[tail];
   // Soft region edges, so painted patches blend over a few cells instead of following the mesh in steps.
@@ -2063,12 +2063,47 @@ function moving({ group, head, body, headAt, tailT, frame, plump: p, seeing, bod
     R.bones.neck.add(head); head.position.set(headAt[0] - spec.neck.at[0], headAt[1] - spec.neck.at[1], headAt[2]);
     return R;
   };
+  // Going down into a sit: the haunches come down on the ground just behind the hind paws, as near as the folded legs
+  // let them, and the front legs stay straight and push the chest up. So no paw has to move.
+  function sitting(s) {
+    const { h, by } = frame, legs = (h - 0.16) / 0.3, mid = h * 0.52, low = 0.18 * p + 0.04 * h, down = low + legs * Math.max(0, (tailT?.rad(0.5) ?? 0) - 0.15);     // a fat tail needs room
+    const fold = Math.abs(by - 0.03 - 2 * mid + 0.06) + 0.03, back = Math.sqrt(Math.max(0, fold ** 2 - (low - 0.09) ** 2));
+    const x = -back * Math.sin(s * Math.PI / 2), y = (down - by) * s, bend = 0.3 * s, c = Math.cos(bend), n = Math.sin(bend);
+    // Where the shoulder is from the rump, and the front paw: the chest tips up until one leg fits between the two.
+    const sx = 0.22 + 0.2 * c + 0.03 * n, sy = 0.2 * n - 0.03 * c, arm = Math.hypot(sx, sy), leg = (by - 0.09) * 0.995;
+    const dx = 0.43 - x, dy = 0.06 - by - y, far = Math.hypot(dx, dy);
+    const up = Math.acos(Math.min(1, Math.max(-1, (arm * arm + far * far - leg * leg) / (2 * arm * far))));
+    return { x, y, bend, pitch: (Math.atan2(dy, dx) + up - Math.atan2(sy, sx)) * Math.min(1, s * 20) };
+  }
+  // Tipped up with the body the tail would go into the ground. How far to raise its root and then to turn it there, so
+  // that it lies on it.
+  function offGround(y, pitch, tail) {
+    const at = (k) => tailT.at(k / 9), rad = (k) => tailT.rad(k / 9) * 1.2 + 0.01, [ox, oy] = at(0), low = frame.by + y + (ox + 0.2) * Math.sin(pitch) + (oy - frame.by) * Math.cos(pitch);
+    const up = Math.max(0, rad(1) - low);
+    const clear = (lift) => {
+      let a = pitch + lift, Y = low + up;
+      for (let k = 0; k < 9; k += 3) {
+        const [x0, y0] = at(k), h = (n) => Y + (at(n)[0] - x0) * Math.sin(a) + (at(n)[1] - y0) * Math.cos(a);
+        a -= tail * 0.3;
+        for (let n = k + 1; n <= k + 3; n++) if (h(n) < rad(n)) return false;
+        Y = h(k + 3);
+      }
+      return true;
+    };
+    let lo = 0, hi = -1.6; if (clear(lo)) return [up, 0];
+    for (let k = 0; k < 12; k++) { const a = (lo + hi) / 2; if (clear(a)) hi = a; else lo = a; }
+    return [up, hi];
+  }
   // All lengths are the animal's own (about 1 long). feet: { FL: [x, y, z] } moves a paw from where it rests: front or
   // back, left or right. pitch tips the chest up, wag swings the tail (-1 to 1), tail lifts it, blink shuts the eyes.
-  function pose({ x = 0, y = 0, pitch = 0, bend = 0, roll = 0, turn = 0, wag = 0, tail = 0, neck = 0, blink = false, feet: F = {}, paws = {}, yaws = {} } = {}) {
+  // sit: 0 stands, 1 sits, and the paws stay where they are.
+  function pose({ x = 0, y = 0, pitch = 0, bend = 0, roll = 0, turn = 0, wag = 0, tail = 0, neck = 0, sit = 0, blink = false, feet: F = {}, paws = {}, yaws = {} } = {}) {
+    if (sit && !frame) throw new Error("critter: only an animal made with pose: 'stand' can sit down");
     const r = bones(), b = r.bones; r.reset();
     const u = touch({ x, y, pitch, bend, roll, turn, tail, neck }, 3);       // never quite where it was meant to be
     neck += 0.018 * u[0]; turn += 0.01 * u[1]; roll += 0.006 * u[2];
+    const S = sit > 0 ? sitting(Math.min(1, sit)) : null;
+    if (S) { x += S.x; y += S.y; pitch += S.pitch; bend += S.bend; neck -= (S.pitch + S.bend) * 0.25; }     // it goes on looking ahead
     b.rump.position.x += x; b.rump.position.y += y; b.rump.quaternion.setFromEuler(E.set(roll, 0, pitch)); b.chest.quaternion.setFromEuler(E.set(0, turn, bend)); b.neck.quaternion.setFromEuler(E.set(0, 0, neck - (pitch + bend) * 0.7));
     for (const n of Object.keys(feet)) {
       const at = feet[n], f = F[n] ?? [0, 0, 0], to = [at[0] + f[0], at[1] + f[1], at[2] + f[2]];
@@ -2076,6 +2111,7 @@ function moving({ group, head, body, headAt, tailT, frame, plump: p, seeing, bod
       r.face(n + '3', Q.setFromEuler(E.set(0, yaws[n] ?? 0, -(paws[n] ?? 0))).clone());
     }
     if (tailT) for (let k = 0; k < 3; k++) b['tail' + k].quaternion.setFromEuler(E.set(frame ? 0 : wag * 0.12, wag * (frame ? 0.34 : 0.16), -tail * 0.3));
+    if (S && tailT) { const ease = Math.min(1, sit * 4), [up, lift] = offGround(y, pitch, tail).map((v) => v * ease); b.tail0.position.x += up * Math.sin(pitch); b.tail0.position.y += up * Math.cos(pitch); b.tail0.quaternion.premultiply(Q.setFromEuler(E.set(0, 0, lift))); }
     for (const e of seeing) e.scale.y = blink ? 0.12 : 1;
     r.update();
   }
