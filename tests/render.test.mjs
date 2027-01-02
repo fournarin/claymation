@@ -504,6 +504,30 @@ test('--mp4-fps 30 holds 12 and 15 fps poses as whole frames, the same with any 
   }
 });
 
+test('a caption is in the film while it is said, inside the safe window, and one that no font can draw stops the render', (t) => {
+  try { assert.match(execFileSync('ffmpeg', ['-hide_banner', '-h', 'filter=ass'], { encoding: 'utf8', stdio: 'pipe' }), /^Filter ass/); } catch { t.skip('ffmpeg with libass not installed'); return; }
+  const W = 270, H = 480, scene = path.join(tmp, 'said.mjs'), out = path.join(tmp, 'said');
+  const say = (words) => fs.writeFileSync(scene, `export const meta = { seconds: 2, fps: 4, loop: false, lens: false };
+    export const build = ({ THREE, scene }) => { scene.clear(); scene.background = new THREE.Color(0x808080); return { captions: [[0.5, ${JSON.stringify(words)}, { length: 1 }]] }; };`);
+  say('WHO TOOK MY PIE? IT WAS RIGHT HERE!');
+  render(scene, '--size', `${W}x${H}`, '--mp4', '--gif', '--frames', '--out', out);
+  for (const kind of ['mp4', 'gif']) {
+    const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', `${out}.${kind}`, '-vf', 'fps=4', '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'], { maxBuffer: 1 << 28, stdio: 'pipe' });
+    for (let f = 0; f < 8; f++) {
+      const bare = framePixels(out, f), xs = [], ys = [];      // --frames writes the same picture without the words
+      let white = 0, dark = 255;
+      for (let i = 0; i < W * H; i++) { const now = raw[(f * W * H + i) * 4]; if (Math.abs(now - bare[i * 4]) > 60) { xs.push(i % W); ys.push(Math.floor(i / W)); white = Math.max(white, now); dark = Math.min(dark, now); } }
+      if (f < 2 || f > 5) { assert.equal(xs.length, 0, `${kind}: nothing is said in frame ${f}`); continue; }
+      const [left, right, top, bottom] = [Math.min(...xs) / W, Math.max(...xs) / W, Math.min(...ys) / H, Math.max(...ys) / H];
+      assert.ok(left > 0.11 && right < 0.823 && right - left > 0.4 && top > 0.5 && bottom < 0.65, `${kind}, frame ${f}: the words reach from ${left.toFixed(3)}, ${top.toFixed(3)} to ${right.toFixed(3)}, ${bottom.toFixed(3)}`);
+      assert.ok(white > 245 && dark < 40, `${kind}, frame ${f}: white is ${white} and the edge ${dark}`);
+    }
+  }
+  say('Pie \u{10fffd}');
+  assert.throws(() => render(scene, '--size', `${W}x${H}`, '--mp4', '--out', `${out}-not`), /captions: ffmpeg finds no font/);
+  assert.ok(!fs.existsSync(`${out}-not.mp4`));
+});
+
 test('a loop: false scene poses every frame once and in order, the same on every run', () => {
   // Each pose is worked out from the one before it, so a frame skipped, repeated or out of order moves all the rest.
   const sim = path.join(tmp, 'sim.mjs');

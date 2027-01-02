@@ -74,6 +74,7 @@
         const SAY = {
           th: ['มีคนปั้นสิ่งนี้ให้คุณ', 'รอสักครู่ กำลังจัดฉากดินปั้น'], es: ['Alguien hizo esto para ti.', 'Un momento, lo estamos montando en plastilina.'], fr: ['Quelqu’un a fait ceci pour vous.', 'Un instant, la pâte à modeler se met en place.'],
           de: ['Das hat jemand für dich gemacht.', 'Einen Moment, die Knete wird aufgebaut.'], it: ['Qualcuno l’ha fatto per te.', 'Un attimo, lo prepariamo con la plastilina.'], pt: ['Alguém fez isto para você.', 'Um momento, a massinha está sendo montada.'], ja: ['あなたへの贈りものです。', '少しお待ちください。粘土で準備しています。'], zh: ['有人为你做了这个。', '请稍等，黏土正在布置中。'],
+          'zh-Hant': ['有人為你做了這個。', '請稍等，黏土正在準備中。'],
           ko: ['누군가 당신을 위해 만들었어요.', '잠시만 기다려 주세요. 점토로 꾸미고 있어요.'],
           id: ['Seseorang membuat ini untukmu.', 'Sebentar ya, ini sedang dibentuk dari tanah liat.'],
           nl: ['Iemand heeft dit voor je gemaakt.', 'Een ogenblik, het wordt in klei opgebouwd.'], vi: ['Có người đã làm cái này cho bạn.', 'Chờ chút nhé, nó đang được dựng bằng đất sét.'], tr: ['Bunu biri senin için yaptı.', 'Bir dakika, kille hazırlanıyor.'],
@@ -84,7 +85,8 @@
           bn: ['কেউ এটা তোমার জন্য বানিয়েছে।', 'একটু অপেক্ষা করো, মাটি দিয়ে সাজানো হচ্ছে।'],
           uk: ['Хтось зробив це для тебе.', 'Зачекай хвильку, ми ліпимо це з пластиліну.'],
         };
-        const lang = navigator.language.slice(0, 2), rtl = /^(ar|he|fa|ur)$/.test(lang); window.gift = SAY[lang] ?? ['Somebody made this for you.', 'One moment. It is being set up in clay.'];
+        const langOf = (tag) => { const l = String(tag || '').toLowerCase(); return /^zh-(tw|hk|mo)(?:-|$)/.test(l) || /^zh-hant(?:-|$)/.test(l) ? 'zh-Hant' : l.slice(0, 2); };
+        const lang = langOf(navigator.language), rtl = /^(ar|he|fa|ur)$/.test(lang); window.gift = SAY[lang] ?? ['Somebody made this for you.', 'One moment. It is being set up in clay.'];
         document.documentElement.classList.add('gift'); const [h, p] = [document.querySelector('.say h1'), document.querySelector('#what')]; [h.textContent, p.textContent] = window.gift; if (SAY[lang]) { h.lang = p.lang = lang; if (rtl) h.parentElement.dir = 'rtl'; }
       }
     </script>

@@ -1,4 +1,4 @@
-# A film people share: shots, sound and small effects
+# A film people share: shots, sound, captions and small effects
 
 For anything with a story in it. `assets/scenes/pie.js` does all of this in 8 seconds: copy it.
 
@@ -52,6 +52,24 @@ sound: {
 - **Options**: `gain` (1; steps about 0.3), `pitch`, `pan` -1 to 1, `length` in seconds.
 
 Give a sound to everything that touches, and to every change of face. Put it on the exact frame of the contact, taken from the same constants that time the acting. `talk` goes with `kit.mouthing`. Too many at once is mud: one lead sound at a time.
+
+## Captions
+
+Most people watch with the sound off. Return what is said as `captions`, next to `sound`, and it is in the MP4, WebP and GIF:
+
+```js
+captions: [
+  [0.4, 'Who took my pie?'],
+  [3.2, 'Not me.', { length: 1 }],      // seconds. Without it a caption stays as long as it takes to read
+]
+```
+
+- **The browser preview does not show them**, and neither do stills, sheets and `--frames`: ffmpeg writes them over the finished film. To see one, take a picture out of the MP4 (`--draft` will do): `ffmpeg -ss 1 -i out/pie.mp4 -frames:v 1 out/look.png`.
+- Any language: ffmpeg finds a font that has the letters, and the render does not start if there is none. Leave emoji out: they come out as white line drawings, and on a Mac ffmpeg has no font for them.
+- Two lines at most: about 40 letters in a 9:16 film and 80 in a wide one, half as many in Chinese, Japanese or Korean. Say a longer one in two captions. `\n` begins the second line where you want it.
+- The next caption takes the place of the last one, so nothing has to be timed twice.
+- In a 9:16 film they stand at the bottom of the window that `safe: true` keeps clear, 55 to 65 % of the way down. Keep faces, hands and props above that.
+- The ffmpeg needs libass. Homebrew's plain `ffmpeg` has none: `brew install ffmpeg-full`, and put `$(brew --prefix ffmpeg-full)/bin` first on the PATH.
 
 ## Small effects
 
