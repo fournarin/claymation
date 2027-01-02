@@ -507,8 +507,8 @@ test('--mp4-fps 30 holds 12 and 15 fps poses as whole frames, the same with any 
 test('a caption is in the film while it is said, inside the safe window, and one that no font can draw stops the render', (t) => {
   try { assert.match(execFileSync('ffmpeg', ['-hide_banner', '-h', 'filter=ass'], { encoding: 'utf8', stdio: 'pipe' }), /^Filter ass/); } catch { t.skip('ffmpeg with libass not installed'); return; }
   const W = 270, H = 480, scene = path.join(tmp, 'said.mjs'), out = path.join(tmp, 'said');
-  const say = (words) => fs.writeFileSync(scene, `export const meta = { seconds: 2, fps: 4, loop: false, lens: false };
-    export const build = ({ THREE, scene }) => { scene.clear(); scene.background = new THREE.Color(0x808080); return { captions: [[0.5, ${JSON.stringify(words)}, { length: 1 }]] }; };`);
+  const say = (words, look = {}) => fs.writeFileSync(scene, `export const meta = { seconds: 2, fps: 4, loop: false, lens: false };
+    export const build = ({ THREE, scene }) => { scene.clear(); scene.background = new THREE.Color(0x808080); return { captions: [[0.5, ${JSON.stringify(words)}, ${JSON.stringify({ length: 1, ...look })}]] }; };`);
   say('WHO TOOK MY PIE? IT WAS RIGHT HERE!');
   render(scene, '--size', `${W}x${H}`, '--mp4', '--gif', '--frames', '--out', out);
   for (const kind of ['mp4', 'gif']) {
@@ -524,8 +524,9 @@ test('a caption is in the film while it is said, inside the safe window, and one
     }
   }
   assert.equal(fs.readFileSync(`${out}.srt`, 'utf8'), '1\n00:00:00,500 --> 00:00:01,500\nWHO TOOK MY PIE?\nIT WAS RIGHT HERE!\n\n');
-  say('Pie \u{10fffd}');
-  assert.throws(() => render(scene, '--size', `${W}x${H}`, '--mp4', '--out', `${out}-not`), /captions: ffmpeg finds no font/);
+  for (const [words, look, why] of [['Pie \u{10fffd}', {}, /finds no font here/], ['Pie', { font: 'No Such Font' }, /finds no font called "No Such Font"/]]) {
+    say(words, look); assert.throws(() => render(scene, '--size', `${W}x${H}`, '--mp4', '--out', `${out}-not`), why);
+  }
   for (const kind of ['mp4', 'srt']) assert.ok(!fs.existsSync(`${out}-not.${kind}`));
 });
 

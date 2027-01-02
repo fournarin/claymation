@@ -1115,6 +1115,9 @@ if (still != null) {
     if (tried.error) throw tried.error;
     const all = (find) => [...tried.stderr.matchAll(find)].map((m) => m[1]);
     if (tried.status !== 0) stop(`ffmpeg cannot draw them (does it have libass?): ${all(/\[(?:error|fatal)\] (.*)/g)[0] ?? tried.signal}. Homebrew's plain ffmpeg has none: brew install ffmpeg-full, and put $(brew --prefix ffmpeg-full)/bin first on the PATH`);
+    // For a font it does not find it takes another one and only mentions it: (Nunito Black, 700, 0) -> /System/Library/Fonts/Helvetica.ttc, -1, Helvetica-Bold
+    const bare = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), took = new Map([...tried.stderr.matchAll(/fontselect: \((.*), \d+, \d+\) -> (.*)/g)].map((m) => [m[1], m[2]]).reverse());
+    for (const [asked, got] of took) if (asked !== 'Arial' && !bare(got).includes(bare(asked))) stop(`ffmpeg finds no font called "${asked}" here, and would take ${got.split(', ').at(-1)}. Install it, or name one that is there`);
     const missing = new Set(all(/(?:any fallback with glyph|Glyph) 0x(\w+) (?:for|not found in) font/g).map((hex) => String.fromCodePoint(parseInt(hex, 16))));
     if (missing.size) stop(`ffmpeg finds no font here that it can draw ${[...missing].join('')} with. Install one (Noto is free and has every script), or say it without`);
     write(list, film, Math.max(0, ...all(/ w:(\d+) h:\d+ crop=/g)));

@@ -72,6 +72,17 @@ captions: [
 - Next to the MP4 is a `.srt` with the same words and times, for YouTube and others that search and translate by it.
 - The ffmpeg needs libass. Homebrew's plain `ffmpeg` has none: `brew install ffmpeg-full`, and put `$(brew --prefix ffmpeg-full)/bin` first on the PATH.
 
+They are white with a dark edge, which reads well over any picture. A film can have a look of its own, and so can one caption, such as a colour for each speaker:
+
+```js
+captions: {
+  font: 'Georgia', size: 1.1, color: 0xfff3d6, edge: 0x3a2418,
+  at: [[0.4, 'Who took my pie?'], [3.2, 'Not me.', { color: 0xffd84a, top: true }]],
+}
+```
+
+`font` is the name of one that is installed, and the render stops if it is not. `size` is 1 for the usual one. `top: true` puts the words at the top of the clear part, for a moment that needs the room further down.
+
 ## Small effects
 
 Each is a group. Make it and place it in `build()`, then `play(t - when)` in `update`. It hides itself before and after.
