@@ -56,9 +56,12 @@
     }
     // A scene is code, and this page is a link anybody can send: only one from the same place runs, as it could read what the
     // browser keeps for the whole site.
-    const scene = new URL(q.get('scene') || '../scenes/lily-pond.js', location.href);
-    (scene.origin === location.origin ? mountStage({ scene: scene.href, params: q,
-                 note: document.getElementById('note'), button: document.getElementById('play') }) : Promise.reject(new Error('it has to be on the same site as this page')))
+    const show = async () => {
+      const scene = new URL(q.get('scene') || '../scenes/lily-pond.js', location.href);
+      if (scene.origin !== location.origin) throw new Error('it has to be on the same site as this page');
+      await mountStage({ scene: scene.href, params: q, note: document.getElementById('note'), button: document.getElementById('play') });
+    };
+    show()
       .then(() => { document.body.classList.remove('waiting'); poster.remove(); })
       .catch((e) => { document.getElementById('note').textContent = 'Could not load the scene: ' + e.message; console.error(e); });
   </script>

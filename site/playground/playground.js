@@ -199,7 +199,7 @@ let meta = null;
 const tell = (type, more = {}, to = frame) => to.contentWindow?.postMessage({ type, ...more }, '*');
 const hears = new WeakMap(), owed = {};
 addEventListener('message', (e) => hears.get(e.source)?.(e.data));
-const ask = (type, more) => new Promise((ok) => { owed[type] = ok; tell(type, more); });
+const ask = (type, more) => new Promise((ok) => { (owed[type] ??= []).push(ok); tell(type, more); });   // the answers come in the order they were asked for
 // The preview as one page, see site/closed.mjs: the one of this release, and loaded once for all runs.
 let pane = null;
 const preview = () => (pane ??= fetch(`preview.html${new URL(import.meta.url).search}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }).catch((err) => { pane = null; throw err; }));
@@ -275,13 +275,13 @@ function run() {
     if (r.type === 'clock') showClock(r);
     if (r.type === 'step') $('scrub').value = String(r.t);
     if (r.type === 'key') playback(r.key, r.repeat);
-    if (r.type === 'png' || r.type === 'glb') { owed[r.type]?.(r); delete owed[r.type]; }
+    if (r.type === 'png' || r.type === 'glb') owed[r.type]?.shift()?.(r);
   };
   // The new scene fades in over the old one, then the old iframe goes.
   const swap = () => {
     const old = frame;
     frame = next;
-    for (const type in owed) { owed[type]({ error: 'the scene was run again' }); delete owed[type]; }
+    for (const type in owed) for (const ok of owed[type].splice(0)) ok({ error: 'the scene was run again' });
     $('scrub').max = String(meta.seconds || 1);
     if (!playing) { tell('pause'); tell('shoot', { t: Number($('scrub').value) % (meta.seconds || 1) }); }
     label();

@@ -341,8 +341,8 @@ test('the playground\'s preview is one page with every module inside, so a close
   const html = fs.readFileSync(path.join(out, 'playground/preview.html'), 'utf8'), { imports: modules } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
   assert.doesNotMatch(html, /(?:src|href)="(?!data:)/);
   for (const [name, url] of Object.entries(modules)) {
-    const code = decodeURIComponent(url.replace('data:text/javascript;charset=utf-8,', '')); assert.ok(code, name);
-    for (const [, to] of code.matchAll(/^(?:import|export)[^'"\n]*from\s*'([^']+)'|\bimport\('([^']+)'\)/gm)) if (to) assert.ok(to in modules, `${name} has ${to}`);
+    const [, code] = url.split(/^data:text\/javascript;charset=utf-8,/); assert.ok(code, `${name} is in the page`);
+    for (const [, , to] of decodeURIComponent(code).matchAll(/(?:^(?:import|export)\b[^;'"]*?\bfrom|^import|\bimport\()\s*(['"])([^'"]+)\1/gm)) assert.ok(to in modules, `${name} has ${to}`);
   }
   for (const f of ['three', 'three/addons/controls/OrbitControls.js', 'lib/claykit.js', 'lib/clayfolk.js', 'lib/clayexport.js']) assert.ok(f in modules, f);
 });

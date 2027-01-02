@@ -145,7 +145,9 @@ test('a scene from a link reaches neither the page nor what the browser keeps fo
   assert.equal(await t.js(`localStorage.getItem('seen')`), null);
   await t.go(`${at}/stage/?scene=${encodeURIComponent(`data:text/javascript,${mark}`)}`);
   assert.ok((await t.until(`document.querySelector('#note').textContent === 'Could not load the scene: it has to be on the same site as this page'`, 20000)) >= 0);
-  assert.equal(await t.js(`localStorage.getItem('seen')`), null); await t.close();
+  assert.equal(await t.js(`localStorage.getItem('seen')`), null);
+  await t.go(`${at}/stage/?scene=${encodeURIComponent('http://[')}`);
+  assert.ok((await t.until(`document.querySelector('#note').textContent.startsWith('Could not load the scene: ')`, 20000)) >= 0, 'an address that is none is said too'); await t.close();
 });
 
 test('the buttons and keys still work the scene in its closed frame', { skip, timeout: 180000 }, async () => {
@@ -157,10 +159,11 @@ test('the buttons and keys still work the scene in its closed frame', { skip, ti
   assert.ok((await t.until(`${clock} === '1.00s f12'`, 20000)) >= 0, 'the scrubber moves it');
   await t.js(`for (let i = 0; i < 3; i++) document.querySelector('#next').click()`);
   assert.ok((await t.until(`${clock} === '1.25s f15' && document.querySelector('#scrub').value === '1.25'`, 20000)) >= 0, 'three quick presses are three frames');
-  await t.js(`document.querySelector('#light').value = 'night'; document.querySelector('#light').onchange()`); await hit('snap'); await hit('glb');
-  assert.ok((await t.until(`saved.length === 2 && document.querySelector('#glb').textContent === 'GLB'`, 60000)) >= 0, 'both files are saved');
-  assert.deepEqual((await t.js('saved')).sort(), [['ball-15.png', '\x89PNG'], ['ball.glb', 'glTF']]);
+  await t.js(`document.querySelector('#light').value = 'night'; document.querySelector('#light').onchange()`); await hit('glb');
+  await t.js(`for (const id of ['snap', 'next', 'snap']) document.querySelector('#' + id).click()`);
+  assert.ok((await t.until(`saved.length === 3 && document.querySelector('#glb').textContent === 'GLB'`, 60000)) >= 0, 'the model and both pictures are saved');
+  assert.deepEqual((await t.js('saved')).sort(), [['ball-15.png', '\x89PNG'], ['ball-16.png', '\x89PNG'], ['ball.glb', 'glTF']]);
   await t.click('#stagebox iframe'); for (const type of ['keyDown', 'keyUp']) await t.send('Input.dispatchKeyEvent', { type, key: ',', code: 'Comma', windowsVirtualKeyCode: 188 });
-  assert.ok((await t.until(`${clock} === '1.17s f14'`, 20000)) >= 0, 'a key pressed in the preview counts too');
+  assert.ok((await t.until(`${clock} === '1.25s f15'`, 20000)) >= 0, 'a key pressed in the preview counts too');
   assert.deepEqual(t.logs, []); await t.close();
 });
