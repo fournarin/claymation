@@ -127,6 +127,30 @@ export const ACTS = {
     { squash: 1.05, sway: 0.1 },
     {},
   ),
+  // dizzy: after a spin the room keeps turning. Its eyes circle twice while its body sways round,
+  // it nearly topples, then shakes the feeling off.
+  dizzy: S(
+    ...Array.from({ length: 17 }, (_, i) => {
+      const a = (i * Math.PI) / 4, b = a / 2;
+      return { look: [0.95 * Math.cos(a), 0.9 * Math.sin(a)], roll: 0.26 * Math.sin(b), bend: 0.09 * Math.cos(b), sway: 0.4 + 0.25 * Math.cos(b), mouth: 'oh' };
+    }),
+    { roll: 0.22, bend: 0.1, sway: 0.7, look: [0.25, 0.9], mouth: 'oh' },
+    { roll: 0.46, bend: 0.13, sway: 0.85, squash: 0.97, look: [0, 0.95], mouth: 'oh' },
+    { roll: 0.7, bend: 0.15, sway: 0.95, squash: 0.95, look: [-0.3, 0.8], mouth: 'oh' },
+    { roll: 0.86, bend: 0.14, sway: 1, squash: 0.93, shut: 0.15, look: [-0.6, 0.4], mouth: 'oh' },
+    { roll: 0.78, bend: 0.1, sway: 0.9, squash: 0.98, look: [-0.85, 0.1], mouth: 'oh' },
+    { roll: 0.5, bend: 0.04, sway: 0.7, squash: 1.06, look: [-0.9, 0], mouth: 'oh' },
+    { roll: 0.2, bend: -0.02, sway: 0.35, squash: 0.96, look: [-0.7, 0], mouth: 'flat' },
+    { roll: -0.12, bend: 0.02, sway: -0.35, squash: 1.04, look: [-0.4, 0], mouth: 'flat' },
+    { roll: 0.05, bend: 0.03, sway: 0.15, squash: 0.99, look: [-0.15, 0], mouth: 'flat' },
+    { twist: -0.3, bend: -0.04, roll: -0.08, sway: 0.35, squash: 0.96, shut: 0.55, look: [0.25, 0], mouth: 'flat' },
+    { twist: 0.3, bend: 0.04, roll: 0.08, sway: -0.25, squash: 0.98, shut: 0.6, look: [-0.2, 0], mouth: 'flat' },
+    { twist: -0.22, bend: -0.03, roll: -0.06, sway: 0.2, squash: 0.97, shut: 0.45, look: [0.15, 0], mouth: 'flat' },
+    { twist: 0.2, bend: 0.03, roll: 0.05, sway: -0.18, squash: 0.99, shut: 0.35, look: [-0.1, 0], mouth: 'flat' },
+    { twist: -0.1, bend: -0.015, roll: -0.025, sway: 0.1, squash: 0.98, shut: 0.2, mouth: 'flat' },
+    { twist: 0.03, squash: 1.02, shut: 0.1, mouth: 'flat' },
+    {},
+  ),
   // hooray: a short crouch, two quick little jumps with the arms thrown up, and a moment to enjoy it
   cheer: S(
     { squash: 0.9, sway: -0.2, look: [0, 0.3] },
@@ -182,7 +206,7 @@ export const ACTS = {
   ),
   amazed: S({ squash: 0.9, mouth: 'oh' }, { squash: 1.12, mouth: 'oh' }, ...hold({ squash: 1.03, mouth: 'oh' }, 6), { shut: 1 }, {}),
 };
-const IDLE = ['look', 'hop', 'wave', 'peek', 'shy', 'dance', 'stretch', 'sneeze', 'puzzled', 'yawn', 'nod', 'no', 'shiver', 'cheer', 'spin', 'sleep', 'hiccup', 'go'];
+const IDLE = ['look', 'hop', 'wave', 'peek', 'shy', 'dance', 'stretch', 'sneeze', 'puzzled', 'yawn', 'nod', 'no', 'shiver', 'cheer', 'spin', 'dizzy', 'sleep', 'hiccup', 'go'];
 
 export function alive(d, { seed = 1, calm = false } = {}) {
   let s = (seed * 7919 + 17) % 2147483647, frame = 0, act = null, at = 0, wait = 10; const turns = [...IDLE];
