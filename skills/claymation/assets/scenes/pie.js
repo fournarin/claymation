@@ -40,7 +40,7 @@ export function build({ THREE, kit, scene, camera, aspect, set }) {
     [HERS, { target: [0.02, 0.78, 0], dir: [0.05, 0.14, 1], width: 2.5, height: 1.55, tallWidth: 1.9, tallHeight: 1.7, push: 1.08, safe: tall }],
   ], { set, seconds: END });
 
-  const oh = kit.sign('exclaim', { length: 0.7 }), love = kit.sign('heart', { length: 1.6 }); scene.add(oh, love); oh.position.set(-0.58, 1.48, 0.3); love.position.set(0, 1.2, 0.1);
+  const oh = kit.sign('exclaim', { length: 0.7 }), love = kit.sign('heart', { length: 1.6 }); scene.add(oh, love); oh.position.set(-0.02, 1.02, 0.2); oh.scale.setScalar(0.7); love.position.set(0.02, 0.85, 0.1);
   const steps = []; for (let d = 0.12; d < IN; d += 0.3) steps.push([d, 'step', { gain: 0.3, pitch: 1.5, pan: -0.5 }]);
 
   return {
