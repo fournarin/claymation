@@ -2,25 +2,31 @@ name: Assign
 
 # Puts whoever opens a pull request in its Assignees, so that the list of pull requests shows whose each one is.
 #
-# A pull request from a fork gets a token that can only read, so this runs on pull_request_target, whose token can write.
-# That is safe for as long as nothing of the pull request is run here: no checkout, and no text of it inside a script.
+# A pull request from a fork gets a token that can only read, so this starts when the Package checks of one do, from main
+# and with a token that can write to pull requests. Nothing of the pull request is run here: no checkout, and no text of
+# it inside a script. It gives every open pull request without an assignee to its author, so one that was missed is
+# caught by the next.
 on:
-  pull_request_target:
-    types: [opened]
+  workflow_run:
+    workflows: [Package]
+    types: [requested, completed]
 
 permissions:
   pull-requests: write
 
 jobs:
   assign:
-    if: github.event.pull_request.user.type != 'Bot' && !github.event.pull_request.assignees[0]
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Assign the author
+      - name: Assign the authors
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          NUMBER: ${{ github.event.pull_request.number }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-        run: gh api "repos/$REPO/issues/$NUMBER/assignees" -f "assignees[]=$AUTHOR" --jq '[.assignees[].login]'
+        run: |
+          open=$(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq '.[] | select(.assignees == [] and .user.type != "Bot") | "\(.number) \(.user.login)"')
+          while read -r number author; do
+            if [ -z "$number" ]; then continue; fi
+            echo "#$number: $(gh api "repos/$REPO/issues/$number/assignees" -f "assignees[]=$author" --jq '[.assignees[].login] | join(", ")')"
+          done <<< "$open"
