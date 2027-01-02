@@ -11,9 +11,6 @@ permissions:
   contents: read
   id-token: write     # how npm sees that it is this workflow
 
-concurrency:
-  group: publish
-
 jobs:
   npm:
     if: github.repository == 'fournarin/claymation'
@@ -33,4 +30,5 @@ jobs:
           version=$(node -p "require('./package.json').version")
           if [ "$TAG" != "v$version" ]; then echo "::error::The release is $TAG and package.json says $version."; exit 1; fi
           if [ -n "$(npm view "claymation@$version" version 2>/dev/null)" ]; then echo "::notice::$version is on npm already."; exit 0; fi
-          npm publish --ignore-scripts --tag "$([ "$PRERELEASE" = true ] && echo next || echo latest)"
+          # Without a tag of its own npm refuses a version older than the newest, so a late run cannot turn latest back.
+          if [ "$PRERELEASE" = true ]; then npm publish --ignore-scripts --tag next; else npm publish --ignore-scripts; fi
