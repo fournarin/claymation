@@ -65,7 +65,7 @@ async function openTab(port) {
   listen('Log.entryAdded', (p) => { const error = browserLogError(p.entry, pictures.has(p.entry.networkRequestId) || undefined); if (error) logs.push(error); });
   const tab = {
     send, listen, logs, ws, target: t,
-    async go(url, { init } = {}) { if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init }); const done = new Promise((r) => listen('Page.loadEventFired', r)); await send('Page.navigate', { url }); await Promise.race([done, wait(30000)]); },
+    async go(url, { init } = {}) { if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init }); const done = new Promise((r) => { listen('Page.loadEventFired', r); setTimeout(r, 30000).unref(); }); await send('Page.navigate', { url }); await done; },      // unref, or every test file stays open for these 30 seconds after its last test
     async js(expr, awaitPromise = true) { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; },
     // A question that gets no answer in ten seconds is asked once more, and the first answer counts.
     ask: (expr) => new Promise((ok) => { const ask = () => tab.js(expr).then(ok, () => ok(false)), later = setTimeout(ask, 10000); ask().then(() => clearTimeout(later)); }),

@@ -85,7 +85,7 @@ const clayHighlight = HighlightStyle.define([
   { tag: [t.definitionKeyword, t.moduleKeyword, t.controlKeyword], color: '#b83a28', fontWeight: '600' },
   { tag: [t.string, t.special(t.string)], color: '#4f7a3a' },
   { tag: [t.number, t.bool, t.null], color: '#2e6c8e' },
-  { tag: t.comment, color: '#9c8a75', fontStyle: 'italic' },
+  { tag: t.comment, color: '#7a6a57', fontStyle: 'italic' },
   { tag: [t.function(t.variableName), t.function(t.propertyName)], color: '#7a4a9e' },
   { tag: t.definition(t.variableName), color: '#33291f', fontWeight: '600' },
   { tag: t.propertyName, color: '#5b4632' },
@@ -111,7 +111,7 @@ const view = new EditorView({
     extensions: [
       runKeys, basicSetup, javascript(), syntaxHighlighting(clayHighlight), EditorState.tabSize.of(2),
       EditorView.lineWrapping,
-      EditorView.contentAttributes.of({ 'aria-label': 'Scene code' }),
+      EditorView.contentAttributes.of({ 'aria-label': 'Scene code', 'aria-describedby': 'leave' }),
       EditorView.updateListener.of((u) => {
         if (!u.docChanged || loading) return;
         clearTimeout(draftTimer);
@@ -135,6 +135,13 @@ function load(code) {
   $('example').value = exampleOf(code);
   opened = kept.all().find((s) => s.code === code)?.name ?? ''; asKept = code;
 }
+
+// Tab indents here, so whoever came in with Tab is told the way out (it is CodeMirror's own).
+let tabbed = false;
+addEventListener('keydown', (e) => { tabbed = e.key === 'Tab'; }, true);
+addEventListener('pointerdown', () => { tabbed = false; }, true);
+view.contentDOM.addEventListener('focus', () => { $('leave').hidden = !tabbed; });
+view.contentDOM.addEventListener('blur', () => { $('leave').hidden = true; });
 
 // Mark the line an error came from and bring it into view.
 function pointAt(line, col, message) {
@@ -184,7 +191,7 @@ $('logs-toggle').onclick = () => setLogsOpen($('logs').hidden);
 $('logs-clear').onclick = clearLogs;
 
 let toastTimer = 0;
-function toast(text, ms = 2600) {
+function toast(text, ms = Math.max(2600, text.length * 60)) {      // long enough to read it
   const el = $('toast');
   el.textContent = text; el.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms);
@@ -285,7 +292,10 @@ function run() {
     const old = frame;
     frame = next;
     for (const type in owed) for (const ok of owed[type].splice(0)) ok({ error: 'the scene was run again' });
-    $('scrub').max = String(meta.seconds || 1);
+    // One step is one frame, so the arrow keys move the clay, and the end is the last frame and not the first one again.
+    // The little extra keeps that last frame in reach when 1 / fps was rounded up.
+    $('scrub').step = String(1 / meta.fps);
+    $('scrub').max = String((Math.max(1, Math.round((meta.seconds || 1) * meta.fps) - 1) + 1e-4) / meta.fps);
     if (!playing) { tell('pause'); tell('shoot', { t: Number($('scrub').value) % (meta.seconds || 1) }); }
     label();
     next.style.transition = 'opacity .25s';
@@ -330,8 +340,13 @@ $('play').onclick = () => {
 $('scrub').oninput = () => {
   if (!frame) return;
   if (playing) { playing = false; tell('pause'); label(); }
-  tell('shoot', { t: Number($('scrub').value) });
+  tell('shoot', { t: Number($('scrub').value) }); sayTime();
 };
+// What a screen reader says for the scrubber. Only while it has the focus, as it stands still then.
+function sayTime() { const at = Number($('scrub').value); if (meta) $('scrub').ariaValueText = `${at.toFixed(2)} seconds, frame ${Math.round(at * meta.fps)}`; }
+$('scrub').onfocus = sayTime;
+$('scrub').onblur = () => { $('scrub').ariaValueText = null; };
+// One frame back or forward, round the ends.
 function stepFrame(by) {
   if (!frame) return;
   if (playing) { playing = false; tell('pause'); label(); }
@@ -385,8 +400,8 @@ $('glb').onclick = async () => {
   const { file, error } = await ask('glb', { name });
   if (file) {
     save(file, 'model/gltf-binary', `${name}.glb`);
-    toast(`Saved ${name}.glb (${(file.byteLength / 1048576).toFixed(1)} MB). It opens in Blender, game engines and AR viewers.`, 3600);
-  } else toast('Could not export this scene: ' + error, 4000);
+    toast(`Saved ${name}.glb (${(file.byteLength / 1048576).toFixed(1)} MB). It opens in Blender, game engines and AR viewers.`);
+  } else toast('Could not export this scene: ' + error);
   btn.disabled = false; btn.textContent = 'GLB';
 };
 // A page that embeds the playground can keep it from going full screen. Then there is no button, and F does nothing.
@@ -488,7 +503,7 @@ $('mine-list').onclick = (e) => {
 };
 
 $('page').onclick = async () => {
-  try { await navigator.clipboard.writeText(sceneToPage(doc())); toast('Copied. It is a whole page that plays this scene: save it as an .html file, or take the parts you need.', 3600); } catch { toast('The browser would not let me copy. Download the scene instead.', 3200); }
+  try { await navigator.clipboard.writeText(sceneToPage(doc())); toast('Copied. It is a whole page that plays this scene: save it as an .html file, or take the parts you need.'); } catch { toast('The browser would not let me copy. Download the scene instead.'); }
 };
 
 $('share').onclick = async () => {
@@ -496,9 +511,9 @@ $('share').onclick = async () => {
   const url = location.href;
   try {
     await navigator.clipboard.writeText(url);
-    toast(url.length > 8000 ? `Link copied (${(url.length / 1024).toFixed(0)} KB long: some chat apps cut links this size).` : 'Link copied. Whoever opens it gets this exact scene.', 3200);
+    toast(url.length > 8000 ? `Link copied (${(url.length / 1024).toFixed(0)} KB long: some chat apps cut links this size).` : 'Link copied. Whoever opens it gets this exact scene.');
   } catch {
-    toast('Copy the link from the address bar: it holds the whole scene.', 3200);
+    toast('Copy the link from the address bar: it holds the whole scene.');
   }
 };
 
@@ -523,7 +538,7 @@ $('splitter').onpointerdown = (e) => {
   s.setPointerCapture(e.pointerId); s.classList.add('drag');
   box.style.pointerEvents = 'none';   // the iframe would swallow the drag
   s.onpointermove = (m) => split(((m.clientX - work.left - 14) / (work.width - 28)) * 100);
-  s.onpointerup = () => { s.onpointermove = null; s.classList.remove('drag'); box.style.pointerEvents = ''; };
+  s.onlostpointercapture = () => { s.onpointermove = null; s.classList.remove('drag'); box.style.pointerEvents = ''; };
 };
 $('splitter').ondblclick = () => split(50);
 $('splitter').onkeydown = (e) => {
@@ -533,6 +548,25 @@ $('splitter').onkeydown = (e) => {
   if (e.key === 'Home') split(25);
   if (e.key === 'End') split(75);
 };
+
+// On a narrow page the preview is above the code, so Tab and screen readers get there first too. The code is what moves: an
+// iframe that is moved loads again.
+const narrow = matchMedia('(max-width: 820px)');
+const order = () => (narrow.matches ? $('preview').after($('code')) : $('splitter').before($('code')));
+narrow.onchange = () => { const typing = view.hasFocus; order(); if (typing) view.focus(); };
+order();
+
+// A reload, or coming back with the back button, finds the code as it was left. The address only has it as it last ran, and
+// it can change while a reload is under way, so only the back button goes by it. A page opened anew starts without.
+const LEFT = 'claymation.playground.left', came = performance.getEntriesByType('navigation')[0]?.type;
+if (came === 'navigate') try { sessionStorage.removeItem(LEFT); } catch { /* private mode */ }
+document.addEventListener('visibilitychange', () => { if (document.hidden && lastRun !== null) try { sessionStorage.setItem(LEFT, JSON.stringify([location.hash, doc()])); } catch { /* private mode, or full */ } });
+function left() {
+  try {
+    const [hash, code] = JSON.parse(sessionStorage.getItem(LEFT));
+    return came === 'reload' || hash === location.hash ? code : null;
+  } catch { return null; }
+}
 
 // Opening a different link (pasted into the address bar, or the back button) loads that scene.
 addEventListener('hashchange', async () => {
@@ -546,6 +580,6 @@ addEventListener('hashchange', async () => {
 fromHash().then((want) => {
   $('light').value = ['studio', 'morning', 'golden', 'dusk', 'overcast', 'rainy', 'underwater', 'night', 'lamplight', 'candle', 'snow'].includes(want.light) ? want.light : '';
   $('orbit').checked = want.orbit;
-  load(want.code);
+  load(left() || want.code);
   run();
 });

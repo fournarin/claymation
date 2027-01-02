@@ -109,9 +109,10 @@ function arrange() {
   return { rows, at: rows.map((row, i) => spots(row, shift[i])), wide: most + 0.9, high: 3 + 0.8 * (deep - 1) };
 }
 
+// Getters, as finding everybody a place takes seconds, and the site build only wants the names from here.
 export const meta = {
-  size: process.env.WHO ? [480, 520] : [2000, Math.round(2000 * photo().high / photo().wide)], seconds: 3, light: [0xfff3e6, 2.9, [-2.6, 4.2, 3.4], 0xfffaf4, 0xc9b6b0, 1.25, 0xffffff, 0.9, 1.0], still: 0.5,
-  set: { size: process.env.WHO ? 5 : photo().wide * 1.15 }, lens: { blur: 0, vignette: 0, grain: 0 },
+  get size() { return process.env.WHO ? [480, 520] : [2000, Math.round(2000 * photo().high / photo().wide)]; }, seconds: 3, light: [0xfff3e6, 2.9, [-2.6, 4.2, 3.4], 0xfffaf4, 0xc9b6b0, 1.25, 0xffffff, 0.9, 1.0], still: 0.5,
+  set: { get size() { return process.env.WHO ? 5 : photo().wide * 1.15; } }, lens: { blur: 0, vignette: 0, grain: 0 },
 };
 
 const LOOP = 36;                                                        // poses, twelve to the second
