@@ -61,6 +61,7 @@ Each is a group. Make it and place it in `build()`, then `play(t - when)` in `up
 | --- | --- |
 | `kit.splash({ color, size, length })` | a crown of water, drops and rings: for somebody falling in |
 | `kit.puff({ color, size })` | dust from a landing, a skid, a quick start |
+| `kit.confetti({ colors, size, count, length })` | flat bits in a few colours that fly up, turn over and fall: for the moment somebody wins. `seed` says where each one flies |
 | `kit.sparkle({ color, size })` | a glint with a glow. It faces +z: copy `camera.quaternion` in a turned shot |
 | `kit.sign(kind, { size, count, length })` | over a head: `heart` `star` (dizzy, they go round) `question` `exclaim` `note` `z` `drop` (sweat, tears) |
 | `kit.weather(kind, { seconds, count, speed, wind, width, height, depth, color, size })` | `snow` `rain` `hail` (it jumps) `leaves` (autumn) `sand` (a storm), over an area round the group and down to its floor. It goes on all the time: give it `seconds: meta.seconds` and it closes with the loop, then `play(t)` |

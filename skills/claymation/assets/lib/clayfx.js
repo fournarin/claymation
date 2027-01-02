@@ -1,4 +1,4 @@
-// clayfx.js: the small things that make an action land: a splash, a puff of dust, a glint, hearts, stars round a head.
+// clayfx.js: the small things that make an action land: a splash, a puff of dust, a glint, confetti, hearts, stars round a head.
 // Each is a group with play(s): s is the seconds since it began. It shows nothing before 0 and when it is over.
 // Weather is the one that never ends: give its play() the time of the scene.
 //
@@ -45,6 +45,22 @@ export function puff({ color = 0xe9dcc6, size = 0.5, length = 0.7, count = 7, se
   const ball = lump(op.blend(0.05, sd.sphere(0, 0, 0, 0.16), sd.sphere(0.11, 0.05, 0, 0.11), sd.sphere(-0.1, 0.04, 0.04, 0.12)), [-0.3, -0.24, -0.24, 0.3, 0.24, 0.24], color, { seed, lumps: 1, detail: 40 });
   const g = group('puff', length, (s, k) => balls.forEach((m, i) => { const a = (i / count) * TAU + odd1(seed + i), r = size * (0.15 + 0.75 * (1 - (1 - k) ** 3)) * (0.7 + 0.5 * odd1(i + seed * 2)); m.position.set(Math.cos(a) * r, size * (0.1 + 0.5 * k * odd1(i * 3 + seed)), Math.sin(a) * r * 0.6); m.scale.setScalar(Math.max(0.01, size * (k < 0.3 ? 0.4 + 2 * k : 1 - ((k - 0.3) / 0.7) ** 1.5) * (0.8 + 0.5 * odd1(i + 7)))); m.rotation.y = a + k; }));
   const balls = Array.from({ length: count }, () => { const m = copy(ball); g.add(m); return m; }); return g;
+}
+
+// Somebody wins: flat bits of clay in a few colours fly up, turn over and come down, each at its own time.
+export function confetti({ colors = [0xd94f5c, 0xf2c33c, 0x4f9fd8, 0x62b36b, 0xf08fb0], size = 1, length = 1.8, count = 24, seed = 1, ...odd } = {}) {
+  sure('confetti', odd); if (!Array.isArray(colors) || !colors.length) throw new Error('confetti: colors is a list with at least one colour');
+  // A bit is sculpted four times its size and shown small: at its own thickness there is nothing left of it in a --draft.
+  const bits = colors.map((c, i) => lump(sd.box(0, 0, 0, 0.232, 0.032, 0.152, 0.028), [-0.3, -0.09, -0.22, 0.3, 0.09, 0.22], c, { seed: seed + i, lumps: 0.2, detail: 40, material: { shine: 0.4 } }));
+  const g = group('confetti', length, (s, k) => flakes.forEach((m, i) => {
+    // Each one lands at its own moment, none after the end of the effect. Up is quick, down is slow, as paper falls.
+    const q = k / (0.72 + 0.28 * odd1(seed + i * 7)), a = (i / count) * TAU + 1.3 * odd1(seed + i), out = 0.3 + 0.7 * odd1(seed + i * 3), high = 0.85 + 0.75 * odd1(seed + i * 5), spin = 5 + 6 * odd1(seed + i * 11);
+    m.visible = q < 1; if (!m.visible) return;
+    const up = q < 0.28 ? 1 - (1 - q / 0.28) ** 2 : 1 - ((q - 0.28) / 0.72) ** 1.4, r = out * (1 - (1 - q) ** 2) + 0.05 * Math.sin(s * 5 + i);
+    m.position.set(Math.cos(a) * r, high * up, Math.sin(a) * r).multiplyScalar(size); m.rotation.set(spin * s + i, a, 0.7 * spin * s + 2 * i);
+    m.scale.setScalar(Math.max(0.0025, 0.25 * size * (0.75 + 0.5 * odd1(i + seed * 2)) * pop(q * 8) * clamp((1 - q) * 10)));
+  }));
+  const flakes = Array.from({ length: count }, (_, i) => { const m = copy(bits[i % bits.length]); g.add(m); return m; }); return g;
 }
 
 const SIGNS = {
