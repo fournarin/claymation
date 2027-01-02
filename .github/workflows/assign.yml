@@ -1,32 +1,38 @@
 name: Assign
 
-# Puts whoever opens a pull request in its Assignees, so that the list of pull requests shows whose each one is.
+# Puts everybody who has a part in a pull request in its Assignees: whoever opened it, wrote a commit, commented or
+# reviewed, bots left out. scripts/assign.mjs decides, from main, never from a fork.
 #
-# A pull request from a fork gets a token that can only read, so this starts when the Package checks of one do, from main
-# and with a token that can write to pull requests. Nothing of the pull request is run here: no checkout, and no text of
-# it inside a script. It gives every open pull request without an assignee to its author, so one that was missed is
-# caught by the next.
+# A pull request from a fork gets a token that can only read, so this starts when the Package checks of one do, and when
+# somebody comments on one. A review on a fork starts nothing that can write, so once an hour it looks for who was missed.
 on:
   workflow_run:
     workflows: [Package]
     types: [requested, completed]
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
 
 permissions:
+  contents: read
   pull-requests: write
 
 jobs:
   assign:
-    if: github.event.workflow_run.event == 'pull_request'
+    if: >-
+      (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request') &&
+      (github.event_name != 'issue_comment' || (github.event.issue.pull_request && github.event.comment.user.type != 'Bot'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Assign the authors
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Assign who has a part in it
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: |
-          open=$(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq '.[] | select(.assignees == [] and .user.type != "Bot") | "\(.number) \(.user.login)"')
-          while read -r number author; do
-            if [ -z "$number" ]; then continue; fi
-            echo "#$number: $(gh api "repos/$REPO/issues/$number/assignees" -f "assignees[]=$author" --jq '[.assignees[].login] | join(", ")')"
-          done <<< "$open"
+          NUMBER: ${{ github.event.issue.number }}      # empty looks at every open pull request
+        run: node scripts/assign.mjs
