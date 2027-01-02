@@ -371,7 +371,7 @@ export function person({ build = null, legs = null, skin = 0xe8b08a, hair = 'sho
       r.face('foot' + n, new THREE.Quaternion().setFromEuler(new THREE.Euler(toe, yaw, 0, 'YXZ')));
     }
     r.update();
-    for (const [thing, h] of held) if (h && thing.parent) {          // what has to stay level, stays level
+    for (const [thing, h] of held) if (h && thing.parent === h.by) {          // what has to stay level, stays level
       let b = thing.parent; q.identity(); while (b && b !== group) { q.premultiply(b.quaternion); b = b.parent; }
       thing.quaternion.copy(q.invert()).multiply(qq.setFromEuler(eul.set(0, h.turn, 0))); thing.position.copy(h.at ??= thing.position.clone()).addScaledVector(v.set(0, 1, 0).applyQuaternion(thing.quaternion), -h.low);
     }
@@ -432,7 +432,7 @@ export function person({ build = null, legs = null, skin = 0xe8b08a, hair = 'sho
     },
     // upright keeps a cup level however the hand turns (a kit.mug() knows); a number is how far up it the hand holds.
     // Put a thing in a hand: it stands in the fist with its own y axis along the thumb's side.
-    hold(n, thing, { upright = thing.userData.upright ?? false, at = upright ? [-0.06, -0.055, 0] : [-0.03, -0.055, 0], turn = upright ? [0, n === 'L' ? 0 : -Math.PI, 0] : [R90, 0, 0] } = {}) { const s = n === 'L' ? 1 : -1; thing.position.set(at[0] * s, at[1], at[2]); thing.rotation.set(turn[0], turn[1] * s, turn[2] * s); r.bones['hand' + n].add(thing); held.set(thing, upright ? { s, turn: turn[1] * s, low: upright === true ? 0 : upright } : null); return thing; },
+    hold(n, thing, { upright = thing.userData.upright ?? false, at = upright ? [-0.06, -0.055, 0] : [-0.03, -0.055, 0], turn = upright ? [0, n === 'L' ? 0 : -Math.PI, 0] : [R90, 0, 0] } = {}) { const s = n === 'L' ? 1 : -1; thing.position.set(at[0] * s, at[1], at[2]); thing.rotation.set(turn[0], turn[1] * s, turn[2] * s); r.bones['hand' + n].add(thing); held.set(thing, upright ? { by: thing.parent, s, turn: turn[1] * s, low: upright === true ? 0 : upright } : null); return thing; },
     // Carry a thing in front of the chest, between the hands of the 'carry' pose.
     carry(thing, at = [0, -0.15, 0.27]) { thing.position.set(at[0], shY + at[1] - spec.chest.at[1], at[2]); r.bones.chest.add(thing); return thing; },
     get now() { return now; },

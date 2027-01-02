@@ -34,7 +34,7 @@ export interface PersonOptions {
 export interface WalkOptions extends PersonPose { stride?: number; start?: number; end?: number; run?: boolean; bounce?: number; arms?: number }
 export interface Person {
   group: THREE.Group; head: THREE.Group; bones: Record<string, THREE.Group>; height: number; seat: number;
-  pose(pose?: PersonPose | string, seconds?: number): any;
+  pose(pose?: PersonPose | string | ((seconds: number) => PersonPose), seconds?: number): any;
   act(t: number, keys: PoseKey<PersonPose | string>[], options?: { loop?: number; with?: PersonPose }): any;
   walk(distance: number, options?: WalkOptions): any;
   walkAlong(path: ClayPath, distance: number, options?: WalkOptions): any;

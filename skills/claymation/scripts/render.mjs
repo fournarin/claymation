@@ -1068,8 +1068,8 @@ if (still != null) {
   let soundFile = null;
   if (score) {
     const { soundtrack, wav } = await import('../assets/lib/claysound.js');
-    soundFile = path.join(os.tmpdir(), `clay-sound-${process.pid}.wav`); fs.writeFileSync(soundFile, wav(soundtrack(score, frames / fps, { every: stage.meta.loop ? stage.meta.seconds : 0 })));
-    process.on('exit', () => fs.rmSync(soundFile, { force: true }));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-sound-')); soundFile = path.join(dir, 'sound.wav'); fs.writeFileSync(soundFile, wav(soundtrack(score, frames / fps, { every: stage.meta.loop ? stage.meta.seconds : 0 })));
+    process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
   }
   if (wantMp4) startEncoder(`mp4 ${out}.mp4${score ? ', with sound' : ''}`, `${out}.mp4`, [...(soundFile ? ['-i', soundFile, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k'] : []), '-vf', `fps=${mp4Fps}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', '-movflags', '+faststart', `${out}.mp4`]);
   if (wantWebp) {

@@ -77,7 +77,7 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
   // The film is played once, forwards, as the renderer does: a game or a simulation would come out different a second
   // time. What is needed again later is kept, and put back by back(i).
   const kept = [], copies = new Map(), copyOf = (a) => { const c = copies.get(a); if (c && c.version === a.version) return c.data; const data = a.array.slice(); copies.set(a, { version: a.version, data }); return data; };
-  const keep = () => { const all = []; scene.traverse((o) => { const g = o.geometry, a = g?.attributes; all.push([o, o.visible, o.position.clone(), o.quaternion.clone(), o.scale.clone(), o.matrix.clone(), g, ['position', 'normal'].flatMap((k) => a?.[k]?.array && !a[k].isInterleavedBufferAttribute ? [[a[k], copyOf(a[k])]] : [])]); }); kept.push({ all, fov: camera.fov, lens: camera.userData.lens }); };
+  const keep = () => { const all = []; scene.traverse((o) => { const g = o.geometry, a = g?.attributes; all.push([o, o.visible, o.position.clone(), o.quaternion.clone(), o.scale.clone(), o.matrix.clone(), g, ['position', 'normal'].flatMap((k) => a?.[k]?.array && !a[k].isInterleavedBufferAttribute ? [[a[k], copyOf(a[k])]] : [])]); }); kept.push({ all, at: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, lens: camera.userData.lens }); };
   const back = (i) => {
     const k = kept[i]; if (!k) return;
     for (const [o, vis, p, q, s, m, g, arrays] of k.all) {
@@ -85,14 +85,14 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
       for (const [a, data] of arrays) if (now.get(a) !== data) { a.array.set(data); a.needsUpdate = true; now.set(a, data); moved = true; }
       if (moved) { g.computeBoundingSphere(); g.boundingBox = null; }
     }
-    camera.fov = k.fov; camera.userData.lens = k.lens; camera.updateProjectionMatrix(); scene.updateMatrixWorld(true); camera.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true;
+    camera.position.copy(k.at); camera.quaternion.copy(k.turn); camera.fov = k.fov; camera.userData.lens = k.lens; camera.updateProjectionMatrix(); scene.updateMatrixWorld(true); camera.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true;
   }, now = new Map();
   const hasFloor = set.backdrop?.visible !== false, FLOOR = 0.06;
   const loose = new Map(), near = new Map(), centre = things.map(() => []), feet = things.map(() => []), frames = [];
   const contactAt = new Set([0, Math.floor(POSES / 3), Math.floor((2 * POSES) / 3)]);
   let level = null; const lows = [], sheets = new Map();
-  const frustum = new THREE.Frustum(); camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const first = { view: camera.matrixWorldInverse.clone(), proj: camera.projectionMatrix.clone() };
-  const onScreen = (box) => { const c = box.getCenter(new THREE.Vector3()).applyMatrix4(first.view).applyMatrix4(first.proj), a = box.getSize(new THREE.Vector3()).length(); return frustum.intersectsBox(box) && Math.abs(c.x) < 1.05 && Math.abs(c.y) < 1.05 && c.z < 1 ? [c.x, c.y, a] : null; };
+  const frustum = new THREE.Frustum(), seer = new THREE.Matrix4(); const aim = () => { camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(seer.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); };
+  const onScreen = (box) => { const c = box.getCenter(new THREE.Vector3()).applyMatrix4(seer), a = box.getSize(new THREE.Vector3()).length(); return frustum.intersectsBox(box) && Math.abs(c.x) < 1.05 && Math.abs(c.y) < 1.05 && c.z < 1 ? [c.x, c.y, a] : null; };
   // For the movement: every frame of a short film. Of a long one pairs of neighbours, spread over the whole of it, and
   // both ends, where the loop closes.
   const want = new Set(); if (total <= 96) for (let i = 0; i < total; i++) want.add(i); else { for (let i = 0; i < 45; i++) { const f = Math.floor((i * (total - 1)) / 45); want.add(f); want.add(f + 1); } for (const f of [1, 2, total - 3, total - 2, total - 1]) want.add(f); }
@@ -102,12 +102,12 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
   for (const f of [...new Set([...want, ...IN])].sort((a, b) => a - b)) {
     if (f) stage.pose(f / fps); scene.updateMatrixWorld(true); camera.updateMatrixWorld();
     if (want.has(f)) places.set(f, things.map((_, k) => where1(k)));
-    if (f === 0 || f === total - 1) ends.push(things.map((T) => { const b = new THREE.Box3(); for (const m of T.meshes) if (shown(m)) b.union(new THREE.Box3().setFromObject(m)); return !b.isEmpty() && onScreen(b) && b.getSize(new THREE.Vector3()).length() > 0.12; }));
+    if (f === 0 || f === total - 1) aim(); if (f === 0 || f === total - 1) ends.push(things.map((T) => { const b = new THREE.Box3(); for (const m of T.meshes) if (shown(m)) b.union(new THREE.Box3().setFromObject(m)); return !b.isEmpty() && onScreen(b) && b.getSize(new THREE.Vector3()).length() > 0.12; }));
     const i = IN.indexOf(f); if (i < 0) continue;
     measure(at[i], i); keep();
     if (i === mid) { const rt2 = new THREE.WebGLRenderTarget(IW, IH); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(rt2); renderer.clear(); renderer.render(scene, camera); renderer.readRenderTargetPixels(rt2, 0, 0, IW, IH, col); renderer.setRenderTarget(null); rt2.dispose(); }
   }
-  back(0);
+  back(0); aim();
   function measure(t, i) {
     frames.push({ t, lens: baseLens && { ...baseLens, ...camera.userData.lens }, ...look() });
     things.forEach((T, k) => { const b = new THREE.Box3(); let any = false; for (const m of T.meshes) if (shown(m)) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); b.expandByPoint(v.copy(g.boundingSphere.center).applyMatrix4(m.matrixWorld)); any = true; } centre[k][i] = any ? b.getCenter(new THREE.Vector3()) : null; });

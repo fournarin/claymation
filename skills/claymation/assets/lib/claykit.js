@@ -2023,7 +2023,7 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
     return tmp;
   };
   const head = new THREE.Group();
-  head.add(piece(headF, [-0.16, -0.14, -0.2, 0.12 + ml + 0.05, 0.3, 0.2], C.coat, { seed: seed + 1, lumps: 0.5, dents: 1, detail: detail * 1.6, floor: null, material: { scale: 6, prints: 0.6, ...material }, paint: headPaint }));
+  head.add(piece(headF, [-0.16, -0.14, -0.2, 0.12 + ml + 0.05, ears === 'long' ? 0.37 : 0.3, 0.2], C.coat, { seed: seed + 1, lumps: 0.5, dents: 1, detail: detail * 1.6, floor: null, material: { scale: 6, prints: 0.6, ...material }, paint: headPaint }));
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.022 + 0.006 * muzzle, 16, 12), bead(C.nose)); nose.position.set(0.05 + ml + 0.035, -0.04 + 0.005 * muzzle, 0); nose.scale.set(0.8, 0.8, 1.2); head.add(nose);
   if (eyes === 'open') for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.026, 18, 14), bead(C.eye)); e.position.set(0.085, 0.03, s * 0.062); e.castShadow = true; e.userData.eye = true; head.add(e);
     if (C.iris != null) {                                  // a coloured eye: the bead is the iris, with a pupil pressed on the front of it
@@ -2517,7 +2517,7 @@ export function frame(camera, aspect, { target = [0, 0, 0], dir = [0, 0.5, 1], t
   const clear = safe && aspect < 0.65, dist = Math.max(height / 2 / v / (clear ? 0.5 : 1), width / 2 / (v * aspect) / (clear ? 0.711 : 1));
   const d = new THREE.Vector3(...dir).normalize();
   if (clear) {                                            // slide the camera so that the target lands in the middle of it
-    const right = new THREE.Vector3(0, 1, 0).cross(d).normalize(), up = d.clone().cross(right);
+    camera.position.copy(d); camera.lookAt(0, 0, 0); const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);      // the camera's own, so straight down works too
     target = new THREE.Vector3(...target).addScaledVector(up, -0.2 * dist * v).addScaledVector(right, 0.067 * dist * v * aspect).toArray();
   }
   camera.position.set(target[0] + d.x * dist, target[1] + d.y * dist, target[2] + d.z * dist);

@@ -248,13 +248,16 @@ export function shots(camera, aspect, list, { set = null, seconds = null } = {})
     const t = aspect < 1 && window.tallTarget ? window.tallTarget : window.target ?? [0, 0, 0];
     return { at, move, push, focus, band, pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov, target: V(t), till: list[i + 1]?.[0] ?? seconds ?? at + 3 };
   }); };
-  const pos = new THREE.Vector3(), quat = new THREE.Quaternion();
+  const mixed = (a, b, e) => a + (b - a) * e;
+  // Where the camera is at time t of shot i. A glide sets off from where the shot before had got to.
+  const seen = (i, t) => {
+    const s = views[i], q = Math.max(0, Math.min(1, (t - s.at) / Math.max(0.1, s.till - s.at))), k = s.move && i ? Math.min(1, (t - s.at) / s.move) : 1;
+    const to = { pos: s.pos.clone().sub(s.target).multiplyScalar(1 / (1 + (s.push - 1) * q)).add(s.target), quat: s.quat.clone(), fov: s.fov, focus: s.focus, band: s.band }; if (k >= 1) return to;
+    const a = seen(i - 1, s.at), e = k * k * (3 - 2 * k); return { pos: a.pos.lerp(to.pos, e), quat: a.quat.slerp(to.quat, e), fov: mixed(a.fov, to.fov, e), focus: mixed(a.focus, to.focus, e), band: mixed(a.band, to.band, e) };
+  };
   const show = (t) => {
-    last = t; let i = 0; while (i + 1 < views.length && t >= views[i + 1].at - 1e-6) i++; const s = views[i], from = views[i - 1], k = s.move && from ? Math.min(1, (t - s.at) / s.move) : 1, e = k * k * (3 - 2 * k);
-    const near = (a, q) => pos.copy(a.target).add(a.pos.clone().sub(a.target).multiplyScalar(1 / (1 + (a.push - 1) * Math.max(0, Math.min(1, q))))).clone();
-    const b = near(s, (t - s.at) / Math.max(0.1, s.till - s.at)); quat.copy(s.quat); let fov = s.fov, focus = s.focus, band = s.band;
-    if (k < 1) { const a = near(from, 1); b.lerpVectors(a, b.clone(), e); quat.slerpQuaternions(from.quat, s.quat, e); fov = from.fov + (fov - from.fov) * e; focus = from.focus + (focus - from.focus) * e; band = from.band + (band - from.band) * e; }
-    camera.position.copy(b); camera.quaternion.copy(quat); camera.fov = fov; camera.updateProjectionMatrix(); camera.userData.lens = { focus, band };
+    last = t; let i = 0; while (i + 1 < views.length && t >= views[i + 1].at - 1e-6) i++; const { pos, quat, fov, focus, band } = seen(i, t);
+    camera.position.copy(pos); camera.quaternion.copy(quat); camera.fov = fov; camera.updateProjectionMatrix(); camera.userData.lens = { focus, band };
     if (set?.backdrop) { const d = new THREE.Vector3(0, 0, 1).applyQuaternion(quat); const a = Math.atan2(d.x, d.z), m = set.backdrop.material; set.backdrop.rotation.y = a; if (m.emissive) { m.emissive.copy(m.color); m.emissiveIntensity = 0.22 * Math.min(1, Math.abs(a)); } }        // and keeps its light
     return i;
   };

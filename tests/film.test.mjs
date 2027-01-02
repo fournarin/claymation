@@ -53,6 +53,8 @@ test('shots cut, glide and creep in, and turn the paper with the camera', () => 
   assert.equal(cut(1.95), 0); assert.ok(Math.abs(cam.position.x) < 1e-6);
   assert.equal(cut(2), 1); const far = cam.position.x; assert.ok(far > 1 && Math.abs(set.backdrop.rotation.y - Math.PI / 2) < 1e-6);
   cut(3.9); assert.ok(cam.position.x < far * 0.87); cut(4.5); assert.ok(cam.position.x > 0.05 && cam.position.z > 0.05); cut(5); assert.ok(Math.abs(cam.position.x) < 1e-6);
+  const glide = pose.shots(cam, 1, [0, 10, 20].map((x, i) => [i, { target: [x, 0, 0], dir: [0, 0, 1], move: i ? 2 : 0 }])); glide(1.999); const near = cam.position.x; glide(2); assert.ok(near > 4 && Math.abs(cam.position.x - near) < 0.05, 'a glide that is cut short goes on from where it was');
+  kit.frame(cam, 9 / 16, { target: [0, 0, 0], dir: [0, 1, 0], width: 2, height: 2, safe: true }); cam.updateMatrixWorld(true); for (const z of [-1, 1]) { const y = (1 - new THREE.Vector3(0, 0, z).project(cam).y) * 960; assert.ok(y > 280 && y < 1256, `from above: ${y}`); }
   cut(3); const wide = cam.position.x; cut.resize(0.5); assert.ok(cam.position.x > wide && cam.aspect === 0.5, 'the same shot, fitted to a tall screen');
   assert.throws(() => pose.shots(cam, 1, [[0, { zoom: 2 }]]), /zoom/);
 });
@@ -69,6 +71,10 @@ test('a walk ends with the feet together, and no foot jumps on the way', () => {
     assert.ok(Math.abs(was - 2) < 1e-9);
   }
   assert.throws(() => pose.path([[1, 1], [1, 1]], { closed: true }), /same place/);
+});
+
+test('a cup that is put down somewhere else stays there', () => {
+  const who = folk.person({ detail: 16 }), cup = new THREE.Group(); who.hold('R', cup, { upright: true }); who.pose('wave', 0.3); who.carry(cup); const at = cup.position.clone(); who.pose('carry'); assert.ok(cup.position.distanceTo(at) < 1e-9);
 });
 
 test('an animal nobody moves keeps its head where the scene puts it', () => {

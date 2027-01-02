@@ -33,11 +33,11 @@ export function build({ THREE, kit, scene, camera, aspect, set }) {
 
   // ---- the shots: wide for the place, close for what is felt, wide for the end ---------------------------------------
   const cut = kit.shots(camera, aspect, [
-    [0, { target: [-0.35, 0.72, 0], dir: [0.05, 0.16, 1], width: 3.5, height: 1.95, tallWidth: 2.5, tallHeight: 2.1, safe: tall }],
-    [2.6, { target: [-0.45, 0.95, 0.2], dir: [0.75, 0.1, 1], width: 1.5, height: 0.95, tallWidth: 1.15, push: 1.12, safe: tall }],
-    [SEEN, { target: [0.6, 1.0, 0.1], dir: [-0.55, 0.05, 1], width: 1.5, height: 0.95, tallWidth: 1.15, push: 1.1, safe: tall }],
-    [4.8, { target: [-0.5, 0.95, 0.2], dir: [0.7, 0.12, 1], width: 1.4, height: 0.9, tallWidth: 1.1, safe: tall }],
-    [HERS, { target: [0.02, 0.78, 0], dir: [0.05, 0.14, 1], width: 2.5, height: 1.55, tallWidth: 1.9, tallHeight: 1.7, push: 1.08, safe: tall }],
+    [0, { target: [-0.35, 0.72, 0], dir: [0.05, 0.16, 1], width: 3.5, height: 1.95, tallWidth: 2.5, tallHeight: 2.1, safe: true }],
+    [2.6, { target: [-0.45, 0.95, 0.2], dir: [0.75, 0.1, 1], width: 1.5, height: 0.95, tallWidth: 1.15, push: 1.12, safe: true }],
+    [SEEN, { target: [0.6, 1.0, 0.1], dir: [-0.55, 0.05, 1], width: 1.5, height: 0.95, tallWidth: 1.15, push: 1.1, safe: true }],
+    [4.8, { target: [-0.5, 0.95, 0.2], dir: [0.7, 0.12, 1], width: 1.4, height: 0.9, tallWidth: 1.1, safe: true }],
+    [HERS, { target: [0.02, 0.78, 0], dir: [0.05, 0.14, 1], width: 2.5, height: 1.55, tallWidth: 1.9, tallHeight: 1.7, push: 1.08, safe: true }],
   ], { set, seconds: END });
 
   const oh = kit.sign('exclaim', { length: 0.7 }), love = kit.sign('heart', { length: 1.6 }); scene.add(oh, love); oh.position.set(-0.02, 1.02, 0.2); oh.scale.setScalar(0.7); love.position.set(0.02, 0.85, 0.1);
