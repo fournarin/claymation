@@ -527,7 +527,7 @@ test('a caption is in the film while it is said, inside the safe window, and one
   }
   assert.equal(fs.readFileSync(`${out}.srt`, 'utf8'), '1\n00:00:00,500 --> 00:00:01,500\nWHO TOOK MY PIE?\nIT WAS RIGHT HERE!\n\n');
   // Without captions the words of the last time are still there. They may be somebody's own, so they stay.
-  say(''); assert.match(render(scene, '--size', `${W}x${H}`, '--mp4', '--out', out), /said\.srt is from before/);
+  say(''); assert.match(render(scene, '--size', `${W}x${H}`, '--mp4', '--out', out), /said\.mp4\n.*said\.srt is from before/);
   assert.ok(fs.existsSync(`${out}.srt`));
   say('Pie \u{10fffd}');
   assert.throws(() => render(scene, '--size', `${W}x${H}`, '--mp4', '--out', `${out}-not`), /captions: ffmpeg finds no font/);
