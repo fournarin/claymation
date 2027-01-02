@@ -507,12 +507,13 @@ test('--mp4-fps 30 holds 12 and 15 fps poses as whole frames, the same with any 
 test('a caption is in the film while it is said, inside the safe window, and one that no font can draw stops the render', (t) => {
   try { assert.match(execFileSync('ffmpeg', ['-hide_banner', '-h', 'filter=ass'], { encoding: 'utf8', stdio: 'pipe' }), /^Filter ass/); } catch { t.skip('ffmpeg with libass not installed'); return; }
   const W = 270, H = 480, scene = path.join(tmp, 'said.mjs'), out = path.join(tmp, 'said');
-  const say = (words) => fs.writeFileSync(scene, `export const meta = { seconds: 2, fps: 4, loop: false, lens: false };
-    export const build = ({ THREE, scene }) => { scene.clear(); scene.background = new THREE.Color(0x808080); return { captions: ${words ? `[[0.5, ${JSON.stringify(words)}, { length: 1 }]]` : '[]'} }; };`);
-  say('WHO TOOK MY PIE? IT WAS RIGHT HERE!');
+  const say = (words, look = {}, ...more) => fs.writeFileSync(scene, `export const meta = { seconds: 2, fps: 4, loop: false, lens: false };
+    export const build = ({ THREE, scene }) => { scene.clear(); scene.background = new THREE.Color(0x808080); return { captions: ${words ? JSON.stringify([[0.5, words, { length: 1, ...look }], ...more]) : '[]'} }; };`);
+  const PIE = 'WHO TOOK MY PIE? IT WAS RIGHT HERE!', black = { color: 0, edge: 0, length: 0.5 }, wide = {};
+  say(PIE);
   render(scene, '--size', `${W}x${H}`, '--mp4', '--gif', '--frames', '--out', out);
-  // Longer than the film is wide, and ffmpeg measures only what is inside the picture.
-  say('https://github.com/fournarin/claymation'); render(scene, '--size', `${W}x${H}`, '--gif', '--out', `${out}-long`);
+  // Longer than the film is wide, and ffmpeg measures only what is inside the picture. In black, because it measures on black.
+  say('https://github.com/fournarin/claymation', black, [1, PIE, black]); render(scene, '--size', `${W}x${H}`, '--gif', '--out', `${out}-long`);
   for (const kind of ['.mp4', '.gif', '-long.gif']) {
     const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', out + kind, '-vf', 'fps=4', '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'], { maxBuffer: 1 << 28, stdio: 'pipe' });
     for (let f = 0; f < 8; f++) {
@@ -522,15 +523,20 @@ test('a caption is in the film while it is said, inside the safe window, and one
       if (f < 2 || f > 5) { assert.equal(xs.length, 0, `${kind}: nothing is said in frame ${f}`); continue; }
       const [left, right, top, bottom] = [Math.min(...xs) / W, Math.max(...xs) / W, Math.min(...ys) / H, Math.max(...ys) / H];
       assert.ok(left > 0.107 && right < 0.823 && right - left > 0.4 && top > 0.5 && bottom < 0.65, `${kind}, frame ${f}: the words reach from ${left.toFixed(3)}, ${top.toFixed(3)} to ${right.toFixed(3)}, ${bottom.toFixed(3)}`);
-      assert.ok(white > 245 && dark < 40, `${kind}, frame ${f}: white is ${white} and the edge ${dark}`);
+      assert.ok((kind === '-long.gif' ? white < 128 : white > 245) && dark < 40, `${kind}, frame ${f}: the lightest is ${white} and the darkest ${dark}`);
+      wide[kind + f] = right - left;
     }
   }
+  assert.ok(Math.abs(wide['-long.gif5'] - wide['.gif5']) < 0.02, `a long word makes only its own caption smaller, and not the next one: ${JSON.stringify(wide)}`);
   assert.equal(fs.readFileSync(`${out}.srt`, 'utf8'), '1\n00:00:00,500 --> 00:00:01,500\nWHO TOOK MY PIE?\nIT WAS RIGHT HERE!\n\n');
   // Without captions the words of the last time are still there. They may be somebody's own, so they stay.
   say(''); assert.match(render(scene, '--size', `${W}x${H}`, '--mp4', '--out', out), /said\.mp4\n.*said\.srt is from before/);
   assert.ok(fs.existsSync(`${out}.srt`));
-  say('Pie \u{10fffd}');
-  assert.throws(() => render(scene, '--size', `${W}x${H}`, '--mp4', '--out', `${out}-not`), /captions: ffmpeg finds no font/);
+  const stops = (words, look) => { let why; say(words, look); assert.throws(() => render(scene, '--size', `${W}x${H}`, '--mp4', '--out', `${out}-not`), (e) => Boolean(why = e.message)); return why; };
+  assert.match(stops('Pie \u{10fffd}'), /finds no font here/);
+  const other = /finds no font called "No Such Font" here, and would take (\w+)/.exec(stops('Pie', { font: 'No Such Font' }))?.[1];
+  assert.match(stops('Pie', { font: other.slice(0, -1) }), /finds no font called/, `${other} is not the font that was asked for, although the name is in it`);
+  say('Pie', { font: other }); render(scene, '--size', `${W}x${H}`, '--gif', '--out', `${out}-other`);      // and this one is there
   for (const kind of ['mp4', 'srt']) assert.ok(!fs.existsSync(`${out}-not.${kind}`));
 });
 

@@ -211,11 +211,20 @@ test('a caption breaks in two between words in any script, is drawn as it was wr
   for (const s of ['It was right here!', 'Who took my pie? |It was right here!', 'No! I never |touched your pie.', 'من أكل فطيرتي؟ |كانت هنا للتو!', 'ใครกินพายของฉัน|มันเพิ่งอยู่ตรงนี้เอง', 'ไม่ใช่ฉันนะ |ฉันเพิ่งมาถึงเมื่อกี้นี้เอง', '私のパイを食べたのは誰？|さっきまであったのに！', '누가 내 파이 먹었어? |방금까지 있었는데!'])
     assert.deepEqual(lines(s.replace('|', '')), s.split('|').map((l) => l.trim()));
   assert.deepEqual(lines('one\ntwo'), ['one', 'two']); assert.equal(lines('Who took my pie? It was right here!', { height: 608 }).length, 1, 'a wide film has room for it in one line');
-  assert.match(said.subtitles([{ from: 0.5, to: 61, lines: ['{a} \\N', 'b'] }], film), /^Dialogue: 00:00:00\.50,00:01:01\.00,clay,\\{a\\} \\\u2060N\\Nb$/m);
+  assert.match(said.subtitles(said.captions([[0.5, '{a} \\N\nb', { length: 60.5 }]], { ...film, seconds: 99 }), film), /^Dialogue: 00:00:00\.50,00:01:01\.00,0,\\{a\\} \\\u2060N\\Nb$/m);
   assert.equal(said.srt([{ from: 0.4, to: 2.16, lines: ['Who took my pie?', 'It was right here...'] }, { from: 61, to: 3600, lines: ['Not me.'] }]), '1\n00:00:00,400 --> 00:00:02,160\nWho took my pie?\nIt was right here...\n\n2\n00:01:01,000 --> 01:00:00,000\nNot me.\n\n');
   assert.match(said.srt([{ from: 0, to: 1, lines: ['I <3 <b>PIE</b>'] }]), /\nI <3 <\u2060b>PIE<\u2060\/b>\n/, 'words in <> are no tags for a player');
   for (const [list, why] of [['Hop!', /list/], [[[0, '']], /list/], [[[-1, 'Hop!']], /list/], [[['1', 'Hop!']], /list/], [[[1, 'Hop!', { length: '2' }]], /number/], [[[0, 'Hop!', { big: 1 }]], /big.*length/], [[[1, 'a'], [1, 'b']], /no time/], [[[0, 'Who took my pie? '.repeat(3)]], /two captions/], [[[0, 'a\nb\nc']], /two captions/]])
     assert.throws(() => said.captions(list, film), why);
+});
+
+test('a film can have captions with a look of its own, and so can one of them, and what ffmpeg could not draw is refused', () => {
+  const film = { width: 1080, height: 1920, seconds: 9 }, at = [[0, 'Who took my pie?'], [3, 'Not me.', { color: '#FFD84A', size: 2, top: true }]], styles = (c) => said.subtitles(said.captions(c, film), film).match(/^Style: .*$/gm);
+  assert.deepEqual(styles({ at: at.slice(0, 1) }), styles(at.slice(0, 1)), 'the plain list is the usual look');
+  assert.deepEqual(styles({ font: 'Georgia', edge: 0x0a1b2c, at }), ['Style: 0,Georgia,72,&H00ffffff,&H002c1b0a,-1,1,6,2,120,192,684,-1', 'Style: 1,Georgia,144,&H004AD8FF,&H002c1b0a,-1,1,12,8,120,192,288,-1']);
+  assert.deepEqual(said.captions({ length: 1, at }, film).map((c) => c.to), [1, 4], 'a length for all of them');
+  for (const [look, why] of [[{ color: 'gold' }, /gold.*0xffd84a/], [{ edge: undefined }, /edge is undefined/], [{ size: 0 }, /size is 0/], [{ size: 4.1 }, /4 the largest/], [{ size: 2 }, /about 21 letters/], [{ font: 'Nunito, sans-serif' }, /one font/], [{ colour: 0 }, /colour.*color/], [{ at: undefined }, /at: \[/]])
+    assert.throws(() => said.captions({ at: [[0, 'Who took my pie? It was here!']], ...look }, film), why);
 });
 
 test('--check finds clay in the air over a lake, and has nothing to fix in the film of the pie', async () => {

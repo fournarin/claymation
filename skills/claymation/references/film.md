@@ -66,11 +66,22 @@ captions: [
 
 - **The browser preview does not show them**, and neither do stills, sheets and `--frames`: ffmpeg writes them over the finished film. To see one, take a picture out of the MP4 (`--draft` will do): `ffmpeg -ss 1 -i out/pie.mp4 -frames:v 1 out/look.png`.
 - Any language: ffmpeg finds a font that has the letters, and the render does not start if there is none. Leave emoji out: they come out as white line drawings, and on a Mac ffmpeg has no font for them.
-- Two lines at most: about 40 letters in a 9:16 film and 80 in a wide one, half as many in Chinese, Japanese or Korean. Say a longer one in two captions. `\n` begins the second line where you want it. A single word that is longer than a line, such as a link, makes the letters of all captions smaller.
+- Two lines at most: about 40 letters in a 9:16 film and 80 in a wide one, half as many in Chinese, Japanese or Korean. Say a longer one in two captions. `\n` begins the second line where you want it. A single word that is longer than a line, such as a link, makes the letters of its caption smaller.
 - The next caption takes the place of the last one, so nothing has to be timed twice.
 - In a 9:16 film they stand at the bottom of the window that `safe: true` keeps clear, 55 to 65 % of the way down. Keep faces, hands and props above that.
 - Next to the MP4 is a `.srt` with the same words and times, for YouTube and others that take subtitles as a file. VLC and mpv open it by themselves and show the words twice: move it away to see the film as it is.
 - The ffmpeg needs libass. Homebrew's plain `ffmpeg` has none: `brew install ffmpeg-full`, and put `$(brew --prefix ffmpeg-full)/bin` first on the PATH.
+
+They are white with a dark edge, which reads well over any picture. A film can have a look of its own, and so can one caption, such as a colour for each speaker:
+
+```js
+captions: {
+  font: 'Georgia', size: 1.1, color: 0xfff3d6, edge: 0x3a2418,
+  at: [[0.4, 'Who took my pie?'], [3.2, 'Not me.', { color: 0xffd84a, top: true }]],
+}
+```
+
+`font` is the name of one that is installed, and the render stops if ffmpeg does not know it. `size` is 1 for the usual one and 4 at most. `top: true` puts the words at the top of the clear part, for a moment that needs the room further down.
 
 ## Small effects
 
