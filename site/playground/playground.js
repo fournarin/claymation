@@ -556,13 +556,15 @@ const order = () => (narrow.matches ? $('preview').after($('code')) : $('splitte
 narrow.onchange = () => { const typing = view.hasFocus; order(); if (typing) view.focus(); };
 order();
 
-// A reload, or coming back with the back button, finds the code as it was left. The address only has it as it last ran.
-const LEFT = 'claymation.playground.left';
+// A reload, or coming back with the back button, finds the code as it was left. The address only has it as it last ran, and
+// it can change while a reload is under way, so only the back button goes by it. A page opened anew starts without.
+const LEFT = 'claymation.playground.left', came = performance.getEntriesByType('navigation')[0]?.type;
+if (came === 'navigate') try { sessionStorage.removeItem(LEFT); } catch { /* private mode */ }
 document.addEventListener('visibilitychange', () => { if (document.hidden && lastRun !== null) try { sessionStorage.setItem(LEFT, JSON.stringify([location.hash, doc()])); } catch { /* private mode, or full */ } });
 function left() {
   try {
     const [hash, code] = JSON.parse(sessionStorage.getItem(LEFT));
-    return performance.getEntriesByType('navigation')[0].type !== 'navigate' && hash === location.hash ? code : null;
+    return came === 'reload' || hash === location.hash ? code : null;
   } catch { return null; }
 }
 

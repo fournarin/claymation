@@ -58,11 +58,16 @@ test('on a phone Tab reaches the preview before the code below it, and a long er
 });
 
 test('a reload keeps code that has not run yet, and opening a link does not bring it back', { skip, timeout: 180000 }, async () => {
+  await (await page(1366, 768)).close();      // the server is there now
+  // The other examples arrive while the reload is under way, which is when the page writes its address anew.
+  let arrive; const others = new Promise((r) => { arrive = r; }); srv.hold = (url) => (/\/scenes\/(?!ball\.)/.test(url) ? others : undefined);
   const t = await page(1366, 768), first = `document.querySelector('.cm-line').textContent`;
-  await t.js(`document.querySelector('#auto').click()`); await type(t, '// typed, not run\n');
-  await t.send('Page.reload'); await wait(300); assert.ok((await t.until(`${ready} && ${first} === '// typed, not run'`)) >= 0, 'it is still there');
-  await t.go('about:blank'); await t.go(`http://127.0.0.1:${srv.address().port}/playground/#example=ball`); assert.ok((await t.until(ready, 60000)) >= 0);
-  assert.match(await t.js(first), /^\/\/ A clay ball/, 'a link opens what it says');
+  await t.js(`document.querySelector('#auto').click()`); await type(t, '// typed, not run\n'); await t.js('window.before = true');
+  srv.hold = (url) => (url.endsWith('/playground/') ? wait(1000) : undefined);
+  await t.send('Page.reload'); arrive(); assert.ok((await t.until(`!window.before && ${ready} && ${first} === '// typed, not run'`)) >= 0, 'it is still there'); srv.hold = undefined;
+  assert.ok((await t.until(`location.hash.startsWith('#code=')`)) >= 0); const link = await t.js('location.href');
+  await type(t, '// typed after that\n'); await t.go('about:blank'); await t.go(link); assert.ok((await t.until(ready, 60000)) >= 0);
+  assert.equal(await t.js(first), '// typed, not run', 'a link opens what it says');
   await t.close();
 });
 
