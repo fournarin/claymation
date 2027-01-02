@@ -81,6 +81,29 @@ export function build({ THREE, kit, scene, camera, aspect, headless }) {
 
 `update(t)` must be a pure function of `t` for a loop: the same `t` gives the same pose, and `t = seconds` matches `t = 0`. A game or simulation sets `loop: false` and may keep state, because the stage then poses every frame in order (see `references/web-and-games.md`).
 
+For a longer piece, a module can instead export an opt-in sequence. Each shot is built only when it becomes active; `frames` is a positive integer at the sequence fps, and `ctx.shared` is the value returned by `buildShared`:
+
+```js
+export const meta = { fps: 12, loop: false, light: 'studio' };
+export function buildShared({ scene, THREE }) {
+  const prop = new THREE.Mesh(/* shared geometry and material */);
+  scene.add(prop);
+  return { prop };
+}
+export const shots = [
+  { frames: 24, build({ scene, shared }) {
+    const hero = makeHero(); scene.add(hero);
+    return { update(t, frame, clock) { /* t and frame are local to this shot */ } };
+  } },
+  { frames: 18, build({ scene, shared }) {
+    const hero = makeHero(); scene.add(hero);
+    return { update(t, frame, clock) { /* the next shot starts at local frame 0 */ } };
+  } },
+];
+```
+
+The sequence duration is the sum of its shot frames divided by `fps`; cuts use half-open frame ranges, so the cut frame belongs to the next shot. Stateless shots seek directly to their local frame. Mark a shot `stateful: true` only when its update depends on earlier frames; seeking backward rebuilds that shot and replays from its local frame 0. Keep shared objects under the `buildShared` context's `scene`, treat `ctx.shared` as read-only (or reset shared state explicitly), and return reusable values for shots. Shot builds are synchronous to keep `pose`, `shoot`, and `step` synchronous in browser and headless stages. Camera, light, exposure, shadow, fog, and background changes made by a shot are reset to sequence defaults at the next cut. A shot may specify a light preset with `light`; it is applied over that baseline. `ctx.stageScene` exposes the shared scene when scene-wide background, fog, or environment state needs to change. An optional `dispose()` on the shared value or a shot's live object releases non-Three resources; geometries, materials, textures, instanced meshes, and light shadow targets under the root are disposed automatically. The existing `{ meta, build(ctx) }` format remains unchanged.
+
 ### 3. Model in clay
 
 Read `references/shapes.md` before modelling anything non-trivial. The short version:

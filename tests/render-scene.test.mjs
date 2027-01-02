@@ -31,6 +31,22 @@ test('a syntax error in an existing scene keeps the full Node diagnostic', () =>
   assert.doesNotMatch(result.stderr, /Scene file not found/);
 });
 
+test('a frame-counted scene cuts on --still and keeps its declared duration', () => {
+  const scene = path.join(tmp, 'sequence.mjs');
+  const out = path.join(tmp, 'sequence-still');
+  fs.writeFileSync(scene, `
+    export const meta = { size: [64, 36], fps: 2, loop: false, lens: false, set: { sweep: false } };
+    export const shots = [
+      { frames: 1, build({ THREE, scene }) { scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ color: 0xff0000 }))); } },
+      { frames: 1, build({ THREE, scene }) { scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ color: 0x00ff00 }))); } },
+    ];
+  `);
+  const result = run(scene, '--still', 'end', '--seconds', '9', '--size', '64x36', '--nolens', '--fast', '--out', out);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /at 0\.500 s/);
+  assert.ok(fs.existsSync(`${out}.png`));
+});
+
 test('a misspelled option stops with one line and a suggestion', () => {
   const scene = path.join(root, 'skills', 'claymation', 'assets', 'scenes', 'bunny.js');
   for (const [typo, meant] of [['--szie', '--size'], ['--sill', '--still']]) {

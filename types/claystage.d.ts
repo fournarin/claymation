@@ -26,7 +26,13 @@ export type Kit = typeof claykit & typeof claytext & typeof claydoodle & typeof 
 export interface SceneContext {
   THREE: typeof THREE;
   kit: Kit;
-  scene: THREE.Scene;
+  scene: THREE.Scene | THREE.Group;
+  /** The object root owned by this scene or shot. */
+  root: THREE.Object3D;
+  /** The shared stage scene, for sequence-wide background, fog, and environment state. */
+  stageScene: THREE.Scene;
+  /** The value returned by a sequence's buildShared(ctx), available to each shot. */
+  shared?: SceneShared;
   camera: THREE.PerspectiveCamera;
   set: ClaySet;
   renderer: THREE.WebGLRenderer;
@@ -39,12 +45,35 @@ export interface SceneContext {
 export interface SceneLive {
   update?(t: number, frame: number, clock: Clock): void;
   resize?(aspect: number): void;
+  /** Release non-Three resources owned by this live object. Scene-root GPU assets are disposed automatically. */
+  dispose?(): void;
 }
 /** A scene module: export `meta` and `build`. */
 export interface SceneModule {
   meta?: SceneMeta;
   build(ctx: SceneContext): SceneLive | void | Promise<SceneLive | void>;
 }
+export interface SceneShared {
+  dispose?(): void;
+  [key: string]: unknown;
+}
+export interface SequenceShot {
+  /** Number of frames in this shot at the sequence fps. */
+  frames: number;
+  /** Replays updates from local frame 0 when seeking backward; stateless shots seek directly by default. */
+  stateful?: boolean;
+  /** Optional light preset for this shot, reset to the sequence baseline before every shot. */
+  light?: LightName | LightPreset;
+  /** Build this shot's objects under ctx.root; the returned update receives shot-local time and frame. */
+  build(ctx: SceneContext): SceneLive | void;
+}
+/** An opt-in timeline; its duration is the sum of shot frames divided by meta.fps. */
+export interface SceneSequenceModule {
+  meta?: SceneMeta;
+  buildShared?(ctx: SceneContext): SceneShared | void;
+  shots: SequenceShot[];
+}
+export type SceneExport = SceneModule | SceneSequenceModule;
 export interface Stage {
   meta: SceneContext['meta'];
   scene: THREE.Scene;
@@ -62,11 +91,11 @@ export interface Stage {
   step(dt: number): boolean;
   redraw(): void;
   resize(width: number, height: number): void;
-  /** Give back what the scene and its lens hold on the graphics card. The renderer is yours, and stays. */
+  /** Dispose scene-owned GPU resources and optional live-object cleanup hooks. */
   dispose(): void;
 }
 export declare const DEFAULT_META: Required<Pick<SceneMeta, 'size' | 'fps' | 'seconds' | 'loop' | 'light' | 'set' | 'lens'>>;
-export declare function createStage(mod: SceneModule, options: {
+export declare function createStage(mod: SceneExport, options: {
   renderer: THREE.WebGLRenderer;
   width: number;
   height: number;

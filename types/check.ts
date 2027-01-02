@@ -1,7 +1,7 @@
 // Not shipped: compiled by `npm run types` to check the declarations against real use.
 import * as THREE from 'three';
 import { createStage, text, logo, piece, sd, op, claySet, Clock, hop, squash, toGLB, toOBJ, mountStage, GLYPH_CHARS } from 'claymation';
-import type { SceneModule, SceneContext } from 'claymation';
+import type { SceneModule, SceneContext, SceneSequenceModule } from 'claymation';
 import { clayLens } from 'claymation/post';
 import { textShape } from 'claymation/text';
 import { drawing, COLORS } from 'claymation/doodle';
@@ -17,6 +17,21 @@ export const scene: SceneModule = {
     scene.add(word, ball);
     return { update(t: number) { const h = kit.hop(t, 1, 0.3); ball.position.y = h.y; kit.squash(ball, h.s); } };
   },
+};
+
+export const sequence: SceneSequenceModule = {
+  meta: { fps: 12, loop: false },
+  buildShared({ scene: root }) { root.add(new THREE.Group()); return { ready: true }; },
+  shots: [{
+    frames: 12,
+    stateful: true,
+    light: 'studio',
+    build({ scene: root, stageScene, shared }) {
+      root.add(new THREE.Group());
+      stageScene.background = null;
+      return { update(t: number, frame: number) { void [t, frame, shared]; } };
+    },
+  }],
 };
 
 export async function use(renderer: THREE.WebGLRenderer) {

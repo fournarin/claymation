@@ -173,6 +173,7 @@ if (glMod.WebGL2RenderingContext) globalThis.WebGL2RenderingContext = glMod.WebG
 const { createStage, DEFAULT_META } = await import('../assets/lib/claystage.js');
 const { sculptCost, sculpted, LIGHTS } = await import('../assets/lib/claykit.js');
 const { prewarmWasmPool, killWasmPool } = await import('../assets/lib/claywasm.js');
+const secondsFor = (mod, stage, override) => Array.isArray(mod.shots) ? stage.meta.seconds : override != null ? Number(override) : stage.meta.seconds;
 
 // Probe WebGL2 first (enables hardware 4x MSAA + async PBO readback); on headless Linux without DISPLAY (unless
 // HEADLESS_GL_BACKEND is explicitly set), try Mesa surfaceless EGL GPU before falling back to SwiftShader.
@@ -418,7 +419,7 @@ if (serveMode) {
       const gpuFlip = !useResolve && enableGpuFlip(stage.lens);
       const tBuild1 = performance.now();
 
-      const fps = stage.meta.fps, secs = req.seconds != null ? Number(req.seconds) : stage.meta.seconds;
+      const fps = stage.meta.fps, secs = secondsFor(mod, stage, req.seconds);
       const t = stillVal === 'end' ? Math.round(secs * fps - 1) / fps : Number(stillVal);
       if (!Number.isFinite(t)) throw new Error(`Invalid still time ${stillVal}`);
       renderer.setRenderTarget(null);
@@ -677,7 +678,7 @@ if (clear) applyClear(renderer, stage);
 const buildSeconds = (Date.now() - tb) / 1000;
 if (grainRaw != null) stage.lens?.set({ grain: Number(grainRaw) });
 const fps = stage.meta.fps;
-const seconds = secRaw != null ? Number(secRaw) : stage.meta.seconds;
+const seconds = secondsFor(mod, stage, secRaw);
 
 // GPU resolve pass (Y-flip + exact ss x ss box filter + --clear premultiplied-alpha unpremultiply) whenever
 // ss > 1 or --clear (without --crop). Always renders the scene to the default framebuffer first so Three.js
@@ -937,7 +938,7 @@ if (still != null) {
         if (clear) applyClear(renderer, nextStage);
         if (grainRaw != null) nextStage.lens?.set({ grain: Number(grainRaw) });
         const nextGpuFlip = !exporting && !useCrop && !useResolve && enableGpuFlip(nextStage.lens);
-        const nextFps = nextStage.meta.fps, nextSecs = secRaw != null ? Number(secRaw) : nextStage.meta.seconds;
+        const nextFps = nextStage.meta.fps, nextSecs = secondsFor(nextMod, nextStage, secRaw);
         const nextT = still === true ? 0 : still === 'end' ? Math.round(nextSecs * nextFps - 1) / nextFps : Number(still);
         if (!Number.isFinite(nextT)) throw new Error(`Invalid still time ${still}`);
         if (useCrop) {

@@ -153,6 +153,8 @@ export interface ClaySet {
   rim: THREE.DirectionalLight;
   backdrop: THREE.Mesh;
   exposure: number;
+  /** Shadow softness parameters used by the key light. */
+  lamp: { value: THREE.Vector2 };
   setLight(name: LightName | LightPreset): void;
 }
 export declare function claySet(scene: THREE.Scene, options?: SetOptions): ClaySet;

@@ -1,11 +1,11 @@
 // Types for assets/stage/stage.js: a clay scene on a web page.
 import type * as THREE from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { SceneModule, SceneMeta, Stage } from './claystage.js';
+import type { SceneExport, SceneMeta, Stage } from './claystage.js';
 
 export interface MountOptions {
   /** A scene module, or its URL. */
-  scene: SceneModule | string;
+  scene: SceneExport | string;
   /** Made for you, full page, if left out. */
   canvas?: HTMLCanvasElement;
   /** t, fps, light, orbit, nolens, demo, ui. */
