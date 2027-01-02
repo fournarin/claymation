@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { serve, launch, findChrome, undrawn } from './chrome.mjs';
+import { serve, launch, findChrome, undrawn, wait } from './chrome.mjs';
 import { pack } from '../site/playground/link.js';
 
 const chrome = findChrome(), skip = chrome ? false : 'no Chrome here (set CHROME to its path)';
@@ -14,15 +14,16 @@ const site = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-playground-'));
 let srv, browser;
 after(() => { browser?.close(); srv?.close(); fs.rmSync(site, { recursive: true, force: true }); });
 
-// A playground with a draft from an earlier visit. `said` lists what the browser asked, `answer` is what it gets.
+// A playground with a draft from an earlier visit. `said` lists what the browser asked, `answer` is what it gets, after
+// `think` ms.
 const DRAFT = "// my draft\nexport const meta = { seconds: 1, fps: 12 };\nexport function build() {}";
 async function start() {
-  if (!browser) { execFileSync(process.execPath, [path.join(import.meta.dirname, '../site/build.mjs'), site]); srv = await serve(site); browser = await launch({ chrome }); }
+  if (!browser) { execFileSync(process.execPath, [path.join(import.meta.dirname, '../site/build.mjs'), site]); srv = await serve(site); browser = await launch({ chrome, extra: ['--force-prefers-no-reduced-motion'] }); }   // or a machine set to less motion opens every scene paused
 }
 async function page({ draft = DRAFT, init = '', hash = '', own } = {}) {
   await start(); const at = `http://127.0.0.1:${(own ?? srv).address().port}`;
   const t = await browser.open(); t.said = []; t.answer = { accept: true };
-  t.listen('Page.javascriptDialogOpening', (d) => { t.said.push(d.message); t.send('Page.handleJavaScriptDialog', t.answer); });
+  t.listen('Page.javascriptDialogOpening', async (d) => { t.said.push(d.message); if (t.think) await wait(t.think); await t.send('Page.handleJavaScriptDialog', t.answer).catch((e) => t.logs.push(['question', e.message])); });
   await t.size(390, 844, { mobile: true });
   // Before the page's own scripts, and once a tab, so what the test keeps is still there after a reload.
   const seed = `if (location.pathname.includes('playground') && !sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.clear(); localStorage.setItem('claymation.playground.draft', ${JSON.stringify(draft)}); }`;
@@ -123,6 +124,18 @@ test('an example that arrives late replaces neither newer code nor a newer pick'
   // The address names an example only while the code is that example to the letter.
   assert.ok((await t.until(`location.hash === '#example=starter'`, 5000)) >= 0, 'the last one picked does');
   assert.deepEqual(t.logs, []); await t.close();
+});
+
+test('a question waits for its answer while a preview is loading', { skip, timeout: 180000 }, async () => {
+  const t = await page(); t.think = 1500;
+  assert.ok((await t.until(`document.querySelector('#status .msg').textContent.includes('sculpted in')`, 60000)) >= 0);
+  // The next preview is on its way when the question comes up.
+  await t.js(`document.querySelector('#run').click(); new Promise((r) => setTimeout(r)).then(() => { document.querySelector('#example').value = 'ball'; document.querySelector('#example').onchange(); })`);
+  assert.ok((await t.until(`location.hash === '#example=ball'`, 10000)) >= 0, 'and a yes is a yes');
+  t.answer = { accept: false }; await t.js(`document.querySelector('.cm-content').focus()`); await t.send('Input.insertText', { text: '// ' });
+  await t.js(`document.querySelector('#run').click(); new Promise((r) => setTimeout(r)).then(() => { document.querySelector('#example').value = 'rocket'; document.querySelector('#example').onchange(); })`);
+  assert.ok((await t.until(`document.querySelector('#status .msg').textContent.includes('sculpted in')`, 60000)) >= 0, 'after a no the preview still comes');
+  assert.match(await t.js(code), /^\/\/ /); assert.deepEqual([t.said.length, t.logs], [2, []]); await t.close();
 });
 
 // A scene is code, and anybody can send one in a link. This one says what it finds of the page and of what the browser keeps.

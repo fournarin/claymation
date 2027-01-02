@@ -204,7 +204,7 @@ const ask = (type, more) => new Promise((ok) => { (owed[type] ??= []).push(ok); 
 let pane = null;
 const preview = () => (pane ??= fetch(`preview.html${new URL(import.meta.url).search}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }).catch((err) => { pane = null; throw err; }));
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-let lastRun = null, runId = 0;
+let lastRun = null, runId = 0, coming = null;      // coming: the iframe that is still loading
 
 function params() {
   const q = new URLSearchParams({ ui: '0' });
@@ -253,6 +253,7 @@ function run() {
 
   let mounted = false;
   const hear = (r) => {
+    if (next === coming) coming = null;
     if (r.type === 'log') return log(r.level, r.message);
     if (r.type === 'error' && !mounted) return failed(r.message, r);
     if (r.type === 'up' || r.type === 'ready') { if (id !== runId) return drop(); }
@@ -294,9 +295,19 @@ function run() {
   preview().then((html) => {
     if (id !== runId) return;
     next.srcdoc = html;
+    coming?.remove(); coming = next;
     box.append(next);
     hears.set(next.contentWindow, hear);
   }, () => failed('The preview could not load. Check your connection and run again.'));
+}
+
+// The browser closes an open confirm() or prompt() as soon as a frame has loaded, and that counts as a no. So a preview
+// that is still loading goes first, and is started again after the answer.
+function question(kind, ...text) {
+  const cut = coming; cut?.remove(); coming = null;
+  const answer = window[kind](...text);
+  if (cut) run();
+  return answer;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -399,7 +410,7 @@ addEventListener('keydown', (e) => {
 // Ask before code that is kept nowhere makes room for another scene.
 function mayReplace(what) {
   const code = doc();
-  return !code.trim() || Boolean(exampleOf(code)) || kept.all().some((s) => s.code === code) || confirm(`Replace your code with ${what}? Your edits are not saved anywhere else.`);
+  return !code.trim() || Boolean(exampleOf(code)) || kept.all().some((s) => s.code === code) || question('confirm', `Replace your code with ${what}? Your edits are not saved anywhere else.`);
 }
 // An example can take a while to arrive. Only the last one picked counts, and not if the code was changed in the meantime.
 let picks = 0;
@@ -439,7 +450,7 @@ $('mine').onclick = () => { showMine(); $('mine-name').value = opened; $('mine-b
 $('mine-form').onsubmit = (e) => {
   e.preventDefault();
   const name = $('mine-name').value.trim(), there = kept.all().find((s) => s.name === name);
-  if (!name || (there && !(name === opened && there.code === asKept) && !confirm(`Replace the “${name}” you saved before?`))) return;
+  if (!name || (there && !(name === opened && there.code === asKept) && !question('confirm', `Replace the “${name}” you saved before?`))) return;
   const ok = kept.save(name, doc());
   if (ok) { opened = name; asKept = doc(); }
   showMine(ok ? `Saved as “${name}”.` : NOT_KEPT);
@@ -456,7 +467,7 @@ $('mine-list').onclick = (e) => {
     return;
   }
   if (act === 'rename') {
-    const to = prompt(`A new name for “${name}”`, name)?.trim().slice(0, $('mine-name').maxLength);
+    const to = question('prompt', `A new name for “${name}”`, name)?.trim().slice(0, $('mine-name').maxLength);
     if (!to || to === name) return;
     const now = kept.all().map((s) => s.name);   // another tab may have changed them while this one asked
     if (!now.includes(name)) showMine(`“${name}” is no longer here.`);
@@ -464,7 +475,7 @@ $('mine-list').onclick = (e) => {
     else if (!kept.rename(name, to)) showMine(NOT_KEPT);
     else { if (opened === name) $('mine-name').value = opened = to; showMine(`“${name}” is now “${to}”.`); }
   } else {
-    if (!confirm(`Delete “${name}”? You cannot get it back.`)) return;
+    if (!question('confirm', `Delete “${name}”? You cannot get it back.`)) return;
     if (opened === name) opened = '';
     showMine(kept.remove(name) ? `Deleted “${name}”.` : NOT_KEPT);
   }
