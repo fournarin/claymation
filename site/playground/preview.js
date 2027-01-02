@@ -5,13 +5,13 @@
 import { mountStage } from '../stage/stage.js';
 import { sculptCost } from '../lib/claykit.js';
 
-let blobUrl = '';
+let sceneUrl = '';
 const report = (r, give = []) => parent.postMessage(r, '*', give);
 
-// Where in the scene's own text an error points: browsers name the blob URL the code was loaded from in the stack.
+// Where in the scene's own text an error points: browsers name the URL the code was loaded from in the stack.
 function locate(err, fallback = {}) {
   const stack = String(err?.stack || '');
-  const m = blobUrl && stack.split(blobUrl)[1]?.match(/^:(\d+):(\d+)/);
+  const m = sceneUrl && stack.split(sceneUrl)[1]?.match(/^:(\d+):(\d+)/);
   if (m) return { line: +m[1], col: +m[2] };
   if (fallback.line) return fallback;
   return {};
@@ -43,7 +43,7 @@ let stage = null, broken = false;
 addEventListener('error', (e) => {
   if (!stage || broken) return;
   broken = true; stage.pause();
-  fail(e.error || { message: e.message }, { line: e.filename === blobUrl ? e.lineno : 0, col: e.colno });
+  fail(e.error || { message: e.message }, { line: e.filename === sceneUrl ? e.lineno : 0, col: e.colno });
 });
 addEventListener('unhandledrejection', (e) => { if (stage && !broken) { broken = true; stage.pause(); fail(e.reason); } });
 
@@ -52,25 +52,26 @@ addEventListener('unhandledrejection', (e) => { if (stage && !broken) { broken =
 function parse(url) {
   return new Promise((resolve) => {
     let syntax = null;
-    const onError = (e) => { if (e.filename === url) { syntax = e; e.preventDefault(); } };
-    addEventListener('error', onError);
     const s = document.createElement('script');
     s.type = 'module'; s.src = url;
     const done = () => { removeEventListener('error', onError); s.remove(); resolve(syntax); };
+    // Safari says no more about a script after this, so it is the end of it.
+    const onError = (e) => { if (e.filename === url) { syntax = e; e.preventDefault(); done(); } };
+    addEventListener('error', onError);
     s.onload = done; s.onerror = done;
     document.head.append(s);
   });
 }
 
 async function run({ code, params = '' }) {
-  blobUrl = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-  const syntax = await parse(blobUrl);
+  sceneUrl = `data:text/javascript;charset=utf-8,${encodeURIComponent(code)}`;   // not a blob: Safari won't import one in a closed frame
+  const syntax = await parse(sceneUrl);
   if (syntax) {
-    report({ type: 'error', message: syntax.message.replace(/^Uncaught /, ''), line: syntax.lineno, col: syntax.colno });
+    report({ type: 'error', message: syntax.message.replace(/^Uncaught /, '').replace(/Failed to execute '\w+' on '\w+': /, ''), line: syntax.lineno, col: syntax.colno });
     return;
   }
   let mod;
-  try { mod = await import(blobUrl); } catch (err) { return fail(err); }
+  try { mod = await import(sceneUrl); } catch (err) { return fail(err); }
   if (typeof mod.build !== 'function') {
     report({ type: 'error', message: 'The scene needs to export a build() function, like: export function build({ THREE, kit, scene, camera, aspect }) { ... }' });
     return;
@@ -80,7 +81,7 @@ async function run({ code, params = '' }) {
     stage = await mountStage({ scene: mod, params: new URLSearchParams(params) });
   } catch (err) { return fail(err); }
   // Change a number and a piece can outgrow its box, which cuts it flat. It looks like a bug unless somebody says so.
-  let cut = null; stage.scene.traverse((o) => { const c = o.geometry && sculptCost(o.geometry); if (c?.cut && !cut && c.stack.includes(blobUrl)) cut = { sides: c.cut, ...locate(c) }; });
+  let cut = null; stage.scene.traverse((o) => { const c = o.geometry && sculptCost(o.geometry); if (c?.cut && !cut && c.stack.includes(sceneUrl)) cut = { sides: c.cut, ...locate(c) }; });
   report({ type: 'ready', cut, ms: Math.round(performance.now() - t0),
            meta: { seconds: stage.meta.seconds, fps: stage.meta.fps, loop: stage.meta.loop, light: mod.meta?.light || 'studio' } });
   tick();

@@ -338,10 +338,10 @@ test('the site has three.js of its own, so a slow CDN cannot leave a page withou
 });
 
 test('the playground\'s preview is one page with every module inside, so a closed frame has nothing to load', () => {
-  const html = fs.readFileSync(path.join(out, 'playground/preview.html'), 'utf8'), modules = JSON.parse(html.match(/<script type="application\/json" id="modules">([\s\S]*?)<\/script>/)[1]);
-  assert.doesNotMatch(html.replace(/<script type="application\/json"[\s\S]*?<\/script>/, ''), /(?:src|href)="(?!data:)/);
-  for (const [name, code] of Object.entries(modules)) {
-    assert.ok(code, name);
+  const html = fs.readFileSync(path.join(out, 'playground/preview.html'), 'utf8'), { imports: modules } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+  assert.doesNotMatch(html, /(?:src|href)="(?!data:)/);
+  for (const [name, url] of Object.entries(modules)) {
+    const code = decodeURIComponent(url.replace('data:text/javascript;charset=utf-8,', '')); assert.ok(code, name);
     for (const [, to] of code.matchAll(/^(?:import|export)[^'"\n]*from\s*'([^']+)'|\bimport\('([^']+)'\)/gm)) if (to) assert.ok(to in modules, `${name} has ${to}`);
   }
   for (const f of ['three', 'three/addons/controls/OrbitControls.js', 'lib/claykit.js', 'lib/clayfolk.js', 'lib/clayexport.js']) assert.ok(f in modules, f);

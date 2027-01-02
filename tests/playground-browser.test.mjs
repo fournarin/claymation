@@ -136,6 +136,9 @@ test('a scene from a link reaches neither the page nor what the browser keeps fo
   assert.deepEqual(await t.js(`[...document.querySelectorAll('#logs div')].map((l) => l.textContent)`), ['kept: closed', 'page: closed']);
   assert.match(await t.js(`document.querySelector('#status').innerText`), /stop here\s+line 4/, 'an error still has its line');
 
+  await t.js(`document.querySelector('.cm-content').focus()`); await t.send('Input.insertText', { text: 'const = 1; ' }); await t.js(`document.querySelector('#run').click()`);
+  assert.ok((await t.until(`/^SyntaxError: Unexpected token '='\\s+line 1/.test(document.querySelector('#status').innerText)`, 20000)) >= 0, 'and so has code that does not parse');
+
   // Nor by the other pages that run a scene: the preview in somebody else's open frame, and the viewer.
   const mark = `localStorage.setItem('seen', 1); export const meta = { seconds: 1 }; export function build() {}`;
   await t.js(`new Promise((ok) => { const f = document.createElement('iframe'); addEventListener('message', (e) => { if (e.source === f.contentWindow && e.data.type === 'up') { f.contentWindow.postMessage({ type: 'run', code: ${JSON.stringify(mark)} }, '*'); setTimeout(ok, 1000); } }); f.src = 'preview.html'; document.body.append(f); })`);
