@@ -1,0 +1,14 @@
+# Once a month Dependabot looks whether the actions the workflows use have a newer version, and opens one pull request
+# for all of them. The npm packages are not here: three is held at the oldest version the kit supports on purpose, and
+# a package with a known hole gets a pull request or an alert from GitHub either way.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: CI

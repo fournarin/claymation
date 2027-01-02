@@ -32,5 +32,6 @@ jobs:
           if [ "$TAG" != "v$version" ]; then echo "::error::The release is $TAG and package.json says $version."; exit 1; fi
           if [ -n "$(npm view "claymation@$version" version 2>/dev/null)" ]; then echo "::notice::$version is on npm already."; exit 0; fi
           # Given no tag npm refuses a version older than the newest, so a late run cannot turn latest back.
+          # That is looked at here and not when it is approved: with two waiting, approve the older one first.
           if [ "$PRERELEASE" = true ]; then npm stage publish --ignore-scripts --tag next; else npm stage publish --ignore-scripts; fi
           echo "::notice::$version waits for approval on https://www.npmjs.com/package/claymation"

@@ -6,8 +6,7 @@ Thanks for helping keep claymation and the people who use it safe.
 
 Please do not post details of a security problem in a public issue.
 
-1. Open the [Security tab](https://github.com/fournarin/claymation/security) for this repository and check if private vulnerability reporting is enabled. If it is, use the private report form there. Only the maintainers can see it.
-2. If private reporting is not enabled, open a short issue that says you found a security problem and would like a private way to share it. Do not include the steps to reproduce it or any other details that could help someone misuse it. A maintainer will reply with a private channel.
+Use the [private report form](https://github.com/fournarin/claymation/security/advisories/new). Only the maintainers can see it.
 
 In your report, please include what the problem is, which file or page it affects, and how it could be used. If you have a suggested fix, it is welcome too.
 
