@@ -108,7 +108,8 @@ test('props stand on a ground that was moved', () => {
 });
 
 test('an effect shows only while it plays', () => {
-  for (const g of [fx.splash(), fx.puff(), fx.sparkle(), fx.confetti(), ...['heart', 'star', 'question', 'exclaim', 'note', 'z', 'drop'].map((k) => fx.sign(k))]) { g.play(-0.1); assert.equal(g.visible, false); g.play(0.3); assert.equal(g.visible, true); g.play(9); assert.equal(g.visible, false); }
+  for (const g of [fx.splash(), fx.puff(), fx.sparkle(), fx.confetti(), ...['heart', 'star', 'question', 'exclaim', 'bulb', 'note', 'z', 'drop'].map((k) => fx.sign(k))]) { g.play(-0.1); assert.equal(g.visible, false); g.play(0.3); assert.equal(g.visible, true); g.play(9); assert.equal(g.visible, false); }
+  assert.equal(fx.sign('bulb').children.length, 1);
   const long = fx.splash().play(1.5, 3); assert.ok(long.children.some((m) => m.visible)); assert.throws(() => fx.sign('skull'), /heart/);
 });
 

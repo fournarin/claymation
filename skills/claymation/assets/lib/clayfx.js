@@ -69,13 +69,24 @@ const SIGNS = {
   question: [0xf0e6d2, () => op.union(sd.coil([[-0.055, 0.07, 0], [-0.03, 0.12, 0], [0.03, 0.12, 0], [0.055, 0.07, 0], [0.01, 0.02, 0], [0, -0.03, 0]], 0.021, 0.019), sd.sphere(0, -0.09, 0, 0.024))],
   exclaim: [0xe25a3c, () => op.union(sd.capsule([0, 0.13, 0], [0, -0.015, 0], 0.034, 0.017), sd.sphere(0, -0.085, 0, 0.026))],
   note: [0x3d3550, () => op.union(sd.ellipsoid(-0.03, -0.08, 0, 0.042, 0.032, 0.028), sd.capsule([0.006, -0.07, 0], [0.006, 0.11, 0], 0.011), sd.coil([[0.006, 0.11, 0], [0.05, 0.08, 0], [0.055, 0.03, 0]], 0.015, 0.008))],
+  bulb: [0xffcf32, () => op.union(
+    op.blend(0.018, sd.ellipsoid(0, 0.026, 0, 0.079, 0.082, 0.061), sd.capsule([0, -0.02, 0], [0, -0.065, 0], 0.052, 0.032)),
+    sd.capsule([-0.023, -0.084, 0], [0.023, -0.084, 0], 0.017),
+    sd.capsule([-0.016, -0.108, 0], [0.016, -0.108, 0], 0.016),
+    ...Array.from({ length: 5 }, (_, i) => {
+      const a = i * TAU / 8, at = (r) => [r * Math.cos(a), 0.026 + r * Math.sin(a), 0];
+      return sd.capsule(at(0.114), at(0.146), 0.012);
+    }),
+  )],
   z: [0xf0e6d2, () => op.union(sd.capsule([-0.055, 0.065, 0], [0.055, 0.065, 0], 0.018), sd.capsule([0.055, 0.065, 0], [-0.055, -0.065, 0], 0.018), sd.capsule([-0.055, -0.065, 0], [0.055, -0.065, 0], 0.018))],
   drop: [0xa9d8ec, () => op.blend(0.02, sd.sphere(0, -0.03, 0, 0.045), sd.capsule([0, -0.02, 0], [0, 0.075, 0], 0.034, 0.005))],
 };
-// Signs over a head: 'heart', 'star' (dizzy, they go round), 'question', 'exclaim', 'note', 'z' (asleep), 'drop' (sweat, tears).
-export function sign(kind = 'heart', { color = null, size = 1, count = kind === 'star' ? 5 : kind === 'question' || kind === 'exclaim' ? 1 : 3, length = kind === 'star' ? 2 : 1.4, seed = 1, ...odd } = {}) {
+// Signs over a head: 'heart', 'star' (dizzy, they go round), 'question', 'exclaim', 'bulb' (an idea), 'note', 'z' (asleep), 'drop' (sweat, tears).
+export function sign(kind = 'heart', { color = null, size = 1, count = kind === 'star' ? 5 : kind === 'question' || kind === 'exclaim' || kind === 'bulb' ? 1 : 3, length = kind === 'star' ? 2 : 1.4, seed = 1, ...odd } = {}) {
   sure('sign', odd); if (!SIGNS[kind]) throw new Error(`sign: there is no "${kind}". There is ${Object.keys(SIGNS).join(', ')}`);
-  const [def, f] = SIGNS[kind], one = lump(f(), [-0.17, -0.17, -0.08, 0.17, 0.2, 0.08], color ?? def, { seed, detail: 130, material: { shine: 0.5 } });
+  const [def, f] = SIGNS[kind];
+  const paint = kind === 'bulb' ? (x, y) => y < -0.068 ? 0x777587 : color ?? def : null;
+  const one = lump(f(), [-0.17, -0.17, -0.08, 0.17, 0.2, 0.08], color ?? def, { seed, paint, detail: 130, material: { shine: 0.5 } });
   const g = group(kind, length, (s, k, n) => marks.forEach((m, i) => {
     if (kind === 'star') { const a = s * 4.5 + (i / count) * TAU, end = pop(s / 0.2) * clamp((n - s) / 0.2); m.position.set(Math.cos(a) * 0.3 * size, 0.03 * Math.sin(a * 2), Math.sin(a) * 0.3 * size); m.scale.setScalar(Math.max(0.01, size * 0.7 * end)); m.rotation.y = 0.4 * Math.sin(a); return; }
     if (count === 1) { m.scale.setScalar(Math.max(0.01, size * 1.5 * pop(s / 0.25) * clamp((n - s) / 0.12))); m.rotation.z = 0.12 * Math.sin(Math.floor(s * 12) * 2.2); return; }
