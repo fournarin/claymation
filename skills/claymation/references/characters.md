@@ -68,7 +68,7 @@ Distance drives the feet, so they never slide. About 0.9 units a second is a str
 
 Each stands on y = 0 with its front to +z. Clone, scale and turn them freely.
 
-- **Outdoors**: `ground({ color, patch, rise, level })` with `userData.heightAt(x, z)`; `hill({ color, width, height })`, paler the farther; `tree({ kind: 'round' | 'pine' | 'bare', height })`, `bush({ berries })`, `tuft`, `flower({ kind: 'daisy' | 'tulip', color })`, `rock`, `cloud`, `fence({ length })`, `lamp({ lit })`, `house({ wall, roof, width, door, windows, lit, open })` with `userData.hinge` (turn its y to open the door) and `userData.door`.
+- **Outdoors**: `ground({ color, patch, rise, level })` with `userData.heightAt(x, z)`; `hill({ color, width, height })`, paler the farther; `tree({ kind: 'round' | 'pine' | 'bare', height })`, `bush({ berries })`, `tuft`, `flower({ kind: 'daisy' | 'tulip', color })`, `rock`, `cloud`, `fence({ length })`, `bench({ width })` for two to sit on (`userData.seat`, like `chair`), `lamp({ lit })`, `house({ wall, roof, width, door, windows, lit, open })` with `userData.hinge` (turn its y to open the door) and `userData.door`.
 - **Indoors**: `room({ wall, floor, width, depth, window: { x, y, width, view } })`, its floor at y 0.035. Make it wider than the frame. `chair` and `sofa` (`userData.seat`), `table({ round, cloth })` (`userData.top`), `bed` (`userData.top`, `userData.head`), `rug`, `picture`, `mug`. Use the `lamplight` or `morning` light: `night` and `candle` are very dark indoors.
 - **`scatter([kit.tuft(), kit.flower()], { count, area: [x0, z0, x1, z1], avoid: [[x, z, radius]], on: lawn })`** sows small things and keeps them off the path of the action.
 
