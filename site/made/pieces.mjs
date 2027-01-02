@@ -156,6 +156,48 @@ export const PIECES = [
     what: 'A short clay New Year message, shared as a link only.',
     see: 'https://files.catbox.moe/32wxds.mp4', seeLabel: 'Watch it', colour: 'butter',
   },
+  {
+    id: 'truffle', title: 'Truffle and the Owl', by: 'Den Odell', who: 'https://github.com/denodell',
+    what: 'A mole called Truffle gets scared by a big owl, and then they become friends. The crunch, the hoot and the thud are made in code while it plays.',
+    see: 'https://denodell.github.io/truffle-and-the-owl/', seeLabel: 'Watch it',
+    code: 'https://github.com/denodell/truffle-and-the-owl', colour: 'leaf',
+    picture: { still: 'https://raw.githubusercontent.com/denodell/truffle-and-the-owl/main/truffle-and-the-owl.jpg', aspect: '16 / 9', alt: 'A purple clay mole and a teal owl sit close together with their eyes shut, in a garden with cabbages and a white fence', yes: 'https://github.com/denodell/truffle-and-the-owl/blob/main/LICENSE' },
+  },
+  {
+    id: 'maria-sisters', title: 'Maria Sisters', front: 'Maria Sisters, a maze game in clay', by: 'ndr3svt', who: 'https://github.com/ndr3svt',
+    what: 'Two sisters, a maze in the colours of a pride flag, and a few grey Grumps who need a hug. One or two can play.',
+    see: 'https://github.com/ndr3svt/maria-sisters', seeLabel: 'Get the game',
+    code: 'https://github.com/ndr3svt/maria-sisters/tree/main/game', colour: 'lilac',
+    picture: { still: 'https://raw.githubusercontent.com/ndr3svt/maria-sisters/main/docs/maria-sisters.jpg', aspect: '16 / 10', alt: 'A rainbow maze made of clay, with two little sisters and three small round friends in it', yes: 'https://github.com/ndr3svt/maria-sisters/blob/main/LICENSE' },
+  },
+  {
+    id: 'claymotion', title: 'ClayMotion, a clay studio for classrooms', by: 'Kiwispin', who: 'https://github.com/kiwispin',
+    what: 'Draw a creature and it rises into clay. Pose it frame by frame on a set and save the film, all in the browser.',
+    see: 'https://kiwispin.github.io/claymotion/', seeLabel: 'Try it',
+    code: 'https://github.com/kiwispin/claymotion', colour: 'butter',
+  },
+  {
+    id: 'grasshopper-ant', title: 'The Grasshopper and the Ant', by: 'pleabargain', who: 'https://github.com/pleabargain',
+    what: 'The old fable as a clay film of a minute and a half, with two different endings, and a short one called The Midnight Guest. You build the films from the code.',
+    see: 'https://github.com/pleabargain/midnight-guest-claymation', seeLabel: 'See the films',
+    code: 'https://github.com/pleabargain/midnight-guest-claymation/tree/main/clay', colour: 'night',
+  },
+  {
+    id: 'www-hero', title: 'Three W letters and a globe', by: 'The WWW Magazine', who: 'https://thewwwmagazine.com/',
+    what: 'Three clay letters hop in turn beside a slowly turning globe. The article shows the whole scene and how it was made.',
+    see: 'https://thewwwmagazine.com/claymation-threejs/', seeLabel: 'Read it',
+    code: 'https://thewwwmagazine.com/claymation-threejs/', colour: 'sea',
+  },
+  {
+    id: 'llama', title: 'A llama in the Andes', by: 'Devy', who: 'https://www.yodev.dev/u/Devy', post: true,
+    what: 'A clay llama in a striped scarf jumps in front of the mountains, beside a cactus. A four second loop, in an article in Spanish.',
+    see: 'https://www.yodev.dev/t/como-hacer-animacion-stop-motion-en-three-js-probamos-claymation-con-un-agente-de-codigo-yodev-tested/6475', seeLabel: 'See it', colour: 'butter',
+  },
+  {
+    id: 'octopus', title: 'An octopus who films a bunny', by: 'scribis', who: 'https://www.youtube.com/@scribis_app', post: true,
+    what: 'Whenever the octopus looks away, its tiny clay bunny moves on its own. Part of a video about how claymation works.',
+    see: 'https://www.youtube.com/watch?v=BN4yRq5pac0', seeLabel: 'Watch it on YouTube', colour: 'night',
+  },
 ];
 
 // Somebody big who passed claymation on, without making a piece. Pinned in a line above the pieces, with a link to where they did.
