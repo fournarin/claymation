@@ -212,7 +212,9 @@ test('a caption breaks in two between words in any script, is drawn as it was wr
     assert.deepEqual(lines(s.replace('|', '')), s.split('|').map((l) => l.trim()));
   assert.deepEqual(lines('one\ntwo'), ['one', 'two']); assert.equal(lines('Who took my pie? It was right here!', { height: 608 }).length, 1, 'a wide film has room for it in one line');
   assert.match(said.subtitles([{ from: 0.5, to: 61, lines: ['{a} \\N', 'b'] }], film), /^Dialogue: 00:00:00\.50,00:01:01\.00,clay,\\{a\\} \\\u2060N\\Nb$/m);
-  for (const [list, why] of [['Hop!', /list/], [[[0, '']], /list/], [[[-1, 'Hop!']], /list/], [[[0, 'Hop!', { big: 1 }]], /big.*length/], [[[1, 'a'], [1, 'b']], /no time/], [[[0, 'Who took my pie? '.repeat(3)]], /two captions/], [[[0, 'a\nb\nc']], /two captions/]])
+  assert.equal(said.srt([{ from: 0.4, to: 2.16, lines: ['Who took my pie?', 'It was right here...'] }, { from: 61, to: 3600, lines: ['Not me.'] }]), '1\n00:00:00,400 --> 00:00:02,160\nWho took my pie?\nIt was right here...\n\n2\n00:01:01,000 --> 01:00:00,000\nNot me.\n\n');
+  assert.match(said.srt([{ from: 0, to: 1, lines: ['I <3 <b>PIE</b>'] }]), /\nI <3 <\u2060b>PIE<\u2060\/b>\n/, 'words in <> are no tags for a player');
+  for (const [list, why] of [['Hop!', /list/], [[[0, '']], /list/], [[[-1, 'Hop!']], /list/], [[['1', 'Hop!']], /list/], [[[1, 'Hop!', { length: '2' }]], /number/], [[[0, 'Hop!', { big: 1 }]], /big.*length/], [[[1, 'a'], [1, 'b']], /no time/], [[[0, 'Who took my pie? '.repeat(3)]], /two captions/], [[[0, 'a\nb\nc']], /two captions/]])
     assert.throws(() => said.captions(list, film), why);
 });
 

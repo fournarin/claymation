@@ -2,7 +2,8 @@
 //
 //   return { update, captions: [[0.4, 'Who took my pie?'], [3.2, 'Not me.', { length: 1 }]] };
 //
-// captions(list, film) says which lines are up, and from when to when. subtitles(captions, film) writes them as the file that ffmpeg draws from.
+// captions(list, film) says which lines are up, and from when to when. subtitles(captions, film) writes them as the file that ffmpeg draws from,
+// and srt(captions) as the one that goes next to the film.
 // ffmpeg does the lettering because Node has no fonts: it finds one for every script, joins up Arabic and stacks Hindi.
 
 const words = new Intl.Segmenter('en', { granularity: 'word' }), scripts = (...names) => names.map((n) => `\\p{Script=${n}}`).join('');
@@ -16,7 +17,7 @@ const SMALL = new RegExp(`[${SQUARE}${SOUTH}${scripts('Devanagari', 'Bengali', '
 const WIDE = new RegExp(`[${SQUARE}]|\\p{Emoji_Presentation}`, 'u'), letters = (text) => [...text].reduce((n, c) => n + (/[\p{Mn}\p{Me}\p{Cf}]/u.test(c) ? 0 : WIDE.test(c) ? 1.8 : 1), 0);
 
 // Where the lines stand, in pixels. In a 9:16 film that is the bottom of the window that `safe: true` of kit.frame keeps clear of the apps' buttons.
-function place({ width, height }) {
+export function place({ width, height }) {
   const tall = width / height < 0.65, size = Math.min(width, height) / 15, [left, right, bottom] = tall ? [0.111, 0.178, 0.35] : [0.1, 0.1, 0.07];
   const room = width * (1 - left - right);
   return { size, room, left: width * left, right: width * right, bottom: height * bottom + size / 6, fits: Math.floor((4 * room) / size) };      // size / 6: for the tail of a g
@@ -38,11 +39,12 @@ function split(text, most) {
 
 // `film` is { width, height, seconds, every }: the picture starts again after `every` seconds, and its captions with it.
 export function captions(list, film) {
-  if (!Array.isArray(list) || !list.every((c) => c?.[0] >= 0 && typeof c[1] === 'string' && c[1].trim())) throw new Error("captions: it is a list of [seconds, words], such as [[0.4, 'Who took my pie?']]");
+  if (!Array.isArray(list) || !list.every((c) => Number.isFinite(c?.[0]) && c[0] >= 0 && typeof c[1] === 'string' && c[1].trim())) throw new Error("captions: it is a list of [seconds, words], such as [[0.4, 'Who took my pie?']]");
   const { seconds, every = 0 } = film, { fits } = place(film), lap = every > 0 ? Math.min(every, seconds) : seconds;
   const once = list.filter(([t]) => t < lap).sort((a, b) => a[0] - b[0]).map(([from, text, o = {}], i, all) => {
     const { length = 0.8 + 0.06 * letters(text), ...no } = o, bad = Object.keys(no)[0], lines = split(text, fits / 2), to = Math.min(from + length, all[i + 1]?.[0] ?? lap, lap);
     if (bad) throw new Error(`captions: "${text}" has no option "${bad}". There is length`);
+    if (typeof length !== 'number') throw new Error(`captions: the length of "${text}" has to be a number of seconds`);
     if (lines.length > 2 || letters(text) > fits) throw new Error(`captions: "${text}" does not fit in two lines. They hold about ${fits} letters in a film of this shape, or ${Math.floor(fits / 1.8)} Chinese, Japanese or Korean ones: make two captions of it`);
     if (!(to > from)) throw new Error(`captions: "${text}" is up for no time at all. Give it a length above 0, and the next one a later start`);
     return { from, to, lines };
@@ -50,10 +52,15 @@ export function captions(list, film) {
   return Array.from({ length: Math.ceil(seconds / lap) }, (_, i) => once.map((c) => ({ ...c, from: c.from + i * lap, to: Math.min(c.to + i * lap, seconds) }))).flat().filter((c) => c.from < seconds);
 }
 
-// `widest` is the longest line as it was measured, in pixels: if it would leave its place, all the letters are made smaller. Arial is on every Mac and
-// Windows, and elsewhere ffmpeg takes what comes nearest.
-export function subtitles(list, film, widest = 0) {
-  const { size, room, left, right, bottom } = place(film), px = size * Math.min(1, room / widest), at = (s) => new Date(Math.round(s * 1000)).toISOString().slice(11, 22);
+const clock = (s) => new Date(Math.round(s * 1000)).toISOString().slice(11, 23);      // 00:00:03.200
+
+// A player takes <b> for bold and leaves out what it does not know, and SubRip has no way to say otherwise. The character after the < is one that nobody sees.
+export const srt = (list) => list.map(({ from, to, lines }, i) => `${i + 1}\n${[from, to].map((t) => clock(t).replace('.', ',')).join(' --> ')}\n${lines.join('\n').replace(/<(?=[^<>]*>)/g, '<\u2060')}\n\n`).join('');
+
+// `scale` is below 1 when a line would leave its place at full size: render.mjs measures that, and all the letters are made smaller. Arial is on every
+// Mac and Windows, and elsewhere ffmpeg takes what comes nearest.
+export function subtitles(list, film, scale = 1) {
+  const { size, left, right, bottom } = place(film), px = size * scale, at = (s) => clock(s).slice(0, -1);
   // A { or a \ in the words would be read as an order, and the word joiner (U+2060) parts the \ from what follows.
   const plain = (line) => line.replace(/\\/g, '\\\u2060').replace(/[{}]/g, '\\$&').replace(/\s+/g, ' ').replace(SMALL, (run) => `{\\fs${px * (/\p{Script=Myanmar}/u.test(run) ? 1.7 : 1.3)}}${run}{\\fs${px}}`);
   // Without `YCbCr Matrix: None` ffmpeg 9 takes the colours for those of an old TV, and white comes out grey.
