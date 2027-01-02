@@ -60,7 +60,7 @@ async function openTab(port) {
   listen('Log.entryAdded', (p) => { const error = browserLogError(p.entry, pictures.has(p.entry.networkRequestId) || undefined); if (error) logs.push(error); });
   const tab = {
     send, listen, logs, ws, target: t,
-    async go(url, { init } = {}) { if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init }); const done = new Promise((r) => listen('Page.loadEventFired', r)); await send('Page.navigate', { url }); await Promise.race([done, wait(30000)]); },
+    async go(url, { init } = {}) { if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init }); const done = new Promise((r) => { listen('Page.loadEventFired', r); setTimeout(r, 30000).unref(); }); await send('Page.navigate', { url }); await done; },      // unref, or every test file stays open for these 30 seconds after its last test
     async js(expr, awaitPromise = true) { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; },
     async until(expr, ms = 30000, step = 100) { const t0 = Date.now(); for (;;) { const v = await tab.js(expr).catch(() => false); if (v) return Date.now() - t0; if (Date.now() - t0 > ms) return -1; await wait(step); } },
     async size(width, height, { mobile = false, scale = 1 } = {}) { await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile }); if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); },
