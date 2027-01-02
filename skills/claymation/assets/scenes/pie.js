@@ -52,8 +52,10 @@ export function build({ THREE, kit, scene, camera, aspect, set }) {
     },
     update(t) {
       cut(t);
-      if (t < IN) thief.walkAlong(sneak, (t / IN) * sneak.length, { mood: 'sly', lean: 0.18 });
-      else {
+      // Both walk first, whatever the time is: past the end they stand there, and the acting starts from that place.
+      const walk = Math.max(0, (t - 2.2) / 1.6); nan.group.visible = walk > 0;
+      thief.walkAlong(sneak, (t / IN) * sneak.length, { mood: 'sly', lean: 0.18 }); nan.walkAlong(stroll, walk * stroll.length, { mood: 'neutral' });
+      if (t >= IN) {
         thief.group.rotation.y = 0.55;
         thief.act(t, [
           [IN, { gaze: [0, 0.7, 0.1], handR: [0.16, -0.05, 0.2], mood: 'sly', lean: 0.1 }],
@@ -62,9 +64,7 @@ export function build({ THREE, kit, scene, camera, aspect, set }) {
           [LAUGH + 0.2, (s) => ({ ...kit.POSES.laugh(s), handR: [0.2, 0.05, 0.16], gripR: 'fist' })],
         ], { with: { blink: t > 4.8 ? 0 : kit.blink(t, END, 1) } });
       }
-      const walk = (t - 2.2) / 1.6; nan.group.visible = walk > 0;
-      if (walk < 1) nan.walkAlong(stroll, Math.max(0, walk) * stroll.length, { mood: 'neutral' });
-      else {
+      if (walk >= 1) {
         nan.group.rotation.y = -0.85; const at = eyesOf(thief);
         nan.act(t, [
           [3.8, { ...kit.POSES.akimbo, mood: 'angry', gaze: at }],

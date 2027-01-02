@@ -76,8 +76,8 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
   const key = (x, y, z) => (Math.floor(x / CELL) + 2048) * 16777216 + (Math.floor(y / CELL) + 2048) * 4096 + (Math.floor(z / CELL) + 2048);
   // The film is played once, forwards, as the renderer does: a game or a simulation would come out different a second
   // time. What is needed again later is kept, and put back by back(i).
-  const kept = [], copies = new Map(), copyOf = (a) => { const c = copies.get(a); if (c && c.version === a.version) return c.data; const data = a.array.slice(); copies.set(a, { version: a.version, data }); return data; };
-  const keep = () => { const all = []; scene.traverse((o) => { const g = o.geometry, a = g?.attributes; all.push([o, o.visible, o.position.clone(), o.quaternion.clone(), o.scale.clone(), o.matrix.clone(), g, ['position', 'normal'].flatMap((k) => a?.[k]?.array && !a[k].isInterleavedBufferAttribute ? [[a[k], copyOf(a[k])]] : [])]); }); kept.push({ all, at: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, lens: camera.userData.lens }); };
+  const paper = set.backdrop?.material, kept = [], copies = new Map(), copyOf = (a) => { const c = copies.get(a); if (c && c.version === a.version) return c.data; const data = a.array.slice(); copies.set(a, { version: a.version, data }); return data; };
+  const keep = () => { const all = []; scene.traverse((o) => { const g = o.geometry, a = g?.attributes; all.push([o, o.visible, o.position.clone(), o.quaternion.clone(), o.scale.clone(), o.matrix.clone(), g, ['position', 'normal'].flatMap((k) => a?.[k]?.array && !a[k].isInterleavedBufferAttribute ? [[a[k], copyOf(a[k])]] : [])]); }); kept.push({ all, at: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, lens: camera.userData.lens, paper: paper?.emissive && [paper.emissive.clone(), paper.emissiveIntensity] }); };
   const back = (i) => {
     const k = kept[i]; if (!k) return;
     for (const [o, vis, p, q, s, m, g, arrays] of k.all) {
@@ -85,6 +85,7 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
       for (const [a, data] of arrays) if (now.get(a) !== data) { a.array.set(data); a.needsUpdate = true; now.set(a, data); moved = true; }
       if (moved) { g.computeBoundingSphere(); g.boundingBox = null; }
     }
+    if (k.paper) { paper.emissive.copy(k.paper[0]); paper.emissiveIntensity = k.paper[1]; }
     camera.position.copy(k.at); camera.quaternion.copy(k.turn); camera.fov = k.fov; camera.userData.lens = k.lens; camera.updateProjectionMatrix(); scene.updateMatrixWorld(true); camera.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true;
   }, now = new Map();
   const hasFloor = set.backdrop?.visible !== false, FLOOR = 0.06;
@@ -139,7 +140,7 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
     // What stands on the floor, or hangs together with the widest thing there is, is held up.
     const held = new Set(); let wide = null, W = 0;
     lump.forEach((o, l) => { const w = (o.box.max.x - o.box.min.x) * (o.box.max.z - o.box.min.z); if (w > W) { W = w; wide = l; } if (hasFloor && o.low < FLOOR) held.add(top(l)); }); if (wide != null && !hasFloor) held.add(top(wide));
-    lump.forEach((o, l) => { const id = `${o.m.uuid}:${o.q}`; const e = near.get(id) ?? near.set(id, { o, air: 0, seen: 0 }).get(id); e.seen++; e.o = o; if (!held.has(top(l))) e.air++; });
+    lump.forEach((o, l) => { const id = `${o.m.uuid}:${o.q}`; const e = near.get(id) ?? near.set(id, { o, air: 0, seen: 0 }).get(id); e.seen++; if (!held.has(top(l))) e.air++; });
     if (i === 0) level = lump;
     lows.push(things.map((_, k) => lump.reduce((best, o) => o.thing === k && (!best || o.low < best.low) ? { low: o.low, lx: o.lx, lz: o.lz } : best, null)));
   }

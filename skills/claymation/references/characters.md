@@ -47,7 +47,7 @@ Each move lands a hair off, and no two steps are alike, so it feels handmade. `t
 
 ```js
 const way = kit.path([[-2, 0.4], [-0.6, 0.6], [0.8, 0]]);            // [x, z] points, { closed: true } for a round trip
-ana.walkAlong(way, Math.min(1, t / 2.5) * way.length, { mood: 'happy' });   // moves and turns the group too
+ana.walkAlong(way, Math.min(1, t / 2.5) * way.length, { mood: 'happy' });   // moves and turns the group too; call it before act() as well, so that the place never depends on the frame before
 ```
 
 Distance drives the feet, so they never slide. About 0.9 units a second is a stroll. `run: true` runs. Hands given in the options (`handL`) carry something while the legs walk. Once it has arrived, `act()` with keys that start at the time it arrives; change `group.rotation.y` a little per frame to turn round. To walk on the spot, `walk(d)` and roll the set by `d`.

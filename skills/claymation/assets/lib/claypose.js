@@ -125,8 +125,8 @@ export function rig(group, spec, meshes = [], { soft = 0.06, even = 4 } = {}) {
 // A walk through [x, z] points, rounded at the corners. at(d) is the place after distance d: { x, z, dir: [x, z] }.
 // Past either end it carries straight on, so a walker can come from off stage.
 export function path(points, { closed = false } = {}) {
-  const P = points.map((p) => [p[0], p.length > 2 ? p[2] : p[1]]), n = P.length, line = [];
-  if (n < 2) throw new Error('path: give at least two points, [x, z] each');
+  const P = points.map((p) => [p[0], p.length > 2 ? p[2] : p[1]]).filter((p, i, a) => !i || p[0] !== a[i - 1][0] || p[1] !== a[i - 1][1]), n = P.length, line = [];
+  if (n < 2) throw new Error(points.length < 2 ? 'path: give at least two points, [x, z] each' : 'path: all its points are in the same place');
   const at = (i) => closed ? P[((i % n) + n) % n] : P[Math.max(0, Math.min(n - 1, i))];
   for (let i = 0; i < (closed ? n : n - 1); i++) for (let k = 0; k < 24; k++) {
     const t = k / 24, a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
@@ -135,7 +135,6 @@ export function path(points, { closed = false } = {}) {
   line.push(closed ? P[0] : P[n - 1]);
   const sum = [0]; for (let i = 1; i < line.length; i++) sum.push(sum[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
   const length = sum[sum.length - 1];
-  if (!(length > 0)) throw new Error('path: all its points are in the same place');
   const point = (d) => {
     if (closed) d = ((d % length) + length) % length;
     let i = 1; while (i < line.length - 1 && sum[i] < d) i++;

@@ -19,8 +19,8 @@ Six to nine seconds, two to five shots. Keep what the person asked for word by w
 export function build({ kit, scene, camera, aspect, set }) {
   const cut = kit.shots(camera, aspect, [
     [0,   { target: [0, 0.7, 0], dir: [0.05, 0.16, 1], width: 3.5, height: 1.95, tallWidth: 2.5, safe: true }],   // wide: where are we
-    [2.6, { target: [-0.4, 0.95, 0.2], dir: [0.7, 0.1, 1], width: 1.5, height: 0.95, push: 1.12 }],                     // close: a face, creeping in
-    [5,   { target: [0, 0.75, 0], dir: [0.05, 0.14, 1], width: 2.5, height: 1.5, move: 0.5 }],                          // glides back out
+    [2.6, { target: [-0.4, 0.95, 0.2], dir: [0.7, 0.1, 1], width: 1.5, height: 0.95, push: 1.12, safe: true }],              // close: a face, creeping in
+    [5,   { target: [0, 0.75, 0], dir: [0.05, 0.14, 1], width: 2.5, height: 1.5, move: 0.5, safe: true }],              // glides back out
   ], { set, seconds: meta.seconds });
   return { resize: cut.resize, update(t) { cut(t); /* then the acting */ } };
 }

@@ -70,6 +70,7 @@ test('a walk ends with the feet together, and no foot jumps on the way', () => {
     const o = { cycle: 0.5, down, off, end: 2 }; let was = pose.gait(0, o).at; for (let d = 0.002; d <= 2.1; d += 0.002) { const { at } = pose.gait(d, o); assert.ok(at >= was - 1e-9 && at - was < 0.02, `down ${down}, off ${off}: ${was} to ${at} at ${d}`); was = at; }
     assert.ok(Math.abs(was - 2) < 1e-9);
   }
+  const p = pose.path([[0, 0], [0, 0], [1, 0], [1, 0], [1, 0]]); assert.ok(Math.abs(p.at(p.length + 1).x - 2) < 1e-6 && Math.abs(p.at(-1).x + 1) < 1e-6, 'a point given twice does not stop the way');
   assert.throws(() => pose.path([[1, 1], [1, 1]], { closed: true }), /same place/);
 });
 
