@@ -105,7 +105,7 @@ Measure first, then look. `--check` finds what code can measure (feet that slide
 
 ```bash
 cd <skill folder> && npm install            # once: three 0.162.0, gl (headless WebGL), pngjs. Needs Node 22+
-node scripts/render.mjs path/to/scene.js --check                      # add --size reel for a 9:16 film
+node scripts/render.mjs path/to/scene.js --check                      # add --size reel for a 9:16 film, --json for findings a script can read
 node scripts/render.mjs path/to/scene.js --still 1.5 --out out/name   # no display needed, also on Linux
 node scripts/render.mjs path/to/scene.js --still 1.5 --fast --watch   # warm re-render on save with fast lossless PNG
 node scripts/render.mjs --serve --size hd --fast                      # persistent JSON-lines stdio renderer: send {scene,still,out,...}, get {ok,file,ms,...}

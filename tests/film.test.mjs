@@ -162,12 +162,16 @@ test('--check finds clay in the air over a lake, and has nothing to fix in the f
   fs.writeFileSync(bad, `export const meta = { size: [320, 180], seconds: 1, set: { size: 12 } };
     export function build({ kit, scene, camera }) { kit.frame(camera, 16 / 9, { target: [0, 0.6, 0], dir: [0.3, 0.3, 1], width: 5, height: 2.4 }); scene.add(kit.ground());
       const boat = kit.piece(kit.sd.ellipsoid(0, 0.3, 0, 0.9, 0.25, 0.4), [-1, 0, -0.5, 1, 0.6, 0.5], 0xaa5533); boat.name = 'boat'; boat.position.y = 0.2; scene.add(boat); return { subject: boat }; }`);
-  const check = (scene) => run('node', [render, scene, '--check', '--out', path.join(dir, 'c')], { maxBuffer: 1e7 }).then((r) => [0, r.stdout], (e) => [e.code, e.stdout]);
+  const check = (scene, ...more) => run('node', [render, scene, '--check', '--out', path.join(dir, 'c'), ...more], { maxBuffer: 1e7 }).then((r) => [0, r.stdout], (e) => [e.code, e.stdout]);
   try {
     const [code, said] = await check(bad); assert.equal(code, 2); assert.match(said, /FIX\s+boat.*hovers/);
+    fs.writeFileSync(bad, fs.readFileSync(bad, 'utf8').replace('{ kit.frame', "{ console.log('building'); kit.frame"));
+    const [c3, line] = await check(bad, '--json'), told = JSON.parse(line); assert.equal(c3, 2); assert.equal(told.toFix, told.findings.filter((f) => f.level === 'FIX').length);
+    const boat = told.findings.find((f) => f.name === 'hovering'); assert.equal(boat.level, 'FIX'); assert.match(boat.what, /boat.*hovers/); assert.ok(boat.fix); assert.equal(boat.box.length, 4); assert.ok(boat.box.every((n) => n >= 0 && n <= 1)); assert.ok(fs.existsSync(told.picture));
     const game = path.join(dir, 'game.mjs'); fs.writeFileSync(game, `export const meta = { size: [320, 180], fps: 12, seconds: 9, loop: false };
       export function build({ kit, scene, camera }) { kit.frame(camera, 16 / 9, { target: [0, 0.4, 0], dir: [0, 0.3, 1], width: 3, height: 1.5 }); const b = kit.piece(kit.sd.sphere(0, 0.4, 0, 0.4), [-0.5, 0, -0.5, 0.5, 0.9, 0.5], 0xaa5533); scene.add(b); let next = 0; return { subject: b, update(t, f) { if (f !== next++) throw new Error('frame ' + f + ' came out of turn'); b.position.x = Math.sin(f * 0.2) * 0.4; } }; }`);
     const [c2, ran] = await check(game); assert.notEqual(c2, 1, ran);      // a game is played once, forwards
     const [fine, film] = await check(path.join(skill, 'assets/scenes/pie.js')); assert.doesNotMatch(film, /^FIX/m); assert.equal(fine, 0);
+    const [c4, clean] = await check(path.join(skill, 'assets/scenes/pie.js'), '--json'); assert.equal(c4, 0); assert.equal(JSON.parse(clean).toFix, 0);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
