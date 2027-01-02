@@ -15,7 +15,7 @@ export function build({ THREE, kit, scene, camera, aspect }) {
 
   // On 9:16 phones, TikTok/Reels/Shorts cover the top 288 px, bottom 672 px and right 192 px of 1080x1920.
   const fit = (a) => kit.frame(camera, a, {
-    target: a < 1 ? [0.22, 0.86, 0] : [0, 1.38, 0],
+    target: a < 1 ? [0.22, 0.82, 0] : [0, 1.38, 0],
     dir: a < 1 ? [0.06, 0.2, 1] : [0.08, 0.24, 1],
     width: a < 1 ? 3.85 : 6.2,
     height: a < 1 ? 6.7 : 4.3,
