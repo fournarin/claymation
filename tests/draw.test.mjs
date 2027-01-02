@@ -345,6 +345,7 @@ test('a worker can sculpt a film ahead of the page, which then builds the very s
   const work = { from }, ahead = build(work), alone = build({});
   assert.ok(from.length > 20); assert.equal(work.from, from, 'every piece came off the list'); assert.equal(work.pieces.length, from.length); assert.ok(work.pieces.every((p, i) => p === from[i]), 'a piece sculpted here would be a new one');
   assert.equal(ahead.length, alone.length); ahead.forEach((p, i) => assert.deepEqual(p.array, alone[i].array));
+  let asked = 0; const ball = (x, y, z) => { asked++; return Math.hypot(x, y, z) - 0.5; }, make = (w) => kit.sculpted(w, () => kit.sculpt(ball, [-0.7, -0.7, -0.7, 0.7, 0.7, 0.7], { detail: 20 })), first = {}; make(first); assert.ok(asked > 0); asked = 0; make({ from: first.pieces }); assert.equal(asked, 0, 'a piece off the list is not sculpted again');
   const other = { from: structuredClone(from.slice(3)) }; assert.deepEqual(build(other).map((p) => p.count), alone.map((p) => p.count)); assert.equal(other.from, null, 'a list of something else is put aside');
 });
 
