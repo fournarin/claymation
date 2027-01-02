@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SKETCHES } from '../site/draw/sketches.js';
+import { SKETCHES } from '../site/sketches.mjs';
 
 test('the butterfly has a closed body, two attached lobed wings and two antennae', () => {
   const butterflies = SKETCHES.filter(({ name }) => name === 'a butterfly');

@@ -249,7 +249,7 @@ skills/claymation/
                            (a drawn line becomes a creature, and acts), claypose.js, clayfolk.js and claysets.js (people
                            and places), clayfx.js and claysound.js (small effects, sound), clayexport.js (GLB and OBJ)
   assets/scenes/           ball.js (the shortest), bunny.js, starter.js, doodle.js (the front page's drawings) and more worked
-                           scenes, each named in SKILL.md
+                           scenes, each with what it shows on its first lines
   assets/games/pad-hop/    a complete game: pure rules, clay view, HTML input and HUD
   assets/pages/landing/    a landing page with a live clay hero that blends into the page
   assets/stage/            mountStage() for any page, and a full-window viewer

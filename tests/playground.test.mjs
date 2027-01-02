@@ -5,13 +5,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { pack, unpack } from '../site/playground/link.js';
+import { scenes, fillPicker } from '../site/playground/scenes.mjs';
 
 const repo = path.resolve(import.meta.dirname, '..');
 const read = (p) => fs.readFileSync(path.join(repo, p), 'utf8');
+const listed = scenes().map(([file]) => file), picker = fillPicker(read('site/playground/index.html'));
 
 test('a scene survives the trip through a link, with or without compression', async () => {
   for (const name of ['lily-pond', 'snail-log']) {
@@ -33,10 +36,10 @@ test('a damaged link fails with an error instead of loading garbage', async () =
 });
 
 test('every link into the playground opens a scene the playground lists, and every listed scene exists', () => {
-  const listed = [...read('site/playground/playground.js').match(/const EXAMPLES = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-  const options = [...read('site/playground/index.html').matchAll(/<option value="([a-z-]+)">/g)].map((m) => m[1]).filter((v) => listed.includes(v) || !/light|studio|morning|golden|overcast|rainy|night/.test(v));
   for (const name of listed) assert.ok(fs.existsSync(path.join(repo, `skills/claymation/assets/scenes/${name}.js`)), `${name}.js exists`);
-  assert.deepEqual(options.filter((o) => listed.includes(o)), listed, 'the picker offers each listed scene, in order');
+  assert.deepEqual([...picker.matchAll(/<option value="([a-z-]+)">/g)].map((m) => m[1]).slice(0, listed.length), listed, 'the picker offers each listed scene, in order');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-scenes-')); fs.writeFileSync(path.join(dir, 'tin-robot.js'), ''); fs.writeFileSync(path.join(dir, 'pie.js'), '');
+  assert.deepEqual(scenes(dir).find(([file]) => file === 'tin-robot'), ['tin-robot', 'Tin robot'], 'a new scene is offered by its file name'); fs.rmSync(dir, { recursive: true });
   const remix = [...read('site/showcase/index.html').matchAll(/href="\.\.\/playground\/#example=([a-z-]+)"/g)].map((m) => m[1]);
   assert.ok(remix.length >= 4, 'each scene that runs live has a link to change it');
   for (const name of remix) assert.ok(listed.includes(name), `${name} is a scene the playground knows`);
@@ -65,7 +68,7 @@ test('the light picker, the link loader and the types know every preset in kit.L
 test('no scene the playground opens has a piece cut flat by its box', async () => {
   const three = createRequire(path.join(repo, 'skills/claymation/package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
   const THREE = await import(pathToFileURL(three).href), kit = await import('../skills/claymation/assets/lib/index.js'), cut = [];
-  for (const name of read('site/playground/playground.js').match(/const EXAMPLES = \[([^\]]*)\]/)[1].match(/[a-z-]+/g)) {
+  for (const name of listed) {
     const show = await import(`../skills/claymation/assets/scenes/${name}.js`), scene = new THREE.Scene();
     await show.build({ THREE, kit, scene, set: kit.claySet(scene, show.meta.set), camera: new THREE.PerspectiveCamera(), aspect: 16 / 9 });
     scene.traverse((o) => { const cost = o.geometry && kit.sculptCost(o.geometry); if (cost?.cut) cut.push(`${name} ${cost.cut.join(' and ')}, line ${cost.stack.match(/scenes\/[a-z-]+\.js:(\d+)/)?.[1]}`); });
@@ -74,8 +77,7 @@ test('no scene the playground opens has a piece cut flat by its box', async () =
 });
 
 test('the campfire is in the picker, dances, and ends its loop where it began', async () => {
-  assert.match(read('site/playground/index.html'), /<option value="campfire">A campfire<\/option>/);
-  assert.match(read('site/playground/playground.js'), /const EXAMPLES = \[[^\]]*'campfire'/);
+  assert.match(picker, /<option value="campfire">A campfire<\/option>/);
   const three = createRequire(path.join(repo, 'skills/claymation/package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
   const THREE = await import(pathToFileURL(three).href), kit = await import('../skills/claymation/assets/lib/index.js');
   const { meta, build } = await import('../skills/claymation/assets/scenes/campfire.js'), scene = new THREE.Scene();
@@ -94,8 +96,7 @@ test('the campfire is in the picker, dances, and ends its loop where it began', 
 });
 
 test('the birthday cake is in the picker, its candles flicker, and it ends its loop where it began', async () => {
-  assert.match(read('site/playground/index.html'), /<option value="birthday-cake">A birthday cake<\/option>/);
-  assert.match(read('site/playground/playground.js'), /const EXAMPLES = \[[^\]]*'birthday-cake'/);
+  assert.match(picker, /<option value="birthday-cake">A birthday cake<\/option>/);
   const three = createRequire(path.join(repo, 'skills/claymation/package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
   const THREE = await import(pathToFileURL(three).href), kit = await import('../skills/claymation/assets/lib/index.js');
   const { meta, build } = await import('../skills/claymation/assets/scenes/birthday-cake.js'), scene = new THREE.Scene();
@@ -112,8 +113,7 @@ test('the birthday cake is in the picker, its candles flicker, and it ends its l
 });
 
 test('the jellyfish is in the picker, squeezes its bell, keeps its tentacles on, and ends its loop where it began', async () => {
-  assert.match(read('site/playground/index.html'), /<option value="jellyfish">A jellyfish<\/option>/);
-  assert.match(read('site/playground/playground.js'), /const EXAMPLES = \[[^\]]*'jellyfish'/);
+  assert.match(picker, /<option value="jellyfish">A jellyfish<\/option>/);
   const three = createRequire(path.join(repo, 'skills/claymation/package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
   const THREE = await import(pathToFileURL(three).href), kit = await import('../skills/claymation/assets/lib/index.js');
   const { meta, build } = await import('../skills/claymation/assets/scenes/jellyfish.js'), scene = new THREE.Scene();
@@ -146,8 +146,7 @@ test('the jellyfish is in the picker, squeezes its bell, keeps its tentacles on,
 });
 
 test('the relay rover is in the picker and its motion closes without hidden state', async () => {
-  assert.match(read('site/playground/index.html'), /<option value="relay-rover">A moon relay rover<\/option>/);
-  assert.match(read('site/playground/playground.js'), /const EXAMPLES = \[[^\]]*'relay-rover'/);
+  assert.match(picker, /<option value="relay-rover">A moon relay rover<\/option>/);
   const three = createRequire(path.join(repo, 'skills/claymation/package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
   const THREE = await import(pathToFileURL(three).href), kit = await import('../skills/claymation/assets/lib/index.js');
   const { meta, build } = await import('../skills/claymation/assets/scenes/relay-rover.js'), scene = new THREE.Scene();
@@ -166,8 +165,7 @@ test('the relay rover is in the picker and its motion closes without hidden stat
 });
 
 test('the little train is in the picker, keeps its wheels on the rails, trails smoke, and ends its loop where it began', async () => {
-  assert.match(read('site/playground/index.html'), /<option value="little-train">A little train<\/option>/);
-  assert.match(read('site/playground/playground.js'), /const EXAMPLES = \[[^\]]*'little-train'/);
+  assert.match(picker, /<option value="little-train">A little train<\/option>/);
   const three = createRequire(path.join(repo, 'skills/claymation/package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
   const THREE = await import(pathToFileURL(three).href), kit = await import('../skills/claymation/assets/lib/index.js');
   const { meta, build } = await import('../skills/claymation/assets/scenes/little-train.js'), scene = new THREE.Scene();

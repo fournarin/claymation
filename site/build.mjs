@@ -9,6 +9,8 @@ import { stars } from './stars.mjs';
 import { proof } from './proof/draw.mjs';
 import { tabs } from './tabs.mjs';
 import { ownThree } from './three.mjs';
+import { sketchModule } from './sketches.mjs';
+import { fillPicker } from './playground/scenes.mjs';
 import { PEOPLE, SHY } from '../scripts/people.js';
 
 const repo = path.resolve(import.meta.dirname, '..'), out = path.resolve(process.argv[2] || '_site');
@@ -20,7 +22,9 @@ copy('gallery', 'gallery');
 copy('site/index.html', 'index.html'); copy('site/webpage.js', 'webpage.js');
 copy('site/404.html', '404.html');
 for (const d of ['draw', 'playground', 'showcase', 'made']) copy(`site/${d}`, d);
-for (const d of ['showcase', 'made']) for (const f of fs.readdirSync(path.join(out, d))) if (f.endsWith('.mjs')) fs.rmSync(path.join(out, d, f));
+fs.rmSync(path.join(out, 'draw/sketches'), { recursive: true }); fs.writeFileSync(path.join(out, 'draw/sketches.js'), sketchModule());
+const play = path.join(out, 'playground/index.html'); fs.writeFileSync(play, fillPicker(fs.readFileSync(play, 'utf8')));
+for (const d of ['playground', 'showcase', 'made']) for (const f of fs.readdirSync(path.join(out, d))) if (f.endsWith('.mjs')) fs.rmSync(path.join(out, d, f));
 // Once more, now with the likes people gave (VOTES) and in their order.
 execFileSync(process.execPath, [path.join(repo, 'site/made/build.mjs'), path.join(out, 'made')], { stdio: 'inherit' });
 execFileSync(process.execPath, [path.join(repo, 'site/share.mjs'), out], { stdio: 'inherit' });
