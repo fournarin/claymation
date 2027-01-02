@@ -36,6 +36,16 @@ test('every pose, mood and animal can be struck, and a wrong name says what ther
   assert.throws(() => folk.person({ animal: 'goblin' }), /cat.*raccoon/); assert.throws(() => who.pose({ mood: 'cross-eyed' })); assert.throws(() => folk.person({ hairdo: 1 })); assert.throws(() => sets.ground({ size: 3 }), /size/);
 });
 
+test('the fist meets the door on each knock and then waits', () => {
+  const reach = (s) => folk.POSES.knock(s).handR[2];
+  for (const tap of [0, 0.19, 0.38]) {
+    assert.equal(folk.POSES.knock(tap).gripR, 'fist');
+    assert.ok(reach(tap) > reach(tap + 0.095));
+    if (tap > 0) assert.ok(reach(tap) > reach(tap - 0.095));
+  }
+  assert.deepEqual(folk.POSES.knock(0.5), folk.POSES.knock(1.2));
+});
+
 test('acting that loops ends where it begins', () => {
   const keys = [[0, { a: 0, v: [0, 0] }], [1, { a: 2, v: [1, 3] }], [2.4, { a: -1, v: [0, 1] }]], a = pose.act(0, keys, { loop: 4 }), b = pose.act(4, keys, { loop: 4 });
   assert.ok(Math.abs(a.a - b.a) < 1e-6 && Math.abs(a.v[1] - b.v[1]) < 1e-6);

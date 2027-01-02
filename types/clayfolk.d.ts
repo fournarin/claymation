@@ -15,7 +15,7 @@ export interface PersonPose {
   lean?: number; sway?: number; twist?: number; nod?: number; turn?: number; tilt?: number; shrug?: number; lift?: number; squash?: number; toeL?: number; toeR?: number; elbows?: number; seat?: number;
   mood?: keyof typeof MOODS; mouth?: Mouth; eyes?: EyeShape; lids?: number; brows?: [number, number]; look?: [number, number]; cross?: number; blink?: boolean; wag?: number; touch?: number;
 }
-export declare const POSES: Record<'stand' | 'akimbo' | 'point' | 'think' | 'shrug' | 'bow' | 'carry' | 'crouch' | 'facepalm', PersonPose> & Record<'wave' | 'cheer' | 'scared' | 'clap' | 'dance' | 'jump' | 'laugh' | 'sneeze' | 'nod' | 'no' | 'sleep', (seconds: number) => PersonPose>;
+export declare const POSES: Record<'stand' | 'akimbo' | 'point' | 'think' | 'shrug' | 'bow' | 'carry' | 'crouch' | 'facepalm', PersonPose> & Record<'wave' | 'cheer' | 'scared' | 'clap' | 'dance' | 'jump' | 'laugh' | 'sneeze' | 'knock' | 'nod' | 'no' | 'sleep', (seconds: number) => PersonPose>;
 /** The pose of somebody who sits `height` above the floor. */
 export declare function sitting(height?: number): PersonPose;
 /** The mouth for words that began `t` seconds ago, or null when nobody is speaking. */
