@@ -99,7 +99,7 @@ export function bench({ color = 0xa9713f, width = 1.1, height = 0.24, seed = 1, 
   sure('bench', odd);
   const w = width / 2, h = height, n = Math.max(2, Math.round(width / 0.9) + 1), board = (y, z, hy, hz) => sd.box(0, y, z, w, hy, hz, 0.013);
   const stand = (x) => op.blend(0.015, sd.capsule([x, 0, 0.16], [x, h - 0.04, 0.14], 0.026, 0.03), sd.capsule([x, 0, -0.17], [x, h + 0.38, -0.235], 0.028, 0.024), sd.box(x, h - 0.045, -0.01, 0.024, 0.02, 0.17, 0.014));
-  const g = made('bench', piece(op.union(...[-0.115, 0.005, 0.125].map((z) => board(h - 0.018, z, 0.018, 0.052)), board(h + 0.17, -0.19, 0.05, 0.016), board(h + 0.31, -0.207, 0.05, 0.016), ...A(n, (i) => stand((w - 0.09) * ((2 * i) / (n - 1) - 1)))), [-w - 0.03, 0, -0.3, w + 0.03, h + 0.45, 0.22], color, { seed, detail: 66, lumps: 0.8, dents: 2 })); g.userData.seat = h; return g;
+  const g = made('bench', piece(op.union(...[-0.115, 0.005, 0.125].map((z) => board(h - 0.022, z, 0.022, 0.052)), board(h + 0.17, -0.19, 0.05, 0.022), board(h + 0.31, -0.207, 0.05, 0.022), ...A(n, (i) => stand((w - 0.09) * ((2 * i) / (n - 1) - 1)))), [-w - 0.03, 0, -0.3, w + 0.03, h + 0.45, 0.22], color, { seed, detail: 66, lumps: 0.8, dents: 2 })); g.userData.seat = h; return g;
 }
 
 // A lamp post. lit: true puts a warm light in it, for dusk and night.
