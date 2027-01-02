@@ -105,8 +105,15 @@ test('a bench is as wide as asked and says how high to sit', () => {
 test('a palm leans above its foot and its fronds hang below the crown', () => {
   const [wood, ...leaves] = sets.tree({ kind: 'palm', height: 2 }).children;
   const trunk = new THREE.Box3().setFromObject(wood);
-  assert.ok(trunk.min.y < 0.01 && trunk.max.y > 1.5);
-  assert.ok(Math.abs(trunk.getCenter(new THREE.Vector3()).x) > 0.05);
+  assert.ok(Math.abs(trunk.min.y) < 0.01 && trunk.max.y > 1.5);
+  const foot = new THREE.Box3(), tip = new THREE.Box3(), point = new THREE.Vector3();
+  const vertices = wood.geometry.getAttribute('position');
+  for (let i = 0; i < vertices.count; i++) {
+    point.fromBufferAttribute(vertices, i).applyMatrix4(wood.matrixWorld);
+    if (point.y < trunk.min.y + 0.1) foot.expandByPoint(point);
+    if (point.y > trunk.max.y - 0.1) tip.expandByPoint(point);
+  }
+  assert.ok(Math.abs(tip.getCenter(point).x - foot.getCenter(point).x) > 0.1);
   assert.ok(leaves.some((leaf) => new THREE.Box3().setFromObject(leaf, true).min.y < trunk.max.y - 0.2));
 });
 
