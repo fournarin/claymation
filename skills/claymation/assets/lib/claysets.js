@@ -93,6 +93,15 @@ export function fence({ color = 0xf1e6d2, length = 2.4, height = 0.5, seed = 1, 
   return made('fence', piece(op.union(...A(n, (i) => { const x = -length / 2 + ((i + 0.5) * length) / n, t = h * (0.94 + 0.1 * r()); return op.blend(0.01, sd.box(x, t * 0.44, 0, 0.055, t * 0.45, 0.024, 0.02), sd.cone(x, t * 0.84, 0, 0.055, 0.015, t * 0.17, 0.012)); }), ...[0.3, 0.68].map((y) => sd.box(0, h * y, -0.032, length / 2, 0.034, 0.018, 0.014))), [-length / 2 - 0.03, 0, -0.08, length / 2 + 0.03, h * 1.1, 0.07], color, { seed, detail: 62, lumps: 0.8, dents: 1 }));
 }
 
+// A park bench: boards for a seat and a back, on a leg and a post at each end, and one more pair where it is long.
+// It says how high it is, as a chair does: two people sit on it with kit.sitting(bench.userData.seat).
+export function bench({ color = 0xa9713f, width = 1.1, height = 0.24, seed = 1, ...odd } = {}) {
+  sure('bench', odd);
+  const w = width / 2, h = height, n = Math.max(2, Math.round(width / 0.9) + 1), board = (y, z, hy, hz) => sd.box(0, y, z, w, hy, hz, 0.013);
+  const stand = (x) => op.blend(0.015, sd.capsule([x, 0, 0.16], [x, h - 0.04, 0.14], 0.026, 0.03), sd.capsule([x, 0, -0.17], [x, h + 0.38, -0.235], 0.028, 0.024), sd.box(x, h - 0.045, -0.01, 0.024, 0.02, 0.17, 0.014));
+  const g = made('bench', piece(op.union(...[-0.115, 0.005, 0.125].map((z) => board(h - 0.022, z, 0.022, 0.052)), board(h + 0.17, -0.19, 0.05, 0.022), board(h + 0.31, -0.207, 0.05, 0.022), ...A(n, (i) => stand((w - 0.09) * ((2 * i) / (n - 1) - 1)))), [-w - 0.03, 0, -0.3, w + 0.03, h + 0.45, 0.22], color, { seed, detail: 66, lumps: 0.8, dents: 2 })); g.userData.seat = h; return g;
+}
+
 // A lamp post. lit: true puts a warm light in it, for dusk and night.
 export function lamp({ color = 0x3d4a4c, height = 1.9, lit = false, ...odd } = {}) {
   sure('lamp', odd);

@@ -1,5 +1,6 @@
-// The playground's own pages in a real Chrome: keeping scenes by name, a browser that keeps nothing, and a start that does
-// not wait for the other examples. Skipped where no Chrome is found.
+// The playground's own pages in a real Chrome: keeping scenes by name, a browser that keeps nothing, a start that does not
+// wait for the other examples, and the full screen button, also inside a page that does not let it go full screen, as a
+// blog or a course can embed it. Skipped where no Chrome is found.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,7 +19,10 @@ after(() => { browser?.close(); srv?.close(); fs.rmSync(site, { recursive: true,
 // `think` ms.
 const DRAFT = "// my draft\nexport const meta = { seconds: 1, fps: 12 };\nexport function build() {}";
 async function start() {
-  if (!browser) { execFileSync(process.execPath, [path.join(import.meta.dirname, '../site/build.mjs'), site]); srv = await serve(site); browser = await launch({ chrome, extra: ['--force-prefers-no-reduced-motion'] }); }   // or a machine set to less motion opens every scene paused
+  if (browser) return;
+  execFileSync(process.execPath, [path.join(import.meta.dirname, '../site/build.mjs'), site]);
+  fs.writeFileSync(path.join(site, 'embed.html'), `<!doctype html><link rel="icon" href="data:,"><iframe src="playground/#example=ball" allow="fullscreen 'none'" style="width: 1200px; height: 700px; border: 0"></iframe>`);
+  srv = await serve(site); browser = await launch({ chrome, extra: ['--force-prefers-no-reduced-motion'] });   // or a machine set to less motion opens every scene paused
 }
 async function page({ draft = DRAFT, init = '', hash = '', own } = {}) {
   await start(); const at = `http://127.0.0.1:${(own ?? srv).address().port}`;
@@ -181,4 +185,45 @@ test('the buttons and keys still work the scene in its closed frame', { skip, ti
   await t.click('#stagebox iframe'); for (const type of ['keyDown', 'keyUp']) await t.send('Input.dispatchKeyEvent', { type, key: ',', code: 'Comma', windowsVirtualKeyCode: 188 });
   assert.ok((await t.until(`${clock} === '1.25s f15'`, 20000)) >= 0, 'a key pressed in the preview counts too');
   assert.deepEqual(t.logs, []); await t.close();
+});
+
+// The playground is started once its first run has made the preview frame, which comes after all of playground.js.
+async function open(page, inside) {
+  await start();
+  const t = await browser.open(); await t.size(1280, 800);
+  await t.go(`http://127.0.0.1:${srv.address().port}/${page}`, { init: undrawn });
+  assert.ok((await t.until(`!!${inside}.getElementById('stagebox')?.querySelector('iframe')`, 60000)) >= 0, 'the playground started');
+  return t;
+}
+const errors = (t) => t.logs.filter(([kind]) => kind === 'exception');
+
+test('inside a page that does not allow full screen, there is no full screen button, and F and a click do nothing', { skip, timeout: 180000 }, async () => {
+  const inside = `document.querySelector('iframe').contentDocument`;
+  const t = await open('embed.html', inside);
+  assert.equal(await t.js(`${inside}.fullscreenEnabled`), false, 'the page around it says no');
+  // A key press from Chrome itself, as a person makes it, so the page may go full screen if it is allowed to.
+  await t.js(`${inside}.addEventListener('keydown', (e) => { window.pressed = e.key; }, true); document.querySelector('iframe').focus()`);
+  for (const type of ['keyDown', 'keyUp']) await t.send('Input.dispatchKeyEvent', { type, key: 'f', code: 'KeyF', text: type === 'keyDown' ? 'f' : undefined, windowsVirtualKeyCode: 70 });
+  assert.equal(await t.js('window.pressed'), 'f', 'the playground got the key');
+  await t.js(`${inside}.getElementById('full').click()`);
+  await t.js('new Promise((r) => setTimeout(r, 300))');
+  // Hidden means not shown: a style on the button must not bring it back.
+  const shown = `${inside}.defaultView.getComputedStyle(${inside}.getElementById('full')).display`;
+  assert.deepEqual({ hidden: await t.js(`${inside}.getElementById('full').hidden`), display: await t.js(shown), errors: errors(t) }, { hidden: true, display: 'none', errors: [] });
+  await t.close();
+});
+
+test('on its own page the button is there, and a full screen the browser refuses is not an error', { skip, timeout: 180000 }, async () => {
+  const t = await open('playground/#example=ball', 'document');
+  assert.equal(await t.js(`document.getElementById('full').hidden`), false);
+  assert.notEqual(await t.js(`getComputedStyle(document.getElementById('full')).display`), 'none');
+  // Chrome says no to a script that clicks the button, and a headless Chrome to a click by a person as well.
+  // A Chrome that lets the person's click go full screen passes too: either way both clicks reached the browser.
+  await t.js(`window.refused = 0; window.entered = 0; document.addEventListener('fullscreenerror', () => window.refused++);
+    document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) window.entered++; }); document.getElementById('full').click()`);
+  await t.click('#full');
+  assert.ok((await t.until('window.refused + window.entered === 2', 10000)) >= 0, 'both clicks asked the browser');
+  await t.js('new Promise((r) => setTimeout(r, 300))');
+  assert.deepEqual(errors(t), []);
+  await t.close();
 });

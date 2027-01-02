@@ -12,6 +12,8 @@ export declare function flower(options?: Seeded & { kind?: 'daisy' | 'tulip'; co
 export declare function rock(options?: Seeded & { color?: ColorLike; width?: number }): THREE.Object3D;
 export declare function cloud(options?: Seeded & { color?: ColorLike; width?: number }): THREE.Object3D;
 export declare function fence(options?: Seeded & { color?: ColorLike; length?: number; height?: number }): THREE.Object3D;
+/** A park bench with a back. `userData.seat` is how high to sit, as on a `chair`. */
+export declare function bench(options?: Seeded & { color?: ColorLike; width?: number; height?: number }): THREE.Object3D;
 export declare function lamp(options?: { color?: ColorLike; height?: number; lit?: boolean }): THREE.Object3D;
 export declare function house(options?: Seeded & { wall?: ColorLike; roof?: ColorLike; trim?: ColorLike; doorColor?: ColorLike; width?: number; height?: number; depth?: number; door?: number | null; open?: boolean | number; windows?: number; chimney?: boolean; lit?: boolean }): THREE.Object3D;
 export declare function room(options?: Seeded & { wall?: ColorLike; floor?: ColorLike; trim?: ColorLike; width?: number; depth?: number; height?: number; right?: boolean; window?: { x?: number; y?: number; width?: number; height?: number; view?: ColorLike } | null }): THREE.Object3D;
