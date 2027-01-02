@@ -102,6 +102,34 @@ And in Svelte:
 
 Again, the scene is read on mount; wrap it in `{#key scene}` to swap scenes.
 
+And in Angular, as a standalone component:
+
+```ts
+import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
+import { mountStage } from 'claymation/mount';
+import * as island from 'claymation/scenes/balloon-hill.js';
+
+@Component({
+  selector: 'clay-island',
+  standalone: true,
+  template: '<canvas #canvas style="display: block; width: 100%; aspect-ratio: 16 / 9"></canvas>',
+})
+export class ClayIsland implements AfterViewInit, OnDestroy {
+  @ViewChild('canvas', { static: true }) canvas!: ElementRef<HTMLCanvasElement>;
+  private stage?: ReturnType<typeof mountStage>;
+
+  ngAfterViewInit() {
+    this.stage = mountStage({ scene: island, canvas: this.canvas.nativeElement, clear: true });
+  }
+
+  ngOnDestroy() {
+    this.stage?.then((s) => s.dispose());
+  }
+}
+```
+
+The scene is read once, when the component mounts; recreate it to swap scenes.
+
 The pieces are there on their own too, for a three.js app of your own: `piece()`, `clay()`, `claySet()` and the rest from `claymation/kit`, the lens from `claymation/post`, and `createStage()` from `claymation/stage`. Types are included (add `@types/three@0.162` for three's own).
 
 ## Drawings that come alive
