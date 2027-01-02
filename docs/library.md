@@ -275,7 +275,8 @@ skills/claymation/
                            sculptor), claypost.js (lens), claystage.js (one stage for the browser and the
                            headless renderer), claytext.js (letters and logos), claydoodle.js and clayalive.js
                            (a drawn line becomes a creature, and acts), claypose.js, clayfolk.js and claysets.js (people
-                           and places), clayfx.js and claysound.js (small effects, sound), clayexport.js (GLB and OBJ)
+                           and places), clayfx.js, claysound.js and claycaptions.js (small effects, sound, what is said),
+                           clayexport.js (GLB and OBJ)
   assets/scenes/           ball.js (the shortest), bunny.js, starter.js, doodle.js (the front page's drawings) and more worked
                            scenes, each with what it shows on its first lines
   assets/games/pad-hop/    a complete game: pure rules, clay view, HTML input and HUD

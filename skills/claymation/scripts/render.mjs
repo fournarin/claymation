@@ -43,6 +43,8 @@
 // --draft is for judging movement: the same poses at the same times, small (360 on the short side) and roughly sculpted,
 // in about a third of the time. Use it with --mp4 or --sheet until the acting is right, then render once without it.
 // --silent leaves the sound out of the MP4 (a scene has one when build() returns `sound`: see ../assets/lib/claysound.js).
+// What is said is written into the MP4, WebP and GIF when build() returns `captions` (see ../assets/lib/claycaptions.js). Stills and
+// --frames have none, and the ffmpeg needs libass: on a Mac that is Homebrew's ffmpeg-full.
 // --stats lists the pieces that cost most to sculpt and to draw, so you know which to make cheaper.
 //
 // --glb writes a binary glTF with the camera and the loop as stop-motion keyframes (or one pose with --at);
@@ -64,7 +66,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import v8 from 'node:v8';
 import zlib from 'node:zlib';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // A scene written as a plain .js file in a project whose package.json names no "type" is an ES module all the same,
@@ -1056,7 +1058,7 @@ if (still != null) {
   const encoders = [];
   const allEncDead = () => !wantFrames && encoders.length > 0 && encoders.every((e) => e.failed);
   const startEncoder = (label, file, ffArgs, softFail = false) => {
-    const proc = spawn('ffmpeg', [...rawInput, ...ffArgs], { stdio: ['pipe', 'ignore', 'pipe'] });
+    const proc = spawn('ffmpeg', [...rawInput, ...ffArgs, path.resolve(file)], { stdio: ['pipe', 'ignore', 'pipe'], cwd: wordsDir });
     const entry = { label, file, proc, ok: false, failed: false, stdinBroken: false, err: null, done: null };
     let errText = '';
     proc.stdin.on('error', () => { entry.stdinBroken = true; });
@@ -1099,19 +1101,38 @@ if (still != null) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-sound-')); soundFile = path.join(dir, 'sound.wav'); process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
     fs.writeFileSync(soundFile, wav(soundtrack(score, frames / fps, { every: stage.meta.loop ? stage.meta.seconds : 0 })));
   }
+  // What is said is drawn on by ffmpeg (see claycaptions.js). It tries every caption on black first, one a second, so that a filter or a font
+  // that is missing stops the film before it is rendered, and letters that are wider on this machine are made smaller.
+  // ffmpeg runs in the folder of words.ass, because a whole path inside a filter has to be escaped twice.
+  let words = '', wordsDir;
+  if (stage.live.captions && (wantMp4 || wantWebp || wantGif)) {
+    const { captions, subtitles } = await import('../assets/lib/claycaptions.js');
+    const film = { width: W, height: H, seconds: frames / fps, every: stage.meta.loop ? stage.meta.seconds : 0 }, list = captions(stage.live.captions, film);
+    wordsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-words-')); process.on('exit', () => fs.rmSync(wordsDir, { recursive: true, force: true }));
+    const write = (...a) => fs.writeFileSync(path.join(wordsDir, 'words.ass'), subtitles(...a)), stop = (why) => { console.error(`captions: ${why}`); exit(1); };
+    write(list.map((c, i) => ({ ...c, from: i, to: i + 1 })), film);
+    const tried = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-loglevel', 'level+info', '-f', 'lavfi', '-i', `color=black:s=${W}x${H}:r=1:d=${Math.max(1, list.length)}`, '-vf', 'ass=f=words.ass,bbox', '-f', 'null', '-'], { cwd: wordsDir, encoding: 'utf8', maxBuffer: 1 << 28 });
+    if (tried.error) throw tried.error;
+    const all = (find) => [...tried.stderr.matchAll(find)].map((m) => m[1]);
+    if (tried.status !== 0) stop(`ffmpeg cannot draw them (does it have libass?): ${all(/\[(?:error|fatal)\] (.*)/g)[0] ?? tried.signal}. Homebrew's plain ffmpeg has none: brew install ffmpeg-full, and put $(brew --prefix ffmpeg-full)/bin first on the PATH`);
+    const missing = new Set(all(/(?:any fallback with glyph|Glyph) 0x(\w+) (?:for|not found in) font/g).map((hex) => String.fromCodePoint(parseInt(hex, 16))));
+    if (missing.size) stop(`ffmpeg finds no font here that it can draw ${[...missing].join('')} with. Install one (Noto is free and has every script), or say it without`);
+    write(list, film, Math.max(0, ...all(/ w:(\d+) h:\d+ crop=/g)));
+    words = 'ass=f=words.ass:alpha=1,';
+  }
   // H.264 takes even sizes only, so an odd one (1200x675) loses its last row or column.
   const even = W % 2 || H % 2 ? ',crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0' : '';
   // ffmpeg converts RGB to BT.601 unless it is told otherwise, but players expect HD video to be BT.709.
   // Older versions take the metadata from the options and newer ones take it from the frames, so both are set.
-  const mp4Filters = `fps=${mp4Fps}${even},scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709`;
+  const mp4Filters = `${words}fps=${mp4Fps}${even},scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709`;
   const mp4ColorMetadata = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'];
-  if (wantMp4) startEncoder(`mp4 ${out}.mp4${score ? ', with sound' : ''}`, `${out}.mp4`, [...(soundFile ? ['-i', soundFile, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k'] : []), '-vf', mp4Filters, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...mp4ColorMetadata, '-crf', '17', '-movflags', '+faststart', `${out}.mp4`]);
+  if (wantMp4) startEncoder(`mp4 ${out}.mp4${score ? ', with sound' : ''}${words && ', with captions'}`, `${out}.mp4`, [...(soundFile ? ['-i', soundFile, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k'] : []), '-vf', mp4Filters, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...mp4ColorMetadata, '-crf', '17', '-movflags', '+faststart']);
   if (wantWebp) {
     const scale = `scale=${small}:-2:flags=lanczos`;
-    const vf = clear ? (small === W ? 'null' : `premultiply=inplace=1,${scale},unpremultiply=inplace=1`) : scale;
-    startEncoder(`webp ${out}.webp`, `${out}.webp`, [...(vf !== 'null' ? ['-vf', vf] : []), ...(clear ? ['-pix_fmt', 'bgra'] : []), '-c:v', 'libwebp_anim', '-quality', '75', '-loop', '0', `${out}.webp`], true);
+    const vf = words + (clear ? (small === W ? 'null' : `premultiply=inplace=1,${scale},unpremultiply=inplace=1`) : scale);
+    startEncoder(`webp ${out}.webp${words && ', with captions'}`, `${out}.webp`, [...(vf !== 'null' ? ['-vf', vf] : []), ...(clear ? ['-pix_fmt', 'bgra'] : []), '-c:v', 'libwebp_anim', '-quality', '75', '-loop', '0'], true);
   }
-  if (wantGif) startEncoder(`gif ${out}.gif`, `${out}.gif`, ['-vf', `scale=${small}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=192:stats_mode=full[p];[b][p]paletteuse=dither=sierra2_4a`, '-loop', '0', `${out}.gif`]);
+  if (wantGif) startEncoder(`gif ${out}.gif${words && ', with captions'}`, `${out}.gif`, ['-vf', `${words}scale=${small}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=192:stats_mode=full[p];[b][p]paletteuse=dither=sierra2_4a`, '-loop', '0']);
 
   let tmpDir = null;
   const children = [];

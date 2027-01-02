@@ -41,6 +41,8 @@ export interface SceneContext {
   headless: boolean;
   meta: Required<Pick<SceneMeta, 'size' | 'fps' | 'seconds' | 'loop'>> & SceneMeta;
 }
+/** What is said: when in seconds, and the words. Without a `length` in seconds it stays as long as it takes to read. */
+export type Caption = [at: number, words: string, options?: { length?: number }];
 export interface SceneLive {
   update?(t: number, frame: number, clock: Clock): void;
   resize?(aspect: number): void;
@@ -48,6 +50,8 @@ export interface SceneLive {
   subject?: THREE.Object3D | THREE.Object3D[];
   /** Goes into the MP4. */
   sound?: Sound | NonNullable<Sound['at']>;
+  /** Goes into the MP4, WebP and GIF, in two lines at most, and is not shown in the browser. The ffmpeg needs libass for it. */
+  captions?: Caption[];
 }
 /** A scene module: export `meta` and `build`. */
 export interface SceneModule {

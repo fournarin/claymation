@@ -15,7 +15,7 @@ export const scene: SceneModule = {
     const word = kit.text('HI', [0xd8453b, 0xf2b33d], { style: 'puffy', size: 0.6 });
     const ball = kit.piece(kit.sd.sphere(0, 0.3, 0, 0.3), [-0.4, 0, -0.4, 0.4, 0.7, 0.4], 0x5aa9e6, { seed: 2 });
     scene.add(word, ball);
-    return { update(t: number) { const h = kit.hop(t, 1, 0.3); ball.position.y = h.y; kit.squash(ball, h.s); } };
+    return { update(t: number) { const h = kit.hop(t, 1, 0.3); ball.position.y = h.y; kit.squash(ball, h.s); }, captions: [[0.2, 'Hop!'], [1.2, 'And again.', { length: 0.6 }]] };
   },
 };
 
