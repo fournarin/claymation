@@ -63,7 +63,7 @@ It works in Claude Code, Codex, Cursor and [many others](https://github.com/verc
 </tr>
 <tr>
 <td valign="top"><a href="https://github.com/kinchahoy/speaker-for-the-creds"><img src="site/made/media/castle.webp" width="100%" alt="A clay castle room at night: a keeper in a purple hood points the way, a little white robot holds a blue key, and torches light up three small doors"></a><br><b>A castle behind the moon</b> by <a href="https://github.com/kinchahoy">Varun Rao</a></td>
-<td valign="top"><a href="https://github.com/ammelto/clayhack"><img src="site/made/media/clayhack.webp" width="100%" alt="ClayHack in fat clay letters on a stone floor. Below them stand a Valkyrie in a winged helmet, a kitten, a gnome in a red hat, a newt and two small monsters"></a><br><b>ClayHack</b> by <a href="https://github.com/ammelto">Alex Melton</a></td>
+<td valign="top"><a href="https://github.com/ammelto/clayhack"><img src="site/made/media/clayhack.jpg" width="100%" alt="ClayHack in fat clay letters at the back of a flat wooden box. In front of them all thirteen heroes of the game stand in two rows, each in a cell of their own, and behind the box are a dragon and a few other monsters"></a><br><b>ClayHack</b> by <a href="https://github.com/ammelto">Alex Melton</a></td>
 </tr>
 <tr>
 <td valign="top"><a href="https://github.com/cottongeeks/playground/tree/main/claymation-programmer"><img src="https://raw.githubusercontent.com/cottongeeks/playground/main/claymation-programmer/out/programmer.webp" width="100%" alt="A clay programmer with a beard and round glasses types at night and clicks the desk lamp on"></a><br><b>A programmer, late at night</b> by <a href="https://github.com/deepakjois">Deepak Jois</a></td>
