@@ -161,14 +161,14 @@ export const PIECES = [
     what: 'A mole called Truffle gets scared by a big owl, and then they become friends. The crunch, the hoot and the thud are made in code while it plays.',
     see: 'https://denodell.github.io/truffle-and-the-owl/', seeLabel: 'Watch it',
     code: 'https://github.com/denodell/truffle-and-the-owl', colour: 'leaf',
-    picture: { still: 'https://raw.githubusercontent.com/denodell/truffle-and-the-owl/main/truffle-and-the-owl.jpg', aspect: '16 / 9', alt: 'A purple clay mole and a teal owl sit close together with their eyes shut, in a garden with cabbages and a white fence' },
+    picture: { still: 'https://raw.githubusercontent.com/denodell/truffle-and-the-owl/main/truffle-and-the-owl.jpg', aspect: '16 / 9', alt: 'A purple clay mole and a teal owl sit close together with their eyes shut, in a garden with cabbages and a white fence', yes: 'https://github.com/denodell/truffle-and-the-owl/blob/main/LICENSE' },
   },
   {
     id: 'maria-sisters', title: 'Maria Sisters', front: 'Maria Sisters, a maze game in clay', by: 'ndr3svt', who: 'https://github.com/ndr3svt',
     what: 'Two sisters, a maze in the colours of a pride flag, and a few grey Grumps who need a hug. One or two can play.',
     see: 'https://github.com/ndr3svt/maria-sisters', seeLabel: 'Get the game',
     code: 'https://github.com/ndr3svt/maria-sisters/tree/main/game', colour: 'lilac',
-    picture: { still: 'https://raw.githubusercontent.com/ndr3svt/maria-sisters/main/docs/maria-sisters.jpg', aspect: '16 / 10', alt: 'A rainbow maze made of clay, with two little sisters and three small round friends in it' },
+    picture: { still: 'https://raw.githubusercontent.com/ndr3svt/maria-sisters/main/docs/maria-sisters.jpg', aspect: '16 / 10', alt: 'A rainbow maze made of clay, with two little sisters and three small round friends in it', yes: 'https://github.com/ndr3svt/maria-sisters/blob/main/LICENSE' },
   },
   {
     id: 'claymotion', title: 'ClayMotion, a clay studio for classrooms', by: 'Kiwispin', who: 'https://github.com/kiwispin',
@@ -181,7 +181,6 @@ export const PIECES = [
     what: 'The old fable as a clay film of a minute and a half, with two different endings, and a short one called The Midnight Guest. You build the films from the code.',
     see: 'https://github.com/pleabargain/midnight-guest-claymation', seeLabel: 'See the films',
     code: 'https://github.com/pleabargain/midnight-guest-claymation/tree/main/clay', colour: 'night',
-    picture: { still: 'https://raw.githubusercontent.com/pleabargain/midnight-guest-claymation/main/docs/screenshots/version-1.jpg', aspect: '804 / 683', alt: 'Six frames of a clay film: a grasshopper plays the fiddle through summer, autumn and snow, then sits with an ant by the fire' },
   },
   {
     id: 'www-hero', title: 'Three W letters and a globe', by: 'The WWW Magazine', who: 'https://thewwwmagazine.com/',
