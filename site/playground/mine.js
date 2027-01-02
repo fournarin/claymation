@@ -4,7 +4,8 @@
 export const NOT_KEPT = 'Not saved: this browser blocks storage, or it is full. Download the scene or share its link to keep it.';
 
 export function mine(store) {
-  const all = () => { try { return JSON.parse(store.get('scenes', '[]')); } catch { return []; } };
+  // Only what is a scene: the playground reads this as it starts, and an entry that is broken must not stop it.
+  const all = () => { try { return JSON.parse(store.get('scenes', '[]')).filter((s) => typeof s?.name === 'string' && typeof s.code === 'string'); } catch { return []; } };
   const put = (list) => store.set('scenes', JSON.stringify(list));
   return {
     all,

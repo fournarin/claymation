@@ -371,6 +371,7 @@ test('scenes are kept by name beside the draft, and a browser that keeps nothing
   full = false;
   assert.ok(kept.remove('Toad')); assert.deepEqual(names(kept), ['ดินปั้น "2"']);
   assert.equal(mem.get('claymation.playground.draft'), '// my draft', 'none of it touches the draft');
+  for (const broken of ['null', '{}', '[null, {"name":"Frog"}]', '[']) { mem.set('claymation.playground.scenes', broken); assert.deepEqual(kept.all(), [], `${broken} is no scene, and no error`); }
 
   const no = () => { throw new Error('SecurityError'); }, blocked = over({ getItem: no, setItem: no });
   assert.deepEqual(blocked.all(), []); assert.equal(blocked.save('Fox', '// fox'), false, 'blocked storage is reported, not thrown');

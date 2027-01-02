@@ -23,9 +23,9 @@ async function page({ draft = DRAFT, init = '', hash = '', own } = {}) {
   const t = await browser.open(); t.said = []; t.answer = { accept: true };
   t.listen('Page.javascriptDialogOpening', (d) => { t.said.push(d.message); t.send('Page.handleJavaScriptDialog', t.answer); });
   await t.size(390, 844, { mobile: true });
-  await t.go(`${at}/webpage.js`);      // any file of the site, to fill its storage before the playground opens
-  await t.js(`localStorage.clear(); localStorage.setItem('claymation.playground.draft', ${JSON.stringify(draft)})`);
-  await t.go(`${at}/playground/${hash}`, { init: undrawn + init });
+  // Before the page's own scripts, and once a tab, so what the test keeps is still there after a reload.
+  const seed = `if (location.pathname.includes('playground') && !sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.clear(); localStorage.setItem('claymation.playground.draft', ${JSON.stringify(draft)}); }`;
+  await t.go(`${at}/playground/${hash}`, { init: `${seed}\n${undrawn}${init}` });
   return t;
 }
 const code = `[...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\\n')`, note = `document.querySelector('#mine-note').textContent`;
@@ -56,6 +56,13 @@ test('a scene is kept by name, opened again, renamed and deleted with the keyboa
   t.answer = { accept: false }; await press(t, '#mine'); await press(t, row('open'));
   assert.match(t.said.pop(), /^Replace your code with “Frog”\?/); assert.match(await t.js(code), /^\/\/ edited /, 'edits are not thrown away without asking');
   await name(t, 'Frog'); assert.deepEqual(t.said, [], 'the scene that is open is saved again without a question');
+
+  const other = (change) => `{ const k = 'claymation.playground.scenes', list = JSON.parse(localStorage.getItem(k)); ${change}; localStorage.setItem(k, JSON.stringify(list)); }`;
+  await t.js(other(`list[0].code += '// newer'`)); await name(t, 'Frog');
+  assert.match(t.said.pop(), /^Replace the “Frog”/, 'another tab saved a newer one: that is asked about'); assert.match(await t.js(`localStorage.getItem('claymation.playground.scenes')`), /newer/);
+  await t.js(`window.ask = prompt; window.prompt = () => { ${other(`list.push({ name: 'Toad', code: '', at: 0 })`)} return 'Toad'; }`); await press(t, row('rename'));
+  assert.deepEqual([await t.js(names), await t.js(note)], [['Frog', 'Toad'], 'There is already a “Toad”. Pick another name.'], 'a name another tab took while this one asked');
+  await t.js(`window.prompt = ask; ${other('list.pop()')}`);
 
   t.answer = { accept: true, promptText: 'Toad' }; await press(t, row('rename'));
   assert.deepEqual([await t.js(names), await t.js(`document.activeElement.getAttribute('aria-label')`)], [['Toad'], 'Rename Toad'], 'and the keyboard stays on the row');
@@ -95,5 +102,19 @@ test('the scene that is wanted starts before the other examples are there, and g
   assert.ok((await t.until(`document.querySelector('#example').value === 'rocket' && location.hash === '#example=rocket'`, 10000)) >= 0, 'a draft that is the same as an example is that example');
   const hits = own.hits, three = hits.findLastIndex((h) => h.startsWith('/three-'));
   assert.ok(three > 0 && hits.findIndex((h) => h.startsWith('/scenes/')) > three, 'no example is asked for before three.js is there');
+  assert.deepEqual(t.logs, []); await t.close();
+});
+
+test('an example that arrives late replaces neither newer code nor a newer pick', { skip, timeout: 180000 }, async (c) => {
+  await start(); const own = await serve(site), arrive = {}, held = {}; c.after(() => own.close());
+  for (const n of ['ball', 'rocket']) held[`/scenes/${n}.js`] = new Promise((r) => { arrive[n] = r; });
+  own.hold = (url) => held[url];
+  const t = await page({ own }), pick = (n) => t.js(`document.querySelector('#example').value = '${n}'; window.${n} = document.querySelector('#example').onchange(); 0`);
+  assert.ok((await t.until(`${code} === ${JSON.stringify(DRAFT)}`)) >= 0);
+  await pick('ball'); await t.js(`document.querySelector('.cm-content').focus()`); await t.send('Input.insertText', { text: '// typed ' });
+  await pick('rocket'); arrive.ball(); await t.js('ball.then(() => 0)');
+  assert.match(await t.js(code), /^\/\/ typed \/\/ my draft/, 'what was typed while it was on its way stays');
+  arrive.rocket(); await t.js('rocket.then(() => 0)');
+  assert.equal(await t.js(`document.querySelector('#example').value`), 'rocket', 'the last one picked comes');
   assert.deepEqual(t.logs, []); await t.close();
 });

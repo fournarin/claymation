@@ -123,13 +123,15 @@ const view = new EditorView({
 });
 const doc = () => view.state.doc.toString();
 const kept = mine(store);
-let loading = false, opened = '';      // opened: the kept scene this code came from, which Save then replaces without asking
+// opened: the kept scene this code came from, which Save then replaces without asking, as long as it still has the code it
+// had here (asKept). Another tab may have saved a newer one.
+let loading = false, opened = '', asKept = '';
 function load(code) {
   loading = true;
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code }, selection: { anchor: 0 }, scrollIntoView: true });
   loading = false;
   $('example').value = exampleOf(code);
-  opened = kept.all().find((s) => s.code === code)?.name ?? '';
+  opened = kept.all().find((s) => s.code === code)?.name ?? ''; asKept = code;
 }
 
 // Mark the line an error came from and bring it into view.
@@ -406,13 +408,19 @@ function mayReplace(what) {
   const code = doc();
   return !code.trim() || Boolean(exampleOf(code)) || kept.all().some((s) => s.code === code) || confirm(`Replace your code with ${what}? Your edits are not saved anywhere else.`);
 }
+// An example can take a while to arrive. Only the last one picked counts, and not if the code was changed in the meantime.
+let picks = 0;
 $('example').onchange = async () => {
   const name = $('example').value;
   if (!mayReplace(`the ${$('example').selectedOptions[0].text} scene`)) {
     $('example').value = '';
     return;
   }
-  try { load(await example(name)); run(); } catch (err) { toast(err.message); }
+  const pick = ++picks, before = doc();
+  try {
+    const code = await example(name);
+    if (pick === picks && doc() === before) { load(code); run(); }
+  } catch (err) { toast(err.message); }
 };
 
 // My scenes: the list is drawn afresh from storage every time, as another tab may have changed it.
@@ -437,10 +445,10 @@ showMine();      // for the number on the button
 $('mine').onclick = () => { showMine(); $('mine-name').value = opened; $('mine-box').showModal(); };
 $('mine-form').onsubmit = (e) => {
   e.preventDefault();
-  const name = $('mine-name').value.trim();
-  if (!name || (name !== opened && kept.all().some((s) => s.name === name) && !confirm(`Replace the “${name}” you saved before?`))) return;
+  const name = $('mine-name').value.trim(), there = kept.all().find((s) => s.name === name);
+  if (!name || (there && !(name === opened && there.code === asKept) && !confirm(`Replace the “${name}” you saved before?`))) return;
   const ok = kept.save(name, doc());
-  if (ok) opened = name;
+  if (ok) { opened = name; asKept = doc(); }
   showMine(ok ? `Saved as “${name}”.` : NOT_KEPT);
 };
 $('mine-list').onclick = (e) => {
@@ -457,7 +465,7 @@ $('mine-list').onclick = (e) => {
   if (act === 'rename') {
     const to = prompt(`A new name for “${name}”`, name)?.trim().slice(0, $('mine-name').maxLength);
     if (!to || to === name) return;
-    if (list.some((s) => s.name === to)) showMine(`There is already a “${to}”. Pick another name.`);
+    if (kept.all().some((s) => s.name === to)) showMine(`There is already a “${to}”. Pick another name.`);
     else if (!kept.rename(name, to)) showMine(NOT_KEPT);
     else { if (opened === name) $('mine-name').value = opened = to; showMine(`“${name}” is now “${to}”.`); }
   } else {
