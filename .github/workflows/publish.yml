@@ -1,8 +1,9 @@
 name: Publish
 
-# Puts a release on npm when it is published on GitHub. npm knows this repository and this file by name (Settings >
-# Trusted publisher on the package's page), so there is no token to keep, and the package page shows the commit it was
-# built from. Renaming this file means telling npm its new name.
+# Takes a release to npm when it is published on GitHub. It waits there, out of sight, until the maintainer approves it
+# on npmjs.com with their second factor. npm knows this repository and this file by name (Settings > Trusted publisher
+# on the package's page), so there is no token to keep, and the package page shows the commit it was built from.
+# Renaming this file means telling npm its new name.
 on:
   release:
     types: [published]
@@ -20,9 +21,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24     # its npm is new enough for this, the one in 22 is not
+          node-version: 24     # its npm can do this, the one in 22 cannot
           registry-url: https://registry.npmjs.org
-      - name: Publish the version this release is named after
+      - name: Hand npm the version this release is named after
         env:
           TAG: ${{ github.event.release.tag_name }}
           PRERELEASE: ${{ github.event.release.prerelease }}
@@ -30,5 +31,6 @@ jobs:
           version=$(node -p "require('./package.json').version")
           if [ "$TAG" != "v$version" ]; then echo "::error::The release is $TAG and package.json says $version."; exit 1; fi
           if [ -n "$(npm view "claymation@$version" version 2>/dev/null)" ]; then echo "::notice::$version is on npm already."; exit 0; fi
-          # Without a tag of its own npm refuses a version older than the newest, so a late run cannot turn latest back.
-          if [ "$PRERELEASE" = true ]; then npm publish --ignore-scripts --tag next; else npm publish --ignore-scripts; fi
+          # Given no tag npm refuses a version older than the newest, so a late run cannot turn latest back.
+          if [ "$PRERELEASE" = true ]; then npm stage publish --ignore-scripts --tag next; else npm stage publish --ignore-scripts; fi
+          echo "::notice::$version waits for approval on https://www.npmjs.com/package/claymation"
