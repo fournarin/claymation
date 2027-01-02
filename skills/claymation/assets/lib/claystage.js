@@ -27,11 +27,12 @@ const kit = { ...claykit, ...claytext, ...claydoodle, STICKERS, fitting, spellin
 export const LATER = {
   './clayfolk.js': ['MOODS', 'POSES', 'sitting', 'mouthing', 'person'],
   './claysets.js': ['ground', 'hill', 'tree', 'bush', 'tuft', 'flower', 'rock', 'cloud', 'fence', 'lamp', 'house', 'room', 'chair', 'sofa', 'table', 'bed', 'rug', 'picture', 'mug', 'scatter'],
+  './clayfx.js': ['splash', 'sparkle', 'puff', 'sign'],
 };
 class Later extends Error { constructor(name) { super(`kit.${name} has to be named inside build(), so that it is loaded before the film starts`); } }
 for (const name of Object.values(LATER).flat()) Object.defineProperty(kit, name, { configurable: true, enumerable: true, get() { throw new Later(name); } });
 let loading = null;
-const loadLater = () => (loading ??= Promise.all([import('./clayfolk.js'), import('./claysets.js')]).then((all) => { for (const m of all) for (const [k, v] of Object.entries(m)) Object.defineProperty(kit, k, { configurable: true, enumerable: true, writable: true, value: v }); }, (e) => { loading = null; throw e; }));
+const loadLater = () => (loading ??= Promise.all([import('./clayfolk.js'), import('./claysets.js'), import('./clayfx.js')]).then((all) => { for (const m of all) for (const [k, v] of Object.entries(m)) Object.defineProperty(kit, k, { configurable: true, enumerable: true, writable: true, value: v }); }, (e) => { loading = null; throw e; }));
 const named = new RegExp(`\\b(${Object.values(LATER).flat().join('|')})\\b`);
 
 export const DEFAULT_META = { size: [1280, 720], fps: 12, seconds: 4, loop: true, light: 'studio', set: {}, lens: {} };
@@ -98,7 +99,7 @@ export async function createStage(mod, { renderer, width, height, headless = fal
     const w = seconds - Math.floor(seconds / meta.seconds) * meta.seconds;
     return w >= meta.seconds ? 0 : w;
   };
-  const render = () => { if (lens) lens.render(clock.frame); else renderer.render(scene, camera); };
+  const render = () => { const look = camera.userData.lens; if (lens && look) lens.set(look); if (lens) lens.render(clock.frame); else renderer.render(scene, camera); };
   // The last frame posed, or -1 before the first. A new clock already reads frame 0, so going by the clock would leave
   // frame 0 out when a simulation starts part way in (--still 1.5), and it would not end up where the video does.
   let posed = -1;

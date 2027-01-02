@@ -8,7 +8,7 @@
 //                              [--light golden] [--nolens] [--grain 0] [--ss 2] [--frames] [--workers 4] [--stats]
 //                              [--still end] [--crop x,y,w,h] [--loopcheck] [--clear] [--fast] [--watch]
 //                              [--glb] [--shapes] [--obj] [--at 1.5] [--set] [--scale 0.05]
-//                              [--check] [--draft]
+//                              [--check] [--draft] [--silent]
 //   node render.mjs --serve    [--size hd] [--fast]   (warm JSON-lines stdio renderer for rapid iterative stills)
 //   node render.mjs --version  (or -v; --help or -h prints this)
 //
@@ -38,6 +38,7 @@
 //   and receive { ok: true, file, width, height, ms, buildMs, shootMs, readMs, pngMs } or { ok: false, error }.
 // --draft is for judging movement: the same poses at the same times, small (360 on the short side) and roughly sculpted,
 // in about a third of the time. Use it with --mp4 or --sheet until the acting is right, then render once without it.
+// --silent leaves the sound out of the MP4 (a scene has one when build() returns `sound`: see ../assets/lib/claysound.js).
 // --stats lists the pieces that cost most to sculpt and to draw, so you know which to make cheaper.
 //
 // --glb writes a binary glTF with the camera and the loop as stop-motion keyframes (or one pose with --at);
@@ -83,7 +84,7 @@ if (args.includes('--version') || args.includes('-v')) {
 // --szie 4k rendered at the normal size and --sill 1 rendered a whole video; now it stops.
 const KNOWN_OPTS = ['help', 'version', 'serve', 'still', 'sheet', 'mp4', 'mp4-fps', 'webp', 'gif', 'gif-width', 'width', 'out', 'size',
   'seconds', 'fps', 'light', 'nolens', 'grain', 'ss', 'frames', 'workers', 'stats', 'crop', 'loopcheck', 'check',
-  'clear', 'fast', 'draft', 'watch', 'glb', 'shapes', 'obj', 'at', 'set', 'scale'];
+  'clear', 'fast', 'draft', 'silent', 'watch', 'glb', 'shapes', 'obj', 'at', 'set', 'scale'];
 const editDistance = (a, b) => {
   const row = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
@@ -517,7 +518,7 @@ const sizeArg = opt('size', null);
 const draft = hasOpt('draft') && !process.argv.includes('--check');
 let [W, H] = sizeArg ? parseSize(sizeArg) : parseSize(base.size);
 if (!draft && !sizeArg && hasOpt('mp4') && hasOpt('width') && !hasOpt('gif') && !hasOpt('webp')) { const k = Number(opt('width')) / W; if (k > 0) [W, H] = [W, H].map((n) => 2 * Math.round((n * k) / 2)); }
-if (draft && !sizeArg) { const k = 360 / Math.min(W, H); if (k < 1) [W, H] = [W, H].map((n) => 2 * Math.round((n * k) / 2)); }
+if (draft) { const k = 360 / Math.min(W, H); if (k < 1) [W, H] = [W, H].map((n) => 2 * Math.round((n * k) / 2)); }
 if (draft) globalThis.CLAY_DRAFT = 0.5;              // half the sculpting detail and a smaller shadow map: see claykit.js
 if (!(Number.isInteger(W) && Number.isInteger(H) && W > 0 && H > 0)) { console.error(`Unknown --size ${sizeArg}. Use ${Object.keys(SIZES).join(', ')} or WxH.`); process.exit(1); }
 const overrides = {};
@@ -582,6 +583,7 @@ fs.mkdirSync(path.dirname(out), { recursive: true });
 
 const exporting = opt('glb', false) !== false || opt('obj', false) !== false;
 if (exporting) overrides.lens = false;
+if (draft && overrides.lens !== false && base.lens !== false) overrides.lens = { ...(overrides.lens ?? {}), samples: 0 };
 const baseOverrides = { ...overrides };
 const still = opt('still', null);
 const sheet = opt('sheet', null);
@@ -626,7 +628,7 @@ if (!sliceEnv) prewarmWasmPool({ keepAlive: watchMode });
 const canTryGL2 = Boolean(globalThis.WebGL2RenderingContext);
 const lensSamples = (typeof baseOverrides.lens === 'object' ? baseOverrides.lens?.samples : undefined)
   ?? (typeof base.lens === 'object' ? base.lens?.samples : undefined) ?? 4;
-let ss = ssGiven ? Number(ssRaw) : (canTryGL2 && useLens && lensSamples > 0 && !useCrop ? 1 : 2);
+let ss = ssGiven ? Number(ssRaw) : draft ? 1 : (canTryGL2 && useLens && lensSamples > 0 && !useCrop ? 1 : 2);
 let RW = exporting ? 64 : W * ss, RH = exporting ? 64 : H * ss;
 let { gl, isWebGL2 } = makeGL(RW, RH, canTryGL2);
 if (!gl) { killWasmPool(undefined, true); console.error(`Could not make a WebGL context.\n${NO_GL}`); process.exit(1); }
@@ -1061,7 +1063,15 @@ if (still != null) {
   // soft clay gradients that a 256-colour GIF bands, at a fraction of the size: prefer it where it is shown.
   // The fps filter only repeats (or drops) whole frames, so a held pose stays one crisp picture. Not minterpolate or
   // framerate, which would draw in-betweens and lose the stop-motion.
-  if (wantMp4) startEncoder(`mp4 ${out}.mp4`, `${out}.mp4`, ['-vf', `fps=${mp4Fps}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', '-movflags', '+faststart', `${out}.mp4`]);
+  // The sound is made here, from what build() returned (see claysound.js), and goes in beside the picture.
+  const score = !hasOpt('silent') && wantMp4 && !sliceEnv ? stage.live.sound ?? null : null;
+  let soundFile = null;
+  if (score) {
+    const { soundtrack, wav } = await import('../assets/lib/claysound.js');
+    soundFile = path.join(os.tmpdir(), `clay-sound-${process.pid}.wav`); fs.writeFileSync(soundFile, wav(soundtrack(score, frames / fps)));
+    process.on('exit', () => fs.rmSync(soundFile, { force: true }));
+  }
+  if (wantMp4) startEncoder(`mp4 ${out}.mp4${score ? ', with sound' : ''}`, `${out}.mp4`, [...(soundFile ? ['-i', soundFile, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k'] : []), '-vf', `fps=${mp4Fps}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', '-movflags', '+faststart', `${out}.mp4`]);
   if (wantWebp) {
     const scale = `scale=${small}:-2:flags=lanczos`;
     const vf = clear ? (small === W ? 'null' : `premultiply=inplace=1,${scale},unpremultiply=inplace=1`) : scale;

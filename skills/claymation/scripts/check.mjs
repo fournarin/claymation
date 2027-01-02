@@ -35,7 +35,7 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
   const solid = (o) => o.isMesh && !o.isInstancedMesh && o.geometry?.attributes?.position && !(Array.isArray(o.material) ? o.material[0] : o.material)?.transparent && !o.material?.isMeshBasicMaterial && (o.material?.blending ?? THREE.NormalBlending) === THREE.NormalBlending;
   const things = [], still = new THREE.Matrix4();
   const gather = (o) => {
-    if (o === set.root || o.isLight || o.isCamera) return;
+    if (o === set.root || o.isLight || o.isCamera || o.userData.fx) return;      // a splash or a heart hangs in the air by design
     let any = false; o.traverse((m) => { any ||= m.isMesh; }); if (!any) return;
     o.updateMatrix();
     // A figure that sits on or rides in something is looked at on its own.
@@ -87,13 +87,13 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
     for (const { m, t: thing } of meshes) {
       if (!shown(m)) continue;
       const g = m.geometry, p = g.attributes.position, L = lumps(g), base = lump.length;
-      for (let q = 0; q < L.count; q++) { up.push(lump.length); lump.push({ m, thing, q, low: Infinity, box: new THREE.Box3(), n: L.size[q], flatN: 0, upN: 0, under: 0 }); }
+      for (let q = 0; q < L.count; q++) { up.push(lump.length); lump.push({ m, thing, q, low: Infinity, box: new THREE.Box3(), n: L.size[q], flatN: 0, upN: 0, under: 0, nv: 0, ns: new THREE.Vector3(), vs: new THREE.Vector3(), c: 0 }); }
       const n = g.attributes.normal, skip = Math.max(1, Math.floor(p.count / 40000)); nm.getNormalMatrix(m.matrixWorld);      // a finer mesh than that has corners closer than a cell
       for (let j = 0; j < p.count; j += skip) {
         v.fromBufferAttribute(p, j).applyMatrix4(m.matrixWorld); const l = base + L.of[j], k = key(v.x, v.y, v.z); let c = cells.get(k);
         if (!c) cells.set(k, c = [l]); else if (c[c.length - 1] !== l && !c.includes(l)) c.push(l);
         const o = lump[l]; if (v.y < o.low) { o.low = v.y; o.lx = v.x; o.lz = v.z; } o.box.expandByPoint(v);
-        if (n && (skip > 1 || (j & 3) === 0)) { nrm.fromBufferAttribute(n, j).applyMatrix3(nm); if (nrm.y > 0.85 * nrm.length()) { o.upN++; if (Math.abs(v.y) < 0.014) { o.flatN++; if (v.y < 0.002) o.under++; } } }
+        if (n && (skip > 1 || (j & 3) === 0)) { nrm.fromBufferAttribute(n, j).applyMatrix3(nm); o.nv += nrm.dot(v); o.ns.add(nrm); o.vs.add(v); o.c++; if (nrm.y > 0.85 * nrm.length()) { o.upN++; if (Math.abs(v.y) < 0.014) { o.flatN++; if (v.y < 0.002) o.under++; } } }
       }
       // Big triangles (a plane, a box) leave gaps between their corners: fill them in.
       const idx = g.index, tris = (idx ? idx.count : p.count) / 3, a = new THREE.Vector3(), b = new THREE.Vector3(), c3 = new THREE.Vector3();
@@ -115,7 +115,8 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
   });
   const frustum = new THREE.Frustum(); stage.pose(at[0]); scene.updateMatrixWorld(true); camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   const onScreen = (box) => { const c = box.getCenter(new THREE.Vector3()).project(camera), a = box.getSize(new THREE.Vector3()).length(); return frustum.intersectsBox(box) && Math.abs(c.x) < 1.05 && Math.abs(c.y) < 1.05 && c.z < 1 ? [c.x, c.y, a] : null; };
-  for (const e of near.values()) { if (!e.air || e.air < e.seen) continue; const T = loose.get(e.o.thing) ?? loose.set(e.o.thing, { box: new THREE.Box3(), lumps: 0, all: 0 }).get(e.o.thing); if (!onScreen(e.o.box)) continue; T.lumps++; T.box.union(e.o.box); }
+  for (const e of near.values()) { if (!e.air || e.air < e.seen) continue; const T = loose.get(e.o.thing) ?? loose.set(e.o.thing, { box: new THREE.Box3(), lumps: 0, all: 0 }).get(e.o.thing); if (!onScreen(e.o.box) || (e.o.c && e.o.nv < e.o.ns.dot(e.o.vs) / e.o.c)) continue; T.lumps++;       // one that faces inwards is a hollow nobody sees
+    T.box.union(e.o.box); }
   for (const e of near.values()) { const T = loose.get(e.o.thing); if (T) T.all++; }
   const air = [...loose].filter(([, T]) => T.lumps).sort((a, b) => b[1].box.getSize(new THREE.Vector3()).length() - a[1].box.getSize(new THREE.Vector3()).length());
   const kinds = new Map(); for (const e of air) { const k = things[e[0]].name; if (kinds.has(k)) kinds.get(k).more++; else kinds.set(k, { e, more: 0 }); }
@@ -224,12 +225,12 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
   // ---- light and colour, and the budget --------------------------------------------------------------------------
   if (subject.length) {
     const rt2 = new THREE.WebGLRenderTarget(IW, IH), col = new Uint8Array(IW * IH * 4), mid = Math.floor(POSES / 2); stage.pose(at[mid]); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(rt2); renderer.clear(); renderer.render(scene, camera); renderer.readRenderTargetPixels(rt2, 0, 0, IW, IH, col); renderer.setRenderTarget(null); rt2.dispose();
-    const map = frames[mid].map, sum = [[0, 0, 0, 0], [0, 0, 0, 0]], tone = (c) => { const e = c / 255 * (renderer.toneMappingExposure ?? 1); return Math.sqrt(Math.min(1, e / (1 + e * 0.35))); };
+    const map = frames[mid].map, sum = [[0, 0, 0, 0], [0, 0, 0, 0]], mine = [], tone = (c) => { const e = c / 255 * (renderer.toneMappingExposure ?? 1); return Math.sqrt(Math.min(1, e / (1 + e * 0.35))); };
     const isS = (x, y) => x >= 0 && y >= 0 && x < IW && y < IH && subject.includes(map[y * IW + x] - 1); let bright = 0;
-    for (let y = 0; y < IH; y++) for (let x = 0; x < IW; x++) { const q = ((IH - 1 - y) * IW + x) * 4, c = [tone(col[q]), tone(col[q + 1]), tone(col[q + 2])]; bright += 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; const s = isS(x, y); let edge = false; if (!s) for (const d of [3, 7]) edge ||= isS(x + d, y) || isS(x - d, y) || isS(x, y + d) || isS(x, y - d); if (s || edge) { const o = sum[s ? 0 : 1]; o[0] += c[0]; o[1] += c[1]; o[2] += c[2]; o[3]++; } }
-    bright /= IW * IH; const [a, b] = sum.map((s) => s.slice(0, 3).map((c) => c / Math.max(1, s[3]))), apart = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-    say('INFO', `subject against what is behind it: ${f2(apart)} apart in colour (under 0.10 blends in); picture brightness ${f2(bright)}`);
-    if (apart < 0.1 && sum[1][3] > 50) say('FIX', 'the subject blends into what is behind it', 'make the backdrop paler and quieter, or the subject a different hue; a warm subject stands out on a cool ground');
+    for (let y = 0; y < IH; y++) for (let x = 0; x < IW; x++) { const q = ((IH - 1 - y) * IW + x) * 4, c = [tone(col[q]), tone(col[q + 1]), tone(col[q + 2])]; bright += 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; const s = isS(x, y); let edge = false; if (!s) for (const d of [3, 7]) edge ||= isS(x + d, y) || isS(x - d, y) || isS(x, y + d) || isS(x, y - d); if (s || edge) { const o = sum[s ? 0 : 1]; o[0] += c[0]; o[1] += c[1]; o[2] += c[2]; o[3]++; if (s) mine.push(c); } }
+    bright /= IW * IH; const b = sum[1].slice(0, 3).map((c) => c / Math.max(1, sum[1][3])), apart = mine.reduce((n, c) => n + Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]), 0) / Math.max(1, mine.length);       // pixel by pixel: the mean of a red coat and blue trousers says nothing
+    say('INFO', `subject against what is behind it: ${f2(apart)} apart in colour (under 0.12 blends in); picture brightness ${f2(bright)}`);
+    if (apart < 0.12 && sum[1][3] > 50) say(apart < 0.08 ? 'FIX' : 'LOOK', 'the subject blends into what is behind it', 'make the backdrop paler and quieter, or the subject a different hue; a warm subject stands out on a cool ground');
     if (bright < 0.16 && !['night', 'candle', 'underwater'].includes(meta.light)) say('LOOK', 'the picture is dark', 'try the studio or morning light, or a paler backdrop');
   }
   let tris = 0, draws = 0; scene.traverse((o) => { if (o.isMesh && shown(o)) { draws++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position?.count ?? 0) / 3; } });

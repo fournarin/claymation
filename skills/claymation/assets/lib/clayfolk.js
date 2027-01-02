@@ -95,7 +95,7 @@ const ANIMALS = {
   cat: { coat: 0xd98a45, belly: 0xf6e6cf, points: 0xf6e6cf, ears: 'cone', size: 1, muzzle: [0.07, 0.048, 0.035], tail: [0.034, 0.03] },
   dog: { coat: 0xb98250, belly: 0xf3e4c8, points: 0x8a5a36, ears: 'flap', size: 1, muzzle: [0.076, 0.06, 0.07], tail: [0.036, 0.02] },
   fox: { coat: 0xd2692f, belly: 0xf7ecd9, points: 0x3d2c25, ears: 'cone', size: 1.3, muzzle: [0.066, 0.05, 0.085], tail: [0.05, 0.075] },
-  raccoon: { coat: 0x8d8a88, belly: 0xe9e2d6, points: 0x35302f, ears: 'round', size: 0.85, muzzle: [0.07, 0.05, 0.06], tail: [0.05, 0.06] },
+  raccoon: { coat: 0x8d8a88, belly: 0xe9e2d6, points: 0x4b423f, ears: 'round', size: 0.85, muzzle: [0.07, 0.05, 0.06], tail: [0.05, 0.06] },
   bear: { coat: 0x8a5d3d, belly: 0xd9b488, points: 0x6b4630, ears: 'round', size: 1, muzzle: [0.08, 0.06, 0.055], tail: null },
   mouse: { coat: 0xa79c94, belly: 0xf0e4d8, points: 0xe2b3a4, ears: 'round', size: 1.7, muzzle: [0.06, 0.045, 0.055], tail: [0.016, 0.01] },
   rabbit: { coat: 0xd9cbb8, belly: 0xfbf5ea, points: 0xd9cbb8, ears: 'long', size: 1, muzzle: [0.068, 0.046, 0.03], tail: 'puff' },
@@ -107,7 +107,8 @@ export function person({ build = null, legs = null, skin = 0xe8b08a, hair = 'sho
   sure('person', odd);
   const K = animal ? ANIMALS[animal] : null; if (animal && !K) throw new Error(`person: no animal called "${animal}". There is ${Object.keys(ANIMALS).join(', ')}`);
   const fur = K && { coat: coat ?? K.coat, belly: belly ?? K.belly, points: points ?? K.points }, bareBody = K && top.color == null;
-  if (K) { skin = fur.coat; face ??= 'round'; hair = hair === 'short' ? 'bald' : hair; cheeks = false; shoes ??= fur.points; headSize *= 1.06; if (bareBody) { top = { color: fur.coat, ...top }; if (bottom.color == null) bottom = { color: fur.coat }; } }
+  headSize *= 1.1;
+  if (K) { skin = fur.coat; face ??= 'round'; hair = hair === 'short' ? 'bald' : hair; cheeks = false; shoes ??= fur.points; headSize *= 1.03; if (bareBody) { top = { color: fur.coat, ...top }; if (bottom.color == null) bottom = { color: fur.coat }; } }
   shoes ??= 0x5b3b2a; const paw = K ? fur.points : skin;
   const own = (k) => { const x = Math.sin((seed + 1) * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
   const wear = [0xd8574a, 0x4f8a8b, 0xe2a53c, 0x6f8f4e, 0x7d6aa5, 0xd97f5a, 0x4d7bb0, 0xe8dcc4, 0xc76b86], lower = [0x46587a, 0x6b5140, 0x59606b, 0x8a7a5a, 0x3f4f45];      // what somebody wears when nobody said
@@ -234,12 +235,14 @@ export function person({ build = null, legs = null, skin = 0xe8b08a, hair = 'sho
 
   // Eyes: a white ball, a pupil that slides round on it, and a lid of skin that closes over the top.
   const er = 0.049 * E.size * (0.92 + 0.16 * own(4)), ex = F.eyes[0] + 0.006 * (own(5) - 0.5), ey = F.eyes[1] + (K ? 0.012 : 0), lidG = new THREE.SphereGeometry(er * 1.19, 28, 14, 0, TAU, 0, R90 * 1.06), ballG = new THREE.SphereGeometry(er, 28, 20), pupG = new THREE.SphereGeometry(er * 0.56, 22, 14), lashG = new THREE.TorusGeometry(er * 1.18, er * 0.1, 8, 40).rotateX(R90).translate(0, -er * 0.1, 0);
+  const sparkG = new THREE.SphereGeometry(er * 0.12, 12, 8), sparkM = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const lineC = animal === 'raccoon' ? 0xf2e9da : K ? 0x2a1f1d : dark(skin, 0.2).lerp(new THREE.Color(0x2a1a16), 0.5), white = clay(E.white, { detail: 0.3, prints: 0, boil: 0.001, shine: 0.8 }), lidM = clay(animal === 'raccoon' ? fur.points : dark(skin, 0.97), { scale: 7, detail: 0.6, side: THREE.DoubleSide }), lashM = clay(dark(skin, 0.28), { detail: 0.3, prints: 0 }), sight = {};
   for (const [n, s] of LR) {
     const e = new THREE.Group(); e.position.set(s * ex, ey, surf(s * ex, ey) - er * 0.42); e.rotation.y = s * 0.12; head.add(e);
     const ball = new THREE.Mesh(ballG, white), turn = new THREE.Group(), pup = new THREE.Mesh(pupG, bead(E.iris ?? E.pupil)), lid = new THREE.Mesh(lidG, lidM);
     pup.position.z = er * 0.84; pup.scale.z = 0.36; lid.add(new THREE.Mesh(lashG, lashM));     // the edge of the lid, so that a shut eye reads as one
     if (E.iris != null) { const q = new THREE.Mesh(pupG, bead(E.pupil)); q.scale.set(0.55, 0.55, 0.9); q.position.z = er * 0.2; pup.add(q); }
+    { const spark = new THREE.Mesh(sparkG, sparkM); spark.position.set(er * -0.17, er * 0.2, er * 0.5); spark.scale.z = 0.5 / 0.36; spark.userData.eye = true; pup.add(spark); }       // the light in the eye
     pup.userData.eye = true; turn.add(pup); e.add(ball, turn, lid); for (const m of [ball, pup, lid]) m.castShadow = m.receiveShadow = true;
     // Shut, laughing and screwed-up eyes are rolled lines pressed on in their place.
     const k = er * 1.02, mine = { e, turn, lid, ball, lines: {} }, curves = { shut: [[-0.9, -0.02], [-0.45, -0.4], [0.45, -0.4], [0.9, -0.02]], happy: [[-1, -0.38], [-0.55, 0.22], [0, 0.42], [0.55, 0.22], [1, -0.38]], squeeze: [[s, 0.62], [0, 0.3], [-s * 0.95, 0], [0, -0.3], [s, -0.62]] };
@@ -377,8 +380,9 @@ export function person({ build = null, legs = null, skin = 0xe8b08a, hair = 'sho
     let look = P.look;
     // the head does most of the turning, the eyes the rest
     if (P.gaze) { head.updateWorldMatrix(true, false); v.set(...P.gaze).applyMatrix4(mtx.copy(head.matrixWorld).invert()); look = [Math.max(-1, Math.min(1, Math.atan2(v.x, v.z) / 0.6)), Math.max(-1, Math.min(1, Math.atan2(v.y, Math.hypot(v.x, v.z)) / 0.5))]; }
+    const toEye = v.clone();       // each eye looks for itself, so they cross at something close
     for (const [n, s] of LR) {
-      sight[n].turn.rotation.set(-look[1] * 0.42, look[0] * 0.5, 0); sight[n].lid.rotation.set(-0.95 + 1.62 * lids, 0, -s * br[1] * 0.28, 'ZXY'); const shut = P.eyes ?? M.eyes ?? (lids > 0.94 ? 'shut' : 'open'), how = P.blink ? (shut === 'open' ? 'shut' : shut) : shut; if (how !== 'open' && !sight[n].lines[how]) throw new Error(`person: no eyes called "${how}". There is open, shut, happy, squeeze`);
+      const inward = P.gaze ? Math.max(-0.4, Math.min(0.4, Math.atan2(toEye.x - s * ex, Math.max(0.05, toEye.z - sight[n].e.position.z)))) - s * 0.12 : look[0] * 0.5 - s * 0.6 * (P.cross ?? 0); sight[n].turn.rotation.set(-look[1] * 0.42, inward, 0); sight[n].lid.rotation.set(-0.95 + 1.62 * lids, 0, -s * br[1] * 0.28, 'ZXY'); const shut = P.eyes ?? M.eyes ?? (lids > 0.94 ? 'shut' : 'open'), how = P.blink ? (shut === 'open' ? 'shut' : shut) : shut; if (how !== 'open' && !sight[n].lines[how]) throw new Error(`person: no eyes called "${how}". There is open, shut, happy, squeeze`);
       sight[n].e.visible = how === 'open'; for (const k of ['shut', 'happy', 'squeeze']) sight[n].lines[k].visible = k === how;
       const y = ey + er + 0.026 + 0.022 * br[0], x = s * (ex + 0.004); brow[n].position.set(x, y, surf(x, y) + 0.006); brow[n].rotation.set(-0.35, s * 0.42, -s * br[1] * 0.45);
     }

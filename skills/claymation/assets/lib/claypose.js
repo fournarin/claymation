@@ -9,6 +9,7 @@
 // kit.person() and kit.critter() are built on this; use it directly for a creature of your own.
 
 import * as THREE from 'three';
+import { frame } from './claykit.js';
 
 const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 const V = (a) => new THREE.Vector3(...a);
@@ -225,3 +226,28 @@ export function blink(t, loop = 4, seed = 0) {
 
 // An option nobody knows is a slip of the pen, and a silent one costs a render to find: say it at once.
 export function sure(name, odd) { const k = Object.keys(odd); if (k.length) throw new Error(`${name}: there is no option called ${k.join(', ')}`); }
+
+// A film in several shots. Each is [when, what kit.frame takes, and: move (seconds to glide there, 0 is a cut), push
+// (1.15 creeps in by 15% while it lasts), focus and band (the sharp part of the picture, in heights of the screen)].
+// Call what it returns with the time, in every update. The paper behind the set turns with the camera, as on a real set,
+// so a close-up from the side never looks past its end.
+export function shots(camera, aspect, list, { set = null, seconds = null } = {}) {
+  const V = (a) => new THREE.Vector3(...a), know = ['target', 'dir', 'tallDir', 'width', 'height', 'fov', 'tallFov', 'tallTarget', 'tallWidth', 'tallHeight', 'safe', 'move', 'push', 'focus', 'band'];
+  const views = list.map(([at, o], i) => {
+    const bad = Object.keys(o).find((k) => !know.includes(k)); if (bad) throw new Error(`shots: no option called "${bad}". There is ${know.join(', ')}`);
+    const { move = 0, push = 1, focus = 0.5, band = 0.34, ...window } = o; frame(camera, aspect, window);
+    const t = aspect < 1 && window.tallTarget ? window.tallTarget : window.target ?? [0, 0, 0];
+    return { at, move, push, focus, band, pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov, target: V(t), till: list[i + 1]?.[0] ?? seconds ?? at + 3 };
+  });
+  const pos = new THREE.Vector3(), quat = new THREE.Quaternion();
+  const show = (t) => {
+    let i = 0; while (i + 1 < views.length && t >= views[i + 1].at - 1e-6) i++; const s = views[i], from = views[i - 1], k = s.move && from ? Math.min(1, (t - s.at) / s.move) : 1, e = k * k * (3 - 2 * k);
+    const near = (a, q) => pos.copy(a.target).add(a.pos.clone().sub(a.target).multiplyScalar(1 / (1 + (a.push - 1) * Math.max(0, Math.min(1, q))))).clone();
+    const b = near(s, (t - s.at) / Math.max(0.1, s.till - s.at)); quat.copy(s.quat); let fov = s.fov, focus = s.focus, band = s.band;
+    if (k < 1) { const a = near(from, 1); b.lerpVectors(a, b.clone(), e); quat.slerpQuaternions(from.quat, s.quat, e); fov = from.fov + (fov - from.fov) * e; focus = from.focus + (focus - from.focus) * e; band = from.band + (band - from.band) * e; }
+    camera.position.copy(b); camera.quaternion.copy(quat); camera.fov = fov; camera.updateProjectionMatrix(); camera.userData.lens = { focus, band };
+    if (set?.backdrop) { const d = new THREE.Vector3(0, 0, 1).applyQuaternion(quat); const a = Math.atan2(d.x, d.z), m = set.backdrop.material; set.backdrop.rotation.y = a; if (m.emissive) { m.emissive.copy(m.color); m.emissiveIntensity = 0.22 * Math.min(1, Math.abs(a)); } }        // and keeps its light
+    return i;
+  };
+  show(views[0].at); return show;
+}

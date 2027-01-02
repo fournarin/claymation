@@ -20,15 +20,16 @@ The kit in `assets/lib/` handles 2 to 4 for you, and has people, animals and pla
 | --- | --- |
 | `assets/lib/claykit.js` | Shapes (`sd`, `op`), `sculpt`, `piece`, `strip`, the `clay` and `bead` materials, `eye`, `claySet` with light presets, `Clock`, `squash`, `hop`, `ease` and `frame` |
 | `assets/lib/clayfolk.js`, `claypose.js` | `person`: people that act, walk, talk, sit and hold things. `act`, `path`, `rig` and `blink` for anything that moves |
+| `assets/lib/claysound.js`, `clayfx.js` | Music, sounds and voices for the MP4, all made by code; `splash`, `puff`, `sparkle` and `sign` |
 | `assets/lib/claysets.js` | Places: `ground`, `hill`, `tree`, `house`, `room`, furniture, `scatter` and more |
 | `assets/lib/claywasm.js`, `claypost.js`, `claystage.js` | The fast sculptor, the lens (`clayLens`) and the stage core (`createStage`) that the browser and the renderer share |
 | `assets/lib/claytext.js` | `text` (words rolled or cut from clay, one mesh per letter) and `logo` (any SVG path as a clay slab), plus `textShape` and `logoShape` for the shapes alone |
 | `assets/lib/clayexport.js` | `toGLB` and `toOBJ`: the scene as a 3D model, with the loop as stop-motion keyframes |
 | `assets/stage/` | `stage.js` (`mountStage` for any web page) and `index.html` (a full-window viewer for any scene) |
-| `assets/scenes/` | `ball.js` (the shortest whole scene), `bunny.js`, `starter.js` (copy this for one object), `kite.js` (copy this when somebody is in it: a boy, a dog, a place, wide and tall), `lily-pond.js`, `breakfast.js`, `balloon-hill.js`, `snail-log.js` (a tall 9:16 reel), `giraffe.js` (a 9:16 loop that fills a phone), `clay-letters.js` (a word and a logo in clay), `birthday-cake.js` (candlelight and flames), `campfire.js` (fire and sparks), `flower.js` (petals that open in turn), `jellyfish.js` (swimming, with parts that follow late), `rain.js` (drops that fall in a loop), `relay-rover.js` (a small machine, and a light that pulses), `rocket.js` (shake, hop and land), `doodle.js` (a drawing that swells into clay and comes alive; its `starring()` gives a drawing the lead in the pond, the hill or the letters) |
+| `assets/scenes/` | `ball.js` (the shortest whole scene), `bunny.js`, `starter.js` (copy this for one object), `pie.js` (copy this for a story: five shots, acting, sound, wide and tall), `kite.js` (copy this for a loop with somebody in it), `lily-pond.js`, `breakfast.js`, `balloon-hill.js`, `snail-log.js` (a tall 9:16 reel), `giraffe.js` (a 9:16 loop that fills a phone), `clay-letters.js` (a word and a logo in clay), `birthday-cake.js` (candlelight and flames), `campfire.js` (fire and sparks), `flower.js` (petals that open in turn), `jellyfish.js` (swimming, with parts that follow late), `rain.js` (drops that fall in a loop), `relay-rover.js` (a small machine, and a light that pulses), `rocket.js` (shake, hop and land), `doodle.js` (a drawing that swells into clay and comes alive; its `starring()` gives a drawing the lead in the pond, the hill or the letters) |
 | `assets/games/pad-hop/` | A complete endless hopper game. Pure rules in `logic.js`, clay view in `scene.js`, HUD and input in `index.html` |
 | `assets/pages/landing/` | A landing page with a live clay hero that blends into the page |
-| `scripts/render.mjs` | Headless renderer for stills, contact sheets, MP4, WebP, GIF, `--check` and `--stats`, and `--glb` / `--obj` export |
+| `scripts/render.mjs` | Headless renderer for stills, contact sheets, MP4 with sound, WebP, GIF, `--check` and `--stats`, and `--glb` / `--obj` export |
 | `references/` | Detail, read as needed (see the end of this file) |
 
 ## Workflow
@@ -38,9 +39,9 @@ The kit in `assets/lib/` handles 2 to 4 for you, and has people, animals and pla
 Settle these before you model, from the user's words or sensible defaults:
 
 - **Subject, and the story in one line:** a start, one clear action, an end. "A postman knocks, and a small dog runs out to meet him."
-- **Output:** a still, a looping clip, a web page or hero section, or a game.
+- **Output:** a story film with a beginning, a turn and an end (any request where something happens: read `references/film.md` and give it several shots and sound), a looping clip, a still, a web page or hero section, or a game.
 - **Screen shape.** 16:9 by default. Use `square`, `post` (4:5) or `reel` (9:16) for social.
-- **Length.** Loops of 2 to 6 seconds are the classic length.
+- **Length.** A story film is 6 to 9 seconds. A loop is 2 to 6.
 
 Write the brief as one sentence in quotes at the top of the scene file, like the examples do. Then pick the light (`studio`, `morning`, `golden`, `dusk`, `overcast`, `rainy`, `underwater`, `night`, `lamplight` (a room in the evening), `candle` or `snow`) and a backdrop colour that suits the subject. A soft, warm, desaturated colour almost always works best.
 
@@ -56,7 +57,7 @@ A photo, a drawing or a screenshot of a cat means: make that cat, in clay. It sh
 
 ### 2. Make the scene file
 
-Copy `assets/scenes/starter.js` (or `kite.js`, when somebody is in it) into the user's project, for example `clay/scenes/<name>.js`, and replace its pieces. A scene is a plain ES module that gets three.js and the whole kit handed to it, so it needs no imports and can live anywhere. (It may still import its own helpers, as the game's scene imports its rules.) Put a `package.json` with `{ "type": "module" }` in the scenes folder, or Node warns about the module type on every render:
+Copy `assets/scenes/starter.js` (or `pie.js` for a story, `kite.js` for a loop with somebody in it) into the user's project, for example `clay/scenes/<name>.js`, and replace its pieces. A scene is a plain ES module that gets three.js and the whole kit handed to it, so it needs no imports and can live anywhere. (It may still import its own helpers, as the game's scene imports its rules.) Put a `package.json` with `{ "type": "module" }` in the scenes folder, or Node warns about the module type on every render:
 
 ```js
 export const meta = {
@@ -76,7 +77,7 @@ export function build({ THREE, kit, scene, camera, aspect, headless }) {
 }
 ```
 
-`update(t)` must be a pure function of `t` for a loop: the same `t` gives the same pose, and `t = seconds` matches `t = 0`. A game or simulation sets `loop: false` and may keep state, because the stage then poses every frame in order (see `references/web-and-games.md`).
+`update(t)` must be a pure function of `t` for a loop: the same `t` gives the same pose, and `t = seconds` matches `t = 0`. A story film sets `loop: false`. A game or simulation does too and may keep state, because the stage then poses every frame in order (see `references/web-and-games.md`).
 
 ### 3. Model in clay
 
@@ -127,7 +128,7 @@ If `gl` will not load and you are on npm 12 or newer, run `npm install-scripts a
 ### 5. Deliver
 
 - **Still:** `--still t --size fullhd` (or `4k`). For the cleanest edges on a still up to full HD, add `--ss 3`.
-- **Clip:** `--mp4` (24 fps file, poses on twos). For Reels, TikTok or Shorts, `--size reel --fps 15 --mp4-fps 30` makes a 30 fps file with each pose held for two frames. For a README or a post, use `--webp --width 640`. Animated WebP keeps the soft gradients that a GIF bands, at about a tenth of the size. Use `--gif` only where WebP is not accepted.
+- **Clip:** `--mp4` (24 fps file, poses on twos, with the sound if there is any). For Reels, TikTok or Shorts, `--size reel --fps 15 --mp4-fps 30` makes a 30 fps file with each pose held for two frames. For a README or a post, use `--webp --width 640`. Animated WebP keeps the soft gradients that a GIF bands, at about a tenth of the size. Use `--gif` only where WebP is not accepted.
 - **Web page or hero section:** copy `assets/lib/` and `assets/stage/stage.js` into the site, keeping `lib/` and `stage/` side by side, then call `mountStage` on a canvas. See `references/web-and-games.md` and the landing page example. Pages need an import map for three 0.162.0 and must be served over http, not opened as a file.
 - **Game:** follow `assets/games/pad-hop/`. Keep the rules in a pure module with tests, keep the clay view separate, and put the HUD in HTML.
 - **3D model** (for Blender, a game engine, AR or a 3D print): `--glb` writes the pieces, the camera and the loop as stop-motion keyframes; `--glb --at t` one pose; `--glb --shapes` also the clay that bends its own points, like a `doodle()` or a `sea()` (a big file, so keep the loop short); `--obj --at t` one pose with the colours baked into the vertices. Add `--scale 0.05` for a true-size miniature in metres. Tell the user the finger marks and the boil are drawn by the shader and do not come along; the lumps and dents do.
@@ -144,7 +145,7 @@ Look at the actual frames, not at the code.
 - [ ] **No sculpting faults.** No missing chunks cut off by tight bounds, no stair-stepping on thin parts, no holes, and nothing floating above the floor. Zoom in on thin parts.
 - [ ] **Characters don't hide each other.** Where two characters are level (a race, a chase, a pair), `kit.overlap(camera, front, back)` stays under about 0.3 at the worst moment. A low camera with lanes one behind the other fails this: raise the camera, spread the lanes, or scale the far one up.
 - [ ] **Faces read.** The eyes have a bead highlight and look at what matters. The face is readable at the delivered size, and two people in one film don't look like one mould: change `face`, `nose`, `hair`, `build` and `legs`, not only colours.
-- [ ] **The story reads.** Somebody who sees only the six poses of `--sheet 6` can say who does what.
+- [ ] **The story reads.** Somebody who sees only the six poses of `--sheet 6` can say who does what. Every noun and verb of the request is there, the first frame already moves, and the faces are seen close at the moment that matters.
 - [ ] **Contact.** Everything that stands on something has a soft contact shadow under it. Nothing hovers.
 - [ ] **Framing.** `--check` is clean at every shape you deliver. No empty strip of floor in front and no bare corners. For a reel, the faces, the action and any words sit in the safe part. For games, check `kit.reach` too (see "Frame the run for a phone too" in `references/web-and-games.md`).
 - [ ] **Stop motion.** Motion moves on twos, with anticipation, squash on landing and an overshoot to settle. A loop closes: `--loopcheck` says so, and the last pose (`--still end`) is one small step from the first (`--still 0`).
@@ -161,12 +162,13 @@ Look at the actual frames, not at the code.
 - Hold poses. Stop-motion characters snap into strong poses and hold them for a few frames. A constant drift looks like CG.
 - Turn characters three-quarters toward the camera. A profile or a back view hides the eyes, and the eyes carry the character. When a character looks away, it should be for a beat, not most of the loop.
 - Show things from the side that says what they are. A mushroom seen from above is an orange disc, and a leaf seen edge-on is a line.
-- Move the camera rarely, and only on twos. A slow push-in or a small pan is fine. An orbit around the set rarely is.
+- In one shot, move the camera rarely. A slow push-in or a small pan is fine, an orbit rarely is. To get closer, cut (`kit.shots`).
 - Never name or imitate a real studio's characters or productions. Make original characters.
 
 ## References (read when needed)
 
 - `references/characters.md`: `person`, `critter` in motion, acting, walking, talking, holding, and every ready-made place.
+- `references/film.md`: telling a story in shots, `kit.shots`, sound, small effects.
 - `references/shapes.md`: every `sd` and `op` function, `sculpt`, `piece`, `strip`, materials, and the modelling lessons, with recipes for faces, food, plants, water, buildings and characters.
 - `references/motion.md`: `Clock`, on twos and ones, `hop`, `squash`, `ease`, walk cycles, loops that close, replacement-style effects (ripples, steam, splashes) and non-looping simulations.
 - `references/set-light-lens.md`: `claySet`, the light presets, `frame()` for any aspect, the lens settings, and fixing depth and shadow artefacts.
