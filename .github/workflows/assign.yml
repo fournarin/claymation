@@ -1,0 +1,26 @@
+name: Assign
+
+# Puts whoever opens a pull request in its Assignees, so that the list of pull requests shows whose each one is.
+#
+# A pull request from a fork gets a token that can only read, so this runs on pull_request_target, whose token can write.
+# That is safe for as long as nothing of the pull request is run here: no checkout, and no text of it inside a script.
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  assign:
+    if: github.event.pull_request.user.type != 'Bot' && !github.event.pull_request.assignees[0]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Assign the author
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: gh api "repos/$REPO/issues/$NUMBER/assignees" -f "assignees[]=$AUTHOR" --jq '[.assignees[].login]'
