@@ -83,6 +83,15 @@ test('an animal nobody moves keeps its head where the scene puts it', () => {
   const cat = kit.critter({ pose: 'loaf', detail: 16 }); assert.equal(cat.head.parent, cat.group); cat.pose({ wag: 1 }); assert.notEqual(cat.head.parent, cat.group); assert.ok(cat.bones.rump);
 });
 
+test('a bench is as wide as asked and says how high to sit', () => {
+  const wide = (g) => new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()), one = sets.bench(), long = sets.bench({ width: 2.4, height: 0.3 }), box = new THREE.Box3().setFromObject(one);
+  assert.equal(one.name, 'bench'); assert.equal(one.userData.seat, sets.chair().userData.seat); assert.equal(long.userData.seat, 0.3);
+  assert.ok(Math.abs(wide(one).x - 1.1) < 0.08 && Math.abs(wide(long).x - 2.4) < 0.08, `${wide(one).x} and ${wide(long).x}`);
+  // It stands on the ground, and its back is behind and above the seat.
+  assert.ok(Math.abs(box.min.y) < 0.02 && box.max.y > one.userData.seat + 0.3 && box.min.z < -0.2 && box.max.z < 0.25);
+  assert.throws(() => sets.bench({ length: 2 }), /length/);
+});
+
 test('props stand on a ground that was moved', () => {
   const lawn = new THREE.Group(); lawn.userData.heightAt = (x) => x; lawn.position.set(1, 2, 0); const [m] = sets.scatter([new THREE.Group()], { count: 1, on: lawn }).children;
   assert.ok(Math.abs(m.position.y - (m.position.x - 1 + 2 - 0.01)) < 1e-9);

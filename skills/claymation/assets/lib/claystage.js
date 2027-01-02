@@ -26,7 +26,7 @@ const kit = { ...claykit, ...claytext, ...claydoodle, STICKERS, fitting, spellin
 // People and sets are big, and most pages have neither: they are fetched for the first scene that names one.
 export const LATER = {
   './clayfolk.js': ['MOODS', 'POSES', 'sitting', 'mouthing', 'person'],
-  './claysets.js': ['ground', 'hill', 'tree', 'bush', 'tuft', 'flower', 'rock', 'cloud', 'fence', 'lamp', 'house', 'room', 'chair', 'sofa', 'table', 'bed', 'rug', 'picture', 'mug', 'scatter'],
+  './claysets.js': ['ground', 'hill', 'tree', 'bush', 'tuft', 'flower', 'rock', 'cloud', 'fence', 'bench', 'lamp', 'house', 'room', 'chair', 'sofa', 'table', 'bed', 'rug', 'picture', 'mug', 'scatter'],
   './clayfx.js': ['splash', 'sparkle', 'puff', 'sign'],
 };
 class Later extends Error { constructor(name) { super(`kit.${name} has to be named inside build() or the update() it returns, so that it is loaded before the film starts`); } }
