@@ -110,7 +110,7 @@ export function rig(group, spec, meshes = [], { soft = 0.06, even = 4 } = {}) {
     q2.setFromUnitVectors(r2.applyQuaternion(q1), d2).multiply(q1);
     bones[upper].quaternion.copy(q.copy(pq).invert().multiply(q1));
     bones[lower].quaternion.copy(q.copy(q1).invert().multiply(q2));
-    return Math.max(0, want - L);
+    return Math.abs(want - L);
   }
   // Turn a bone to face a given way in the figure's own space, whatever its parents do.
   function face(name, quat) {
@@ -135,6 +135,7 @@ export function path(points, { closed = false } = {}) {
   line.push(closed ? P[0] : P[n - 1]);
   const sum = [0]; for (let i = 1; i < line.length; i++) sum.push(sum[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
   const length = sum[sum.length - 1];
+  if (!(length > 0)) throw new Error('path: all its points are in the same place');
   const point = (d) => {
     if (closed) d = ((d % length) + length) % length;
     let i = 1; while (i < line.length - 1 && sum[i] < d) i++;
@@ -152,6 +153,13 @@ export function path(points, { closed = false } = {}) {
 // down: share of the cycle it spends on the ground. end: the length of the walk, where the feet come together.
 // Returns { at, lift, u }: the foot's place along the walk, how high it is (0..1), and how far through its step.
 export function gait(d, { cycle, off = 0, down = 0.6, start = 0, end = Infinity }) {
+  const o = { cycle, off, down, start, end }, near = Math.min(0.22, down / 2) * cycle;
+  if (d <= end - near) return stride(d, o);
+  // The foot that would stay a little behind makes one short step more, and stands beside the other.
+  const from = stride(end, o).at, go = end - from; if (go < 1e-6) return stride(Math.min(d, end), o); if (d >= end) return { at: end, lift: 0, u: 1 };
+  const u = (d - end + near) / near; return { at: from + go * smooth(u), lift: Math.sin(Math.PI * u) * Math.min(1, go / cycle), u };
+}
+function stride(d, { cycle, off, down, start, end }) {
   const held = (x) => Math.min(end, Math.max(start, x));
   const c = d / cycle + off, k = Math.floor(c), up = (1 - down) * cycle;
   const s0 = (k - off) * cycle, s1 = s0 + up;                                     // it swings while the body goes s0 to s1
@@ -230,18 +238,19 @@ export function sure(name, odd) { const k = Object.keys(odd); if (k.length) thro
 // A film in several shots. Each is [when, what kit.frame takes, and: move (seconds to glide there, 0 is a cut), push
 // (1.15 creeps in by 15% while it lasts), focus and band (the sharp part of the picture, in heights of the screen)].
 // Call what it returns with the time, in every update. The paper behind the set turns with the camera, as on a real set,
-// so a close-up from the side never looks past its end.
+// so a close-up from the side never looks past its end. Return its `resize` from build() for a page that changes shape.
 export function shots(camera, aspect, list, { set = null, seconds = null } = {}) {
+  let views, last = list[0][0];
   const V = (a) => new THREE.Vector3(...a), know = ['target', 'dir', 'tallDir', 'width', 'height', 'fov', 'tallFov', 'tallTarget', 'tallWidth', 'tallHeight', 'safe', 'move', 'push', 'focus', 'band'];
-  const views = list.map(([at, o], i) => {
+  const plan = (aspect) => { views = list.map(([at, o], i) => {
     const bad = Object.keys(o).find((k) => !know.includes(k)); if (bad) throw new Error(`shots: no option called "${bad}". There is ${know.join(', ')}`);
     const { move = 0, push = 1, focus = 0.5, band = 0.34, ...window } = o; frame(camera, aspect, window);
     const t = aspect < 1 && window.tallTarget ? window.tallTarget : window.target ?? [0, 0, 0];
     return { at, move, push, focus, band, pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov, target: V(t), till: list[i + 1]?.[0] ?? seconds ?? at + 3 };
-  });
+  }); };
   const pos = new THREE.Vector3(), quat = new THREE.Quaternion();
   const show = (t) => {
-    let i = 0; while (i + 1 < views.length && t >= views[i + 1].at - 1e-6) i++; const s = views[i], from = views[i - 1], k = s.move && from ? Math.min(1, (t - s.at) / s.move) : 1, e = k * k * (3 - 2 * k);
+    last = t; let i = 0; while (i + 1 < views.length && t >= views[i + 1].at - 1e-6) i++; const s = views[i], from = views[i - 1], k = s.move && from ? Math.min(1, (t - s.at) / s.move) : 1, e = k * k * (3 - 2 * k);
     const near = (a, q) => pos.copy(a.target).add(a.pos.clone().sub(a.target).multiplyScalar(1 / (1 + (a.push - 1) * Math.max(0, Math.min(1, q))))).clone();
     const b = near(s, (t - s.at) / Math.max(0.1, s.till - s.at)); quat.copy(s.quat); let fov = s.fov, focus = s.focus, band = s.band;
     if (k < 1) { const a = near(from, 1); b.lerpVectors(a, b.clone(), e); quat.slerpQuaternions(from.quat, s.quat, e); fov = from.fov + (fov - from.fov) * e; focus = from.focus + (focus - from.focus) * e; band = from.band + (band - from.band) * e; }
@@ -249,5 +258,6 @@ export function shots(camera, aspect, list, { set = null, seconds = null } = {})
     if (set?.backdrop) { const d = new THREE.Vector3(0, 0, 1).applyQuaternion(quat); const a = Math.atan2(d.x, d.z), m = set.backdrop.material; set.backdrop.rotation.y = a; if (m.emissive) { m.emissive.copy(m.color); m.emissiveIntensity = 0.22 * Math.min(1, Math.abs(a)); } }        // and keeps its light
     return i;
   };
-  show(views[0].at); return show;
+  show.resize = (aspect) => { plan(aspect); show(last); };
+  show.resize(aspect); return show;
 }

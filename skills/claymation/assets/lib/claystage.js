@@ -29,7 +29,7 @@ export const LATER = {
   './claysets.js': ['ground', 'hill', 'tree', 'bush', 'tuft', 'flower', 'rock', 'cloud', 'fence', 'lamp', 'house', 'room', 'chair', 'sofa', 'table', 'bed', 'rug', 'picture', 'mug', 'scatter'],
   './clayfx.js': ['splash', 'sparkle', 'puff', 'sign'],
 };
-class Later extends Error { constructor(name) { super(`kit.${name} has to be named inside build(), so that it is loaded before the film starts`); } }
+class Later extends Error { constructor(name) { super(`kit.${name} has to be named inside build() or the update() it returns, so that it is loaded before the film starts`); } }
 for (const name of Object.values(LATER).flat()) Object.defineProperty(kit, name, { configurable: true, enumerable: true, get() { throw new Later(name); } });
 let loading = null;
 const loadLater = () => (loading ??= Promise.all([import('./clayfolk.js'), import('./claysets.js'), import('./clayfx.js')]).then((all) => { for (const m of all) for (const [k, v] of Object.entries(m)) Object.defineProperty(kit, k, { configurable: true, enumerable: true, writable: true, value: v }); }, (e) => { loading = null; throw e; }));
@@ -85,6 +85,7 @@ export async function createStage(mod, { renderer, width, height, headless = fal
   let live, lens;
   try {
     live = (await mod.build(ctx)) || {};
+    if (named.test(String(live.update))) await loadLater();
     lens = meta.lens === false ? null : clayLens(renderer, scene, camera, meta.lens);
   } catch (e) {
     disposeScene(scene);

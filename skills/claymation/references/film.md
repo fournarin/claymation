@@ -22,11 +22,11 @@ export function build({ kit, scene, camera, aspect, set }) {
     [2.6, { target: [-0.4, 0.95, 0.2], dir: [0.7, 0.1, 1], width: 1.5, height: 0.95, push: 1.12 }],                     // close: a face, creeping in
     [5,   { target: [0, 0.75, 0], dir: [0.05, 0.14, 1], width: 2.5, height: 1.5, move: 0.5 }],                          // glides back out
   ], { set, seconds: meta.seconds });
-  return { update(t) { cut(t); /* then the acting */ } };
+  return { resize: cut.resize, update(t) { cut(t); /* then the acting */ } };
 }
 ```
 
-Each shot takes what `kit.frame` takes, and `move` (seconds to glide there; 0 is a cut), `push` (creeps in while it lasts), `focus` and `band`. The backdrop turns with the camera. Pass `set`, and don't call `kit.frame` or return `resize` as well.
+Each shot takes what `kit.frame` takes, and `move` (seconds to glide there; 0 is a cut), `push` (creeps in while it lasts), `focus` and `band`. The backdrop turns with the camera. Pass `set`, return `cut.resize`, and don't call `kit.frame` as well.
 
 - Cut on a move or a look, never in the middle of a hold. He looks up: cut to what he sees.
 - A close-up of somebody 1.2 tall: target their head (y about 0.95), width 1.4, height 0.9. Put the camera on the side they look towards, so that both eyes show.

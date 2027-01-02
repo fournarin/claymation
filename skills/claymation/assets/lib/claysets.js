@@ -194,11 +194,11 @@ export function mug({ color = 0xe7dfd0, height = 0.13, drink = 0x6b4430, seed = 
 // ([x, z, radius] circles: where the action is, a path). area is [x0, z0, x1, z1]. on is a kit.ground() to stand on.
 export function scatter(props, { count = 20, area = [-3, -2, 3, 1.5], avoid = [], gap = 0.25, size = [0.8, 1.3], turn = Math.PI, on = null, seed = 1, ...odd } = {}) {
   sure('scatter', odd);
-  const r = random(seed + 77), list = [props].flat(), spots = [], g = new THREE.Group(); g.name = 'scatter';
+  const r = random(seed + 77), list = [props].flat(), spots = [], g = new THREE.Group(); g.name = 'scatter'; on?.updateMatrix(); const back = on?.matrix.clone().invert(), p = new THREE.Vector3();
   for (let tries = 0; spots.length < count && tries < count * 30; tries++) {
     const x = area[0] + r() * (area[2] - area[0]), z = area[1] + r() * (area[3] - area[1]);
     if (avoid.some(([a, b, q]) => Math.hypot(x - a, z - b) < q) || spots.some(([a, b]) => Math.hypot(x - a, z - b) < gap)) continue;
-    spots.push([x, z]); const m = list[spots.length % list.length].clone(); m.position.set(x, on ? on.userData.heightAt(x, z) - 0.01 : 0, z); m.rotation.y = (r() - 0.5) * 2 * turn; m.scale.multiplyScalar(size[0] + r() * (size[1] - size[0])); g.add(m);
+    spots.push([x, z]); const m = list[spots.length % list.length].clone(); if (on) { p.set(x, 0, z).applyMatrix4(back); p.y = on.userData.heightAt(p.x, p.z); p.applyMatrix4(on.matrix); m.position.set(p.x, p.y - 0.01, p.z); } else m.position.set(x, 0, z); m.rotation.y = (r() - 0.5) * 2 * turn; m.scale.multiplyScalar(size[0] + r() * (size[1] - size[0])); g.add(m);
   }
   return g;
 }

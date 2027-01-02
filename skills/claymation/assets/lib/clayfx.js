@@ -9,17 +9,17 @@ import { sure } from './claypose.js';
 
 const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), odd1 = (k) => { const x = Math.sin(k * 91.7 + 3.1) * 43758.5453; return x - Math.floor(x); };
 const pop = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2);         // grows, a little too far, settles
-const group = (name, length, fn) => { const g = new THREE.Group(); g.name = name; g.visible = false; g.userData.fx = true; g.play = (s, n = length) => { g.visible = s >= 0 && s < n; if (g.visible) fn(s, s / n, g); return g; }; return g; };
+const group = (name, length, fn) => { const g = new THREE.Group(); g.name = name; g.visible = false; g.userData.fx = true; g.play = (s, n = length) => { g.visible = s >= 0 && s < n; if (g.visible) fn(s, s / n, n); return g; }; return g; };
 const lump = (f, b, color, o = {}) => { const m = piece(f, b, color, { floor: null, dents: 0, lumps: 0.3, detail: 70, ...o, material: { prints: 0.15, ...o.material } }); m.userData.fx = true; return m; };
 const copy = (m) => { const c = new THREE.Mesh(m.geometry, m.material); c.castShadow = m.castShadow; c.receiveShadow = true; c.userData.fx = true; return c; };
 
 // Water thrown up: a crown of tongues, drops on their own arcs, and two rings that widen and thin out.
 export function splash({ color = 0xd9eef5, size = 1, length = 1.1, seed = 1, ...odd } = {}) {
   sure('splash', odd);
-  const g = group('splash', length, (s, k) => {
-    const up = Math.sin(Math.PI * clamp(s / 0.5)) ** 0.7; tongues.forEach((m, i) => { const q = up * (0.65 + 0.6 * odd1(seed + i)); m.visible = s < 0.5; m.scale.set(0.75 + 0.5 * k, Math.max(0.05, q), 0.75 + 0.5 * k); const r = (0.16 + 0.3 * clamp(s / 0.5)) * size; m.position.set(Math.cos(m.userData.a) * r, 0, Math.sin(m.userData.a) * r); });
+  const g = group('splash', length, (s, k, n) => {
+    const up = Math.sin(Math.PI * clamp(s / 0.5)) ** 0.7; tongues.forEach((m, i) => { const q = up * (0.65 + 0.6 * odd1(seed + i)); m.visible = s < 0.5; m.scale.set(0.75 + 0.5 * k, Math.max(0.05, q), 0.75 + 0.5 * k).multiplyScalar(size); const r = (0.16 + 0.3 * clamp(s / 0.5)) * size; m.position.set(Math.cos(m.userData.a) * r, 0, Math.sin(m.userData.a) * r); });
     drops.forEach((m, i) => { const v = 2.1 + 1.5 * odd1(seed + i * 3), out = 0.35 + 0.75 * odd1(seed + i * 5), a = (i / drops.length) * TAU + odd1(i), y = v * s - 4.6 * s * s; m.visible = y > -0.02 && s > 0.04; m.position.set(Math.cos(a) * out * s * 1.5, y * 0.75, Math.sin(a) * out * s * 1.5).multiplyScalar(size); m.rotation.set(0, -a, -Math.atan2(out * 1.5, v - 9.2 * s)); });
-    rings.forEach((m, i) => { const q = clamp((s - 0.12 * i) / (length - 0.12)); m.visible = q > 0 && q < 1; m.scale.set((0.35 + 1.5 * q) * size, Math.max(0.02, (1 - q) * 0.8) * size, (0.3 + 1.3 * q) * size); });
+    rings.forEach((m, i) => { const q = clamp((s - 0.12 * i) / (n - 0.12)); m.visible = q > 0 && q < 1; m.scale.set((0.35 + 1.5 * q) * size, Math.max(0.02, (1 - q) * 0.8) * size, (0.3 + 1.3 * q) * size); });
   });
   const mat = { shine: 0.8, wax: 1.4 }, tongue = lump(sd.capsule([0, -0.05, 0], [0.05, 0.3, 0], 0.075, 0.022), [-0.1, -0.14, -0.1, 0.14, 0.36, 0.1], color, { seed, material: mat }), drop = lump(op.blend(0.02, sd.sphere(0, 0, 0, 0.034), sd.capsule([0, 0, 0], [0, 0.065, 0], 0.026, 0.006)), [-0.05, -0.05, -0.05, 0.05, 0.09, 0.05], color, { seed: seed + 1, detail: 110, material: mat });
   const tongues = Array.from({ length: 11 }, (_, i) => { const m = copy(tongue); m.userData.a = (i / 11) * TAU + 0.3 * odd1(seed + i); m.rotation.y = -m.userData.a; g.add(m); return m; }), drops = Array.from({ length: 14 }, (_, i) => { const m = copy(drop); m.scale.setScalar(size * (0.6 + 0.7 * odd1(i + seed))); g.add(m); return m; });
@@ -59,9 +59,9 @@ const SIGNS = {
 export function sign(kind = 'heart', { color = null, size = 1, count = kind === 'star' ? 5 : kind === 'question' || kind === 'exclaim' ? 1 : 3, length = kind === 'star' ? 2 : 1.4, seed = 1, ...odd } = {}) {
   sure('sign', odd); if (!SIGNS[kind]) throw new Error(`sign: there is no "${kind}". There is ${Object.keys(SIGNS).join(', ')}`);
   const [def, f] = SIGNS[kind], one = lump(f(), [-0.17, -0.17, -0.08, 0.17, 0.2, 0.08], color ?? def, { seed, detail: 130, material: { shine: 0.5 } });
-  const g = group(kind, length, (s, k) => marks.forEach((m, i) => {
-    if (kind === 'star') { const a = s * 4.5 + (i / count) * TAU, end = pop(s / 0.2) * clamp((length - s) / 0.2); m.position.set(Math.cos(a) * 0.3 * size, 0.03 * Math.sin(a * 2), Math.sin(a) * 0.3 * size); m.scale.setScalar(Math.max(0.01, size * 0.7 * end)); m.rotation.y = 0.4 * Math.sin(a); return; }
-    if (count === 1) { m.scale.setScalar(Math.max(0.01, size * 1.5 * pop(s / 0.25) * clamp((length - s) / 0.12))); m.rotation.z = 0.12 * Math.sin(Math.floor(s * 12) * 2.2); return; }
+  const g = group(kind, length, (s, k, n) => marks.forEach((m, i) => {
+    if (kind === 'star') { const a = s * 4.5 + (i / count) * TAU, end = pop(s / 0.2) * clamp((n - s) / 0.2); m.position.set(Math.cos(a) * 0.3 * size, 0.03 * Math.sin(a * 2), Math.sin(a) * 0.3 * size); m.scale.setScalar(Math.max(0.01, size * 0.7 * end)); m.rotation.y = 0.4 * Math.sin(a); return; }
+    if (count === 1) { m.scale.setScalar(Math.max(0.01, size * 1.5 * pop(s / 0.25) * clamp((n - s) / 0.12))); m.rotation.z = 0.12 * Math.sin(Math.floor(s * 12) * 2.2); return; }
     const q = clamp((k - (i / count) * 0.5) / 0.5), side = (i % 2 ? 1 : -1) * (0.5 + odd1(seed + i)); m.visible = q > 0 && q < 1; m.scale.setScalar(Math.max(0.01, size * (0.6 + 0.5 * odd1(i + seed)) * pop(q * 4) * clamp((1 - q) * 5))); const y = kind === 'drop' ? 0.25 * q - 0.75 * q * q : 0.5 * q; m.position.set(size * (0.09 * side * (kind === 'drop' ? 3 * q : 1) + 0.05 * Math.sin(q * 6 + i)), y * size, 0.02 * i); m.rotation.z = -0.25 * side;
   }));
   const marks = Array.from({ length: count }, () => { const m = copy(one); g.add(m); return m; }); return g;

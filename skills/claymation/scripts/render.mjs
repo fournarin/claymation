@@ -515,7 +515,7 @@ if (serveMode) {
 const mod = await import(pathToFileURL(scenePath).href);
 const base = { ...DEFAULT_META, ...(mod.meta || {}) };
 const sizeArg = opt('size', null);
-const draft = hasOpt('draft') && !process.argv.includes('--check');
+const draft = hasOpt('draft') && !hasOpt('check');
 let [W, H] = sizeArg ? parseSize(sizeArg) : parseSize(base.size);
 if (!draft && !sizeArg && hasOpt('mp4') && hasOpt('width') && !hasOpt('gif') && !hasOpt('webp')) { const k = Number(opt('width')) / W; if (k > 0) [W, H] = [W, H].map((n) => 2 * Math.round((n * k) / 2)); }
 if (draft) { const k = 360 / Math.min(W, H); if (k < 1) [W, H] = [W, H].map((n) => 2 * Math.round((n * k) / 2)); }
@@ -898,7 +898,7 @@ if (opt('stats', false)) {
 if (want('check')) {
   const { checkStage } = await import('./check.mjs');
   const { findings, boxes } = checkStage({ stage, renderer, gl, fps, seconds, buildSeconds });
-  const shot = Buffer.from(shootRaw(0)), line = Math.max(2, Math.round(W / 480));
+  const shot = Buffer.from(shootCurrentRaw()), line = Math.max(2, Math.round(W / 480));
   for (const [x0, y0, x1, y1] of boxes) {
     const X0 = Math.floor(x0 * W), X1 = Math.ceil(x1 * W), Y0 = Math.floor(y0 * H), Y1 = Math.ceil(y1 * H);
     for (let y = Math.max(0, Y0); y < Math.min(H, Y1); y++) for (let x = Math.max(0, X0); x < Math.min(W, X1); x++) if (x < X0 + line || x >= X1 - line || y < Y0 + line || y >= Y1 - line) { const q = (y * W + x) * 4; shot[q] = 255; shot[q + 1] = 40; shot[q + 2] = 90; }
@@ -1068,7 +1068,7 @@ if (still != null) {
   let soundFile = null;
   if (score) {
     const { soundtrack, wav } = await import('../assets/lib/claysound.js');
-    soundFile = path.join(os.tmpdir(), `clay-sound-${process.pid}.wav`); fs.writeFileSync(soundFile, wav(soundtrack(score, frames / fps)));
+    soundFile = path.join(os.tmpdir(), `clay-sound-${process.pid}.wav`); fs.writeFileSync(soundFile, wav(soundtrack(score, frames / fps, { every: stage.meta.loop ? stage.meta.seconds : 0 })));
     process.on('exit', () => fs.rmSync(soundFile, { force: true }));
   }
   if (wantMp4) startEncoder(`mp4 ${out}.mp4${score ? ', with sound' : ''}`, `${out}.mp4`, [...(soundFile ? ['-i', soundFile, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k'] : []), '-vf', `fps=${mp4Fps}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', '-movflags', '+faststart', `${out}.mp4`]);

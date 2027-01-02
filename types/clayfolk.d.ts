@@ -13,7 +13,7 @@ export interface PersonPose {
   /** A point in the world for the hand, or for the eyes. */
   touchL?: Vec3; touchR?: Vec3; gaze?: Vec3 | null;
   lean?: number; sway?: number; twist?: number; nod?: number; turn?: number; tilt?: number; shrug?: number; lift?: number; squash?: number; toeL?: number; toeR?: number; elbows?: number; seat?: number;
-  mood?: keyof typeof MOODS; mouth?: Mouth; eyes?: EyeShape; lids?: number; brows?: [number, number]; look?: [number, number]; cross?: number; blink?: number; wag?: number; touch?: number;
+  mood?: keyof typeof MOODS; mouth?: Mouth; eyes?: EyeShape; lids?: number; brows?: [number, number]; look?: [number, number]; cross?: number; blink?: boolean; wag?: number; touch?: number;
 }
 export declare const POSES: Record<'stand' | 'akimbo' | 'point' | 'think' | 'shrug' | 'bow' | 'carry' | 'crouch' | 'facepalm', PersonPose> & Record<'wave' | 'cheer' | 'scared' | 'clap' | 'dance' | 'jump' | 'laugh' | 'sneeze' | 'nod' | 'no' | 'sleep', (seconds: number) => PersonPose>;
 /** The pose of somebody who sits `height` above the floor. */
@@ -31,13 +31,14 @@ export interface PersonOptions {
   animal?: 'cat' | 'dog' | 'fox' | 'raccoon' | 'bear' | 'mouse' | 'rabbit' | 'pig' | null; coat?: ColorLike | null; belly?: ColorLike | null; points?: ColorLike | null;
   [key: string]: unknown;
 }
+export interface WalkOptions extends PersonPose { stride?: number; start?: number; end?: number; run?: boolean; bounce?: number; arms?: number }
 export interface Person {
   group: THREE.Group; head: THREE.Group; bones: Record<string, THREE.Group>; height: number; seat: number;
   pose(pose?: PersonPose | string, seconds?: number): any;
   act(t: number, keys: PoseKey<PersonPose | string>[], options?: { loop?: number; with?: PersonPose }): any;
-  walk(distance: number, options?: PersonPose & { run?: boolean }): any;
-  walkAlong(path: ClayPath, distance: number, options?: PersonPose & { run?: boolean }): any;
-  hold(hand: 'L' | 'R', thing: THREE.Object3D, options?: { upright?: boolean; at?: Vec3; turn?: Vec3 }): THREE.Object3D;
+  walk(distance: number, options?: WalkOptions): any;
+  walkAlong(path: ClayPath, distance: number, options?: WalkOptions): any;
+  hold(hand: 'L' | 'R', thing: THREE.Object3D, options?: { /** A number is how far up it the hand holds. */ upright?: boolean | number; at?: Vec3; turn?: Vec3 }): THREE.Object3D;
   carry(thing: THREE.Object3D, at?: Vec3): THREE.Object3D;
   [key: string]: any;
 }

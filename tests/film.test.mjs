@@ -53,12 +53,36 @@ test('shots cut, glide and creep in, and turn the paper with the camera', () => 
   assert.equal(cut(1.95), 0); assert.ok(Math.abs(cam.position.x) < 1e-6);
   assert.equal(cut(2), 1); const far = cam.position.x; assert.ok(far > 1 && Math.abs(set.backdrop.rotation.y - Math.PI / 2) < 1e-6);
   cut(3.9); assert.ok(cam.position.x < far * 0.87); cut(4.5); assert.ok(cam.position.x > 0.05 && cam.position.z > 0.05); cut(5); assert.ok(Math.abs(cam.position.x) < 1e-6);
+  cut(3); const wide = cam.position.x; cut.resize(0.5); assert.ok(cam.position.x > wide && cam.aspect === 0.5, 'the same shot, fitted to a tall screen');
   assert.throws(() => pose.shots(cam, 1, [[0, { zoom: 2 }]]), /zoom/);
+});
+
+test('somebody who sits while acting has the legs of somebody who sits', () => {
+  const at = (go) => { const who = folk.person({ detail: 16 }); go(who); who.group.updateMatrixWorld(true); return ['hips', 'footL', 'footR', 'shinL'].map((n) => who.bones[n].getWorldPosition(new THREE.Vector3())); };
+  for (const seat of [0.1, 0.22, 0.45]) { const a = at((w) => w.pose({ ...folk.sitting(seat), touch: 0 })), b = at((w) => w.act(1, [[0, { ...folk.sitting(seat), touch: 0 }]])); a.forEach((p, i) => assert.ok(p.distanceTo(b[i]) < 1e-6, `seat ${seat}`)); }
+  const who = folk.person({ detail: 16 }); who.pose(); who.walk(0, { start: 0, end: 0 }); who.group.updateMatrixWorld(true); assert.ok(Number.isFinite(who.bones.footL.getWorldPosition(new THREE.Vector3()).x));
+});
+
+test('a walk ends with the feet together, and no foot jumps on the way', () => {
+  for (const down of [0.3, 0.38, 0.58, 0.66]) for (const off of [0, 0.25, 0.5, 0.75]) {
+    const o = { cycle: 0.5, down, off, end: 2 }; let was = pose.gait(0, o).at; for (let d = 0.002; d <= 2.1; d += 0.002) { const { at } = pose.gait(d, o); assert.ok(at >= was - 1e-9 && at - was < 0.02, `down ${down}, off ${off}: ${was} to ${at} at ${d}`); was = at; }
+    assert.ok(Math.abs(was - 2) < 1e-9);
+  }
+  assert.throws(() => pose.path([[1, 1], [1, 1]], { closed: true }), /same place/);
+});
+
+test('an animal nobody moves keeps its head where the scene puts it', () => {
+  const cat = kit.critter({ pose: 'loaf', detail: 16 }); assert.equal(cat.head.parent, cat.group); cat.pose({ wag: 1 }); assert.notEqual(cat.head.parent, cat.group); assert.ok(cat.bones.rump);
+});
+
+test('props stand on a ground that was moved', () => {
+  const lawn = new THREE.Group(); lawn.userData.heightAt = (x) => x; lawn.position.set(1, 2, 0); const [m] = sets.scatter([new THREE.Group()], { count: 1, on: lawn }).children;
+  assert.ok(Math.abs(m.position.y - (m.position.x - 1 + 2 - 0.01)) < 1e-9);
 });
 
 test('an effect shows only while it plays', () => {
   for (const g of [fx.splash(), fx.puff(), fx.sparkle(), ...['heart', 'star', 'question', 'exclaim', 'note', 'z', 'drop'].map((k) => fx.sign(k))]) { g.play(-0.1); assert.equal(g.visible, false); g.play(0.3); assert.equal(g.visible, true); g.play(9); assert.equal(g.visible, false); }
-  assert.throws(() => fx.sign('skull'), /heart/);
+  const long = fx.splash().play(1.5, 3); assert.ok(long.children.some((m) => m.visible)); assert.throws(() => fx.sign('skull'), /heart/);
 });
 
 test('every sound can be heard, does not clip, and the instruments are in tune', () => {
@@ -73,6 +97,7 @@ test('the music stops for a hush, is as long as the film, and a wrong name is re
     const [l, r] = sound.soundtrack({ music, hush: [[2, 3]] }, 5), loud = (a, b) => { let n = 0; for (let i = a * sound.RATE; i < b * sound.RATE; i++) n += l[i] ** 2; return Math.sqrt(n / ((b - a) * sound.RATE)); };
     assert.equal(l.length, 5 * sound.RATE); assert.equal(r.length, l.length); assert.ok(loud(0.5, 2) > 0.02, `${music} plays`); assert.ok(loud(2.6, 2.95) < loud(0.5, 2) * 0.1, `${music} is quiet in the hush`);
   }
+  const [twice] = sound.soundtrack([[0.1, 'thud']], 2, { every: 1 }), peak = (a, b) => twice.subarray(a * sound.RATE, b * sound.RATE).reduce((m, x) => Math.max(m, Math.abs(x)), 0); assert.ok(peak(1.1, 1.4) > 0.5 * peak(0.1, 0.4), 'a sound comes again with its picture');
   assert.throws(() => sound.soundtrack({ music: 'techno' }, 3), /playful/); assert.throws(() => sound.soundtrack([[0, 'kazoo']], 3), /laugh/); assert.throws(() => sound.soundtrack({ tune: 1 }, 3), /tune/);
 });
 
@@ -84,6 +109,9 @@ test('--check finds clay in the air over a lake, and has nothing to fix in the f
   const check = (scene) => run('node', [render, scene, '--check', '--out', path.join(dir, 'c')], { maxBuffer: 1e7 }).then((r) => [0, r.stdout], (e) => [e.code, e.stdout]);
   try {
     const [code, said] = await check(bad); assert.equal(code, 2); assert.match(said, /FIX\s+boat.*hovers/);
+    const game = path.join(dir, 'game.mjs'); fs.writeFileSync(game, `export const meta = { size: [320, 180], fps: 12, seconds: 9, loop: false };
+      export function build({ kit, scene, camera }) { kit.frame(camera, 16 / 9, { target: [0, 0.4, 0], dir: [0, 0.3, 1], width: 3, height: 1.5 }); const b = kit.piece(kit.sd.sphere(0, 0.4, 0, 0.4), [-0.5, 0, -0.5, 0.5, 0.9, 0.5], 0xaa5533); scene.add(b); let next = 0; return { subject: b, update(t, f) { if (f !== next++) throw new Error('frame ' + f + ' came out of turn'); b.position.x = Math.sin(f * 0.2) * 0.4; } }; }`);
+    const [c2, ran] = await check(game); assert.notEqual(c2, 1, ran);      // a game is played once, forwards
     const [fine, film] = await check(path.join(skill, 'assets/scenes/pie.js')); assert.doesNotMatch(film, /^FIX/m); assert.equal(fine, 0);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

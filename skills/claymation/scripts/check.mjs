@@ -25,7 +25,7 @@ function lumps(geo) {
 }
 
 export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0 }) {
-  const { scene, camera, meta, live, set } = stage, out = [], marks = [];
+  const { scene, camera, meta, live, set } = stage, baseLens = meta.lens === false ? null : { focus: 0.45, band: 0.16, blur: 2.5, ...(meta.lens || {}) }, out = [], marks = [];
   const say = (level, what, fix, mark) => { out.push({ level, what, fix }); if (mark) marks.push(mark); };
   const loop = meta.loop !== false, total = Math.max(1, Math.round(seconds * fps)), POSES = Math.min(8, total), at = Array.from({ length: POSES }, (_, i) => Math.floor((i * total) / POSES) / fps);
 
@@ -74,12 +74,42 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
   const v = new THREE.Vector3(), nrm = new THREE.Vector3(), nm = new THREE.Matrix3();
   const meshes = things.flatMap((T, t) => T.meshes.filter(solid).map((m) => ({ m, t })));
   const key = (x, y, z) => (Math.floor(x / CELL) + 2048) * 16777216 + (Math.floor(y / CELL) + 2048) * 4096 + (Math.floor(z / CELL) + 2048);
+  // The film is played once, forwards, as the renderer does: a game or a simulation would come out different a second
+  // time. What is needed again later is kept, and put back by back(i).
+  const kept = [], copies = new Map(), copyOf = (a) => { const c = copies.get(a); if (c && c.version === a.version) return c.data; const data = a.array.slice(); copies.set(a, { version: a.version, data }); return data; };
+  const keep = () => { const all = []; scene.traverse((o) => { const g = o.geometry, a = g?.attributes; all.push([o, o.visible, o.position.clone(), o.quaternion.clone(), o.scale.clone(), o.matrix.clone(), g, ['position', 'normal'].flatMap((k) => a?.[k]?.array && !a[k].isInterleavedBufferAttribute ? [[a[k], copyOf(a[k])]] : [])]); }); kept.push({ all, fov: camera.fov, lens: camera.userData.lens }); };
+  const back = (i) => {
+    const k = kept[i]; if (!k) return;
+    for (const [o, vis, p, q, s, m, g, arrays] of k.all) {
+      o.visible = vis; o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s); o.matrix.copy(m); if (g) o.geometry = g; let moved = false;
+      for (const [a, data] of arrays) if (now.get(a) !== data) { a.array.set(data); a.needsUpdate = true; now.set(a, data); moved = true; }
+      if (moved) { g.computeBoundingSphere(); g.boundingBox = null; }
+    }
+    camera.fov = k.fov; camera.userData.lens = k.lens; camera.updateProjectionMatrix(); scene.updateMatrixWorld(true); camera.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true;
+  }, now = new Map();
   const hasFloor = set.backdrop?.visible !== false, FLOOR = 0.06;
   const loose = new Map(), near = new Map(), centre = things.map(() => []), feet = things.map(() => []), frames = [];
   const contactAt = new Set([0, Math.floor(POSES / 3), Math.floor((2 * POSES) / 3)]);
   let level = null; const lows = [], sheets = new Map();
-  at.forEach((t, i) => {
-    stage.pose(t); scene.updateMatrixWorld(true); camera.updateMatrixWorld(); frames.push({ t, ...look() });
+  const frustum = new THREE.Frustum(); camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const first = { view: camera.matrixWorldInverse.clone(), proj: camera.projectionMatrix.clone() };
+  const onScreen = (box) => { const c = box.getCenter(new THREE.Vector3()).applyMatrix4(first.view).applyMatrix4(first.proj), a = box.getSize(new THREE.Vector3()).length(); return frustum.intersectsBox(box) && Math.abs(c.x) < 1.05 && Math.abs(c.y) < 1.05 && c.z < 1 ? [c.x, c.y, a] : null; };
+  // For the movement: every frame of a short film. Of a long one pairs of neighbours, spread over the whole of it, and
+  // both ends, where the loop closes.
+  const want = new Set(); if (total <= 96) for (let i = 0; i < total; i++) want.add(i); else { for (let i = 0; i < 45; i++) { const f = Math.floor((i * (total - 1)) / 45); want.add(f); want.add(f + 1); } for (const f of [1, 2, total - 3, total - 2, total - 1]) want.add(f); }
+  const places = new Map(), ends = [], mid = Math.floor(POSES / 2), IN = at.map((t) => Math.round(t * fps)), col = new Uint8Array(IW * IH * 4);          // ends: what is in the picture at either end of the loop
+  const probe = things.map((T) => { const ms = T.meshes.filter((m) => solid(m)); const list = []; for (const m of ms) { const n = m.geometry.attributes.position.count, s = Math.max(1, Math.floor(n / (T.root.userData.figure ? 900 : 60))); for (let j = 0; j < n; j += s) list.push([m, j]); } return list.slice(0, 9000); });
+  const where1 = (k) => { const l = probe[k], a = new Float32Array(l.length * 3); for (let i = 0; i < l.length; i++) { const [m, j] = l[i]; v.fromBufferAttribute(m.geometry.attributes.position, j).applyMatrix4(m.matrixWorld); if (!shown(m)) v.set(NaN, NaN, NaN); a[i * 3] = v.x; a[i * 3 + 1] = v.y; a[i * 3 + 2] = v.z; } return a; };
+  for (const f of [...new Set([...want, ...IN])].sort((a, b) => a - b)) {
+    if (f) stage.pose(f / fps); scene.updateMatrixWorld(true); camera.updateMatrixWorld();
+    if (want.has(f)) places.set(f, things.map((_, k) => where1(k)));
+    if (f === 0 || f === total - 1) ends.push(things.map((T) => { const b = new THREE.Box3(); for (const m of T.meshes) if (shown(m)) b.union(new THREE.Box3().setFromObject(m)); return !b.isEmpty() && onScreen(b) && b.getSize(new THREE.Vector3()).length() > 0.12; }));
+    const i = IN.indexOf(f); if (i < 0) continue;
+    measure(at[i], i); keep();
+    if (i === mid) { const rt2 = new THREE.WebGLRenderTarget(IW, IH); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(rt2); renderer.clear(); renderer.render(scene, camera); renderer.readRenderTargetPixels(rt2, 0, 0, IW, IH, col); renderer.setRenderTarget(null); rt2.dispose(); }
+  }
+  back(0);
+  function measure(t, i) {
+    frames.push({ t, lens: baseLens && { ...baseLens, ...camera.userData.lens }, ...look() });
     things.forEach((T, k) => { const b = new THREE.Box3(); let any = false; for (const m of T.meshes) if (shown(m)) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); b.expandByPoint(v.copy(g.boundingSphere.center).applyMatrix4(m.matrixWorld)); any = true; } centre[k][i] = any ? b.getCenter(new THREE.Vector3()) : null; });
     if (!contactAt.has(i)) return;
     // Every lump of clay goes into small cells; lumps in the same cell or the next touch each other.
@@ -112,9 +142,7 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
     lump.forEach((o, l) => { const id = `${o.m.uuid}:${o.q}`; const e = near.get(id) ?? near.set(id, { o, air: 0, seen: 0 }).get(id); e.seen++; e.o = o; if (!held.has(top(l))) e.air++; });
     if (i === 0) level = lump;
     lows.push(things.map((_, k) => lump.reduce((best, o) => o.thing === k && (!best || o.low < best.low) ? { low: o.low, lx: o.lx, lz: o.lz } : best, null)));
-  });
-  const frustum = new THREE.Frustum(); stage.pose(at[0]); scene.updateMatrixWorld(true); camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  const onScreen = (box) => { const c = box.getCenter(new THREE.Vector3()).project(camera), a = box.getSize(new THREE.Vector3()).length(); return frustum.intersectsBox(box) && Math.abs(c.x) < 1.05 && Math.abs(c.y) < 1.05 && c.z < 1 ? [c.x, c.y, a] : null; };
+  }
   for (const e of near.values()) { if (!e.air || e.air < e.seen) continue; const T = loose.get(e.o.thing) ?? loose.set(e.o.thing, { box: new THREE.Box3(), lumps: 0, all: 0 }).get(e.o.thing); if (!onScreen(e.o.box) || (e.o.c && e.o.nv < e.o.ns.dot(e.o.vs) / e.o.c)) continue; T.lumps++;       // one that faces inwards is a hollow nobody sees
     T.box.union(e.o.box); }
   for (const e of near.values()) { const T = loose.get(e.o.thing); if (T) T.all++; }
@@ -132,38 +160,36 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
   const ground = things.map((_, k) => k).filter((k) => { const s = new THREE.Box3().setFromObject(things[k].root).getSize(new THREE.Vector3()); return s.y < 0.35 * Math.max(s.x, s.z) && Math.min(s.x, s.z) > 2.4 && !things[k].meshes.some((m) => m.userData.eye); });      // a lawn, a table, a pond: not the subject
   // A boat a little above its lake, a crate a little above its lawn: too near to hang on purpose.
   {
-    stage.pose(at[0]); scene.updateMatrixWorld(true);
     for (const k of ground) { const grid = new Map(); for (const m of things[k].meshes) { if (!solid(m) || !shown(m)) continue; const p = m.geometry.attributes.position; for (let j = 0; j < p.count; j++) { v.fromBufferAttribute(p, j).applyMatrix4(m.matrixWorld); const q = `${Math.round(v.x / 0.15)},${Math.round(v.z / 0.15)}`; if (!(grid.get(q) >= v.y)) grid.set(q, v.y); } } sheets.set(k, grid); }
-    const boxes = things.map((T) => new THREE.Box3().setFromObject(T.root)), under = (k, l) => { let y = hasFloor ? 0 : -Infinity; for (const [g, grid] of sheets) if (g !== k) y = Math.max(y, grid.get(`${Math.round(l.lx / 0.15)},${Math.round(l.lz / 0.15)}`) ?? -Infinity); return y; };
+    const boxes = things.map((T) => new THREE.Box3().setFromObject(T.root)), solids = things.map((T) => { const b = new THREE.Box3(), o = new THREE.Box3(); for (const m of T.meshes) if (shown(m)) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); b.union(o.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld)); } return b; }), under = (k, l) => { let y = hasFloor ? 0 : -Infinity; for (const [g, grid] of sheets) if (g !== k) y = Math.max(y, grid.get(`${Math.round(l.lx / 0.15)},${Math.round(l.lz / 0.15)}`) ?? -Infinity); return y; };
     things.forEach((T, k) => {
       if (ground.includes(k) || ['cloud', 'sun', 'moon'].includes(T.root.name)) return; const size = boxes[k].getSize(new THREE.Vector3()).length(); if (size < 0.3) return;
       const gaps = lows.map((L) => L[k] && L[k].low - under(k, L[k])); if (gaps.some((g) => g == null || !(g > 0.025 && g < 0.3))) return;
-      const l = lows[0][k], carried = things.some((_, j) => j !== k && !ground.includes(j) && boxes[j].min.y < l.low && boxes[j].max.y > l.low - 0.03 && l.lx > boxes[j].min.x && l.lx < boxes[j].max.x && l.lz > boxes[j].min.z && l.lz < boxes[j].max.z);
+      const l = lows[0][k], carried = things.some((_, j) => j !== k && !ground.includes(j) && solids[j].min.y < l.low && solids[j].max.y > l.low - 0.03 && l.lx > solids[j].min.x && l.lx < solids[j].max.x && l.lz > solids[j].min.z && l.lz < solids[j].max.z);
       if (!carried) say('FIX', `${T.name} hovers ${f2(Math.min(...gaps))} above what is under it, near ${where(boxes[k].getCenter(new THREE.Vector3()))}`, 'lower it until it presses in; a boat sits with its hull a third under the water', { box: boxes[k], i: 0 });
     });
   }
 
   // ---- the subject -----------------------------------------------------------------------------------------------
   const area = things.map((_, k) => frames.map((f) => { let n = 0; for (const q of f.map) if (q === k + 1) n++; return n / f.map.length; })), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-  const asked = [live.subject].flat().filter(Boolean).map((o) => things.findIndex((T) => T.root === (o.group ?? o) || T.meshes.some((m) => { for (let p = m; p; p = p.parent) if (p === (o.group ?? o)) return true; return false; }))).filter((k) => k >= 0);
+  const want1 = [live.subject].flat().filter(Boolean).map((o) => o.group ?? o), asked = things.map((_, k) => k).filter((k) => want1.some((o) => things[k].root === o || things[k].meshes.some((m) => { for (let p = m; p; p = p.parent) if (p === o) return true; return false; })));
   const eyed = things.map((T, k) => k).filter((k) => things[k].meshes.some((m) => m.userData.eye) && mean(area[k]) > 0.002);
   const travel = (k) => { const c = centre[k].filter(Boolean).map((p) => p.clone().project(camera)); return c.length ? Math.max(...c.map((p) => Math.hypot(p.x - c[0].x, p.y - c[0].y))) : 0; };
   const big = things.map((_, k) => k).filter((k) => mean(area[k]) > 0.004 && mean(area[k]) < 0.6 && !ground.includes(k)).sort((a, b) => mean(area[b]) * (1 + 3 * Math.min(1, travel(b))) - mean(area[a]) * (1 + 3 * Math.min(1, travel(a))));
   const subject = asked.length ? asked : eyed.length ? eyed.sort((a, b) => mean(area[b]) - mean(area[a])).filter((k, i, a) => mean(area[k]) > 0.4 * mean(area[a[0]])) : big.slice(0, 1);
-  const lens = meta.lens === false ? null : { focus: 0.45, band: 0.16, ...(meta.lens || {}) };
   if (subject.length) {
     const who = subject.map((k) => things[k].name).join(' and '), rows = frames.map((f) => {
       let x0 = IW, x1 = -1, y0 = IH, y1 = -1, eyes = 0, ex = 0, ey = 0;
       for (let y = 0, q = 0; y < IH; y++) for (let x = 0; x < IW; x++, q++) if (subject.includes(f.map[q] - 1)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (f.eyes[q]) { eyes++; ex += x; ey += y; } }
-      return x1 < 0 ? null : { x0: x0 / IW, x1: (x1 + 1) / IW, y0: y0 / IH, y1: (y1 + 1) / IH, eyes, ey: eyes ? ey / eyes / IH : null, ex: eyes ? ex / eyes / IW : null, t: f.t };
+      return x1 < 0 ? null : { x0: x0 / IW, x1: (x1 + 1) / IW, y0: y0 / IH, y1: (y1 + 1) / IH, eyes, ey: eyes ? ey / eyes / IH : null, ex: eyes ? ex / eyes / IW : null, t: f.t, lens: f.lens };
     }), on = rows.filter(Boolean);
     if (!on.length) say('FIX', `the subject (${who}) is never in the frame`, 'check kit.frame: target is the middle of what must be seen');
     else {
       const size = Math.max(...on.map((r) => Math.max(r.y1 - r.y0, (r.x1 - r.x0) * 0.8)));
       say('INFO', `subject: ${who}, ${pct(size)} of the frame at its largest${asked.length ? '' : ' (return { subject } from build() if that is wrong)'}`);
-      if (size < 0.34) say('FIX', `the subject is small: it fills ${pct(size)} of the frame at most`, 'make width and height in kit.frame smaller, about ' + `${Math.round(100 * size / 0.55)}% of what they are`, { rows, i: 0 });
-      const cut = on.filter((r) => r.y0 <= 0.004 || (r.y1 >= 0.998 && r.y0 > 0.02)); if (cut.length > POSES * 0.4 && size < 0.98) say('LOOK', `the ${cut[0].y0 <= 0.004 ? 'top' : 'bottom'} edge cuts the subject in ${cut.length} of ${POSES} poses (t ${cut.slice(0, 3).map((r) => f2(r.t)).join(', ')})`, 'raise height in kit.frame a little, or move its target');
-      if (lens) { const off = on.filter((r) => { const y = 1 - (r.ey ?? r.y0 + (r.y1 - r.y0) * 0.4); return Math.abs(y - lens.focus) > lens.band + 0.08; }); if (off.length > POSES / 3) { const ys = off.map((r) => 1 - (r.ey ?? r.y0 + (r.y1 - r.y0) * 0.4)); say('FIX', `the ${off[0].ey != null ? 'eyes are' : 'subject is'} out of focus in ${off.length} of ${POSES} poses: at height ${f2(Math.min(...ys))} to ${f2(Math.max(...ys))}, and the sharp band is ${f2(lens.focus - lens.band)} to ${f2(lens.focus + lens.band)}`, `lens: { focus: ${f2((Math.min(...ys) + Math.max(...ys)) / 2)}, band: ${f2(Math.max(0.2, (Math.max(...ys) - Math.min(...ys)) / 2 + 0.12))} }`); } }
+      if (size < 0.34) say('FIX', `the subject is small: it fills ${pct(size)} of the frame at most`, 'make width and height in kit.frame smaller, about ' + `${Math.round(100 * size / 0.55)}% of what they are`, rows[0] && { rect: [rows[0].x0, rows[0].y0, rows[0].x1, rows[0].y1] });
+      const edgeOf = (r) => r.y0 <= 0.004 ? 'top' : r.y1 >= 0.998 && r.y0 > 0.02 ? 'bottom' : r.x0 <= 0.004 && r.x1 < 0.98 ? 'left' : r.x1 >= 0.996 && r.x0 > 0.02 ? 'right' : null, cut = on.filter(edgeOf); if (cut.length > POSES * 0.4 && size < 0.98) say('LOOK', `the ${edgeOf(cut[0])} edge cuts the subject in ${cut.length} of ${POSES} poses (t ${cut.slice(0, 3).map((r) => f2(r.t)).join(', ')})`, 'widen the window in kit.frame a little, or move its target');
+      { const off = on.filter(({ lens, ...r }) => { if (!lens || !(lens.blur > 0)) return false; const y = 1 - (r.ey ?? r.y0 + (r.y1 - r.y0) * 0.4); return Math.abs(y - lens.focus) > lens.band + 0.08; }); if (off.length > POSES / 3) { const lens = off[0].lens, ys = off.map((r) => 1 - (r.ey ?? r.y0 + (r.y1 - r.y0) * 0.4)); say('FIX', `the ${off[0].ey != null ? 'eyes are' : 'subject is'} out of focus in ${off.length} of ${POSES} poses: at height ${f2(Math.min(...ys))} to ${f2(Math.max(...ys))}, and the sharp band is ${f2(lens.focus - lens.band)} to ${f2(lens.focus + lens.band)}`, `lens: { focus: ${f2((Math.min(...ys) + Math.max(...ys)) / 2)}, band: ${f2(Math.max(0.2, (Math.max(...ys) - Math.min(...ys)) / 2 + 0.12))} }`); } }
       // What the apps lay over a 9:16 film: tabs on top, buttons on the right, name and caption below.
       if (camera.aspect < 0.6) {
         const covered = on.map((r) => { const x = r.ex ?? (r.x0 + r.x1) / 2, y = r.ey ?? r.y0 + (r.y1 - r.y0) * 0.4; return y < 0.15 ? 'the tabs at the top' : y > 0.65 ? 'the caption at the bottom' : x > (y > 0.44 ? 0.78 : 0.86) ? 'the buttons on the right' : x < 0.06 ? 'the left edge' : null; }), hid = covered.filter(Boolean);
@@ -185,31 +211,24 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
   else for (const [n, s] of sides) if (s > 0.97 && whole > 0.5) say('LOOK', `the ${n} side of the frame is empty`, 'put part of the set there, or turn the action that way');
 
   // ---- movement, frame by frame ----------------------------------------------------------------------------------
-  const probe = things.map((T) => { const ms = T.meshes.filter((m) => solid(m)); const list = []; for (const m of ms) { const n = m.geometry.attributes.position.count, s = Math.max(1, Math.floor(n / (T.root.userData.figure ? 900 : 60))); for (let j = 0; j < n; j += s) list.push([m, j]); } return list.slice(0, 9000); });
-  const where1 = (k) => { const l = probe[k], a = new Float32Array(l.length * 3); for (let i = 0; i < l.length; i++) { const [m, j] = l[i]; v.fromBufferAttribute(m.geometry.attributes.position, j).applyMatrix4(m.matrixWorld); if (!shown(m)) v.set(NaN, NaN, NaN); a[i * 3] = v.x; a[i * 3 + 1] = v.y; a[i * 3 + 2] = v.z; } return a; };
-  const all = Math.min(total, 96), step = things.map(() => []), slid = things.map(() => ({ n: 0, worst: 0, t: 0, down: 0 }));
-  let before = null; const ends = [];          // what is in the picture at either end of the loop
-  for (let i = 0; i <= (loop ? all : all - 1); i++) {
-    const last = i === all && loop && all === total; if (i === all && !last) break;
-    stage.pose(last ? 0 : i / fps); scene.updateMatrixWorld(true);
-    const now = things.map((_, k) => where1(k)); if (before) {
-      const d = things.map((_, k) => { const a = before[k], b = now[k]; let s = 0, n = 0, gx = 0, gz = 0, g = 0; for (let j = 0; j < a.length; j += 3) { const dx = b[j] - a[j], dy = b[j + 1] - a[j + 1], dz = b[j + 2] - a[j + 2]; if (Number.isNaN(dx + dy)) continue; s += Math.hypot(dx, dy, dz); n++; if (a[j + 1] < 0.03 && b[j + 1] < 0.03 && Math.abs(dy) < 0.006) { gx += dx; gz += dz; g++; } } return { move: n ? s / n : 0, g, gx: g ? gx / g : 0, gz: g ? gz / g : 0, gone: !n }; });
-      // A set that rolls by under a walker on the spot carries the planted feet along with it.
-      const belts = d.filter((e, k) => !things[k].root.userData.figure && e.move > 0.01).map((e) => [e.gx, e.gz]);
-      d.forEach((e, k) => { step[k].push(e.gone ? null : e.move); if (!things[k].root.userData.figure || last || e.g < 3) return; const s = slid[k], own = Math.hypot(e.gx, e.gz), rel = Math.min(own, ...belts.map(([x, z]) => Math.hypot(e.gx - x, e.gz - z))); s.down++; if (rel > 0.012) { s.n++; if (rel > s.worst) { s.worst = rel; s.t = i / fps; } } });
-    }
-    if (i === 0 || i === all - 1) { const s = []; things.forEach((T, k) => { const b = new THREE.Box3(); for (const m of T.meshes) if (shown(m)) b.union(new THREE.Box3().setFromObject(m)); s.push(!b.isEmpty() && onScreen(b) && b.getSize(new THREE.Vector3()).length() > 0.12); }); ends.push(s); }
-    before = now;
+  const step = things.map(() => []), slid = things.map(() => ({ n: 0, worst: 0, t: 0, down: 0 })), run = [...places.keys()].sort((a, b) => a - b); if (loop) run.push(total);
+  for (let q = 1; q < run.length; q++) {
+    const i = run[q], last = i === total; if (i !== run[q - 1] + 1) continue;
+    const before = places.get(i - 1), after = places.get(last ? 0 : i);
+    const d = things.map((_, k) => { const a = before[k], b = after[k]; let s = 0, n = 0, gx = 0, gz = 0, g = 0; for (let j = 0; j < a.length; j += 3) { const dx = b[j] - a[j], dy = b[j + 1] - a[j + 1], dz = b[j + 2] - a[j + 2]; if (Number.isNaN(dx + dy)) continue; s += Math.hypot(dx, dy, dz); n++; if (a[j + 1] < 0.03 && b[j + 1] < 0.03 && Math.abs(dy) < 0.006) { gx += dx; gz += dz; g++; } } return { move: n ? s / n : 0, g, gx: g ? gx / g : 0, gz: g ? gz / g : 0, gone: !n }; });
+    // A set that rolls by under a walker on the spot carries the planted feet along with it.
+    const belts = d.filter((e, k) => !things[k].root.userData.figure && e.move > 0.01).map((e) => [e.gx, e.gz]);
+    d.forEach((e, k) => { step[k].push(e.gone ? null : e.move); if (!things[k].root.userData.figure || last || e.g < 3) return; const s = slid[k], own = Math.hypot(e.gx, e.gz), rel = Math.min(own, ...belts.map(([x, z]) => Math.hypot(e.gx - x, e.gz - z))); s.down++; if (rel > 0.012) { s.n++; if (rel > s.worst) { s.worst = rel; s.t = i / fps; } } });
   }
   slid.forEach((s, k) => { if (s.n >= 3 && s.n > s.down * 0.2) say('FIX', `${things[k].name}: the feet slide on the floor in ${s.n} frames, by up to ${f2(s.worst)} a frame (t ${f2(s.t)})`, 'drive the walk by distance: walkAlong(kit.path(...), d), or move the group by the same d that goes into walk(d)'); });
   const edge = frames.reduce((a, b) => (b.past > a.past ? b : a));
   if (hasFloor && edge.past > 0.002) say('FIX', `the picture runs past the end of the backdrop: ${Math.max(1, Math.round(edge.past * 100))}% of it is empty at t ${f2(edge.t)}`, 'a larger set: { size }, or a tighter or higher camera');
-  if (loop && all === total) { let worst = null; step.forEach((s, k) => { const wrap = s[s.length - 1], inner = s.slice(0, -1).filter((x) => x != null); if (wrap == null || !inner.length || !ends[0]?.[k] || !ends[1]?.[k]) return; const top2 = Math.max(...inner); if (wrap > 0.03 && wrap > top2 * 1.7 && (!worst || wrap > worst.wrap)) worst = { wrap, top2, k }; }); if (worst) say('FIX', `the loop jumps: ${things[worst.k].name} moves ${f2(worst.wrap)} from the last frame to the first, and ${f2(worst.top2)} at most between any others`, 'every cycle must fit a whole number of times into meta.seconds; hide a prop that returns to its start while it is out of sight; a story that is not a loop takes meta.loop: false'); }
+  if (loop) { let worst = null; step.forEach((s, k) => { const wrap = s[s.length - 1], inner = s.slice(0, -1).filter((x) => x != null); if (wrap == null || !inner.length || !ends[0]?.[k] || !ends[1]?.[k]) return; const top2 = Math.max(...inner); if (wrap > 0.03 && wrap > top2 * 1.7 && (!worst || wrap > worst.wrap)) worst = { wrap, top2, k }; }); if (worst) say('FIX', `the loop jumps: ${things[worst.k].name} moves ${f2(worst.wrap)} from the last frame to the first, and ${f2(worst.top2)} at most between any others`, 'every cycle must fit a whole number of times into meta.seconds; hide a prop that returns to its start while it is out of sight; a story that is not a loop takes meta.loop: false'); }
 
   // ---- things that pass through each other -----------------------------------------------------------------------
   const moving = things.map((_, k) => k).filter((k) => step[k].some((s) => s > 0.015) && mean(area[k]) > 0.0008 && !ground.includes(k)).slice(0, 10), hits = new Map();
-  if (moving.length) for (const t of at) {
-    stage.pose(t); scene.updateMatrixWorld(true);
+  if (moving.length) for (const [i, t] of at.entries()) {
+    back(i);
     const boxes = things.map((T) => new THREE.Box3().setFromObject(T.root));
     for (const a of moving) for (let b = 0; b < things.length; b++) {
       if (a === b || ground.includes(b) || (moving.includes(b) && b < a) || !boxes[a].intersectsBox(boxes[b])) continue;
@@ -224,7 +243,6 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
 
   // ---- light and colour, and the budget --------------------------------------------------------------------------
   if (subject.length) {
-    const rt2 = new THREE.WebGLRenderTarget(IW, IH), col = new Uint8Array(IW * IH * 4), mid = Math.floor(POSES / 2); stage.pose(at[mid]); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(rt2); renderer.clear(); renderer.render(scene, camera); renderer.readRenderTargetPixels(rt2, 0, 0, IW, IH, col); renderer.setRenderTarget(null); rt2.dispose();
     const map = frames[mid].map, sum = [[0, 0, 0, 0], [0, 0, 0, 0]], mine = [], tone = (c) => { const e = c / 255 * (renderer.toneMappingExposure ?? 1); return Math.sqrt(Math.min(1, e / (1 + e * 0.35))); };
     const isS = (x, y) => x >= 0 && y >= 0 && x < IW && y < IH && subject.includes(map[y * IW + x] - 1); let bright = 0;
     for (let y = 0; y < IH; y++) for (let x = 0; x < IW; x++) { const q = ((IH - 1 - y) * IW + x) * 4, c = [tone(col[q]), tone(col[q + 1]), tone(col[q + 2])]; bright += 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; const s = isS(x, y); let edge = false; if (!s) for (const d of [3, 7]) edge ||= isS(x + d, y) || isS(x - d, y) || isS(x, y + d) || isS(x, y - d); if (s || edge) { const o = sum[s ? 0 : 1]; o[0] += c[0]; o[1] += c[1]; o[2] += c[2]; o[3]++; if (s) mine.push(c); } }
@@ -238,7 +256,8 @@ export function checkStage({ stage, renderer, gl, fps, seconds, buildSeconds = 0
   if (buildSeconds > 8 || tris > 2.5e6) say('LOOK', 'heavy for a phone or a web page', 'run --stats: it names the pieces that cost most');
 
   rt.dispose(); for (const m of flat.values()) m.dispose();
+  back(0);
   // Where to look, as boxes on the picture (parts of its width and height).
-  const boxes = marks.flatMap((k) => { if (!k.box) return []; let x0 = 1, x1 = -1, y0 = 1, y1 = -1; stage.pose(at[0]); camera.updateMatrixWorld(); for (let q = 0; q < 8; q++) { v.set(q & 1 ? k.box.max.x : k.box.min.x, q & 2 ? k.box.max.y : k.box.min.y, q & 4 ? k.box.max.z : k.box.min.z).project(camera); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); } return [[(x0 + 1) / 2, (1 - y1) / 2, (x1 + 1) / 2, (1 - y0) / 2].map((c) => Math.min(0.995, Math.max(0.002, c)))]; });
+  const boxes = marks.flatMap((k) => { if (k.rect) return [k.rect]; if (!k.box) return []; let x0 = 1, x1 = -1, y0 = 1, y1 = -1; for (let q = 0; q < 8; q++) { v.set(q & 1 ? k.box.max.x : k.box.min.x, q & 2 ? k.box.max.y : k.box.min.y, q & 4 ? k.box.max.z : k.box.min.z).project(camera); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); } return [[(x0 + 1) / 2, (1 - y1) / 2, (x1 + 1) / 2, (1 - y0) / 2].map((c) => Math.min(0.995, Math.max(0.002, c)))]; });
   return { findings: out, boxes };
 }

@@ -16,7 +16,7 @@ export declare const SOUNDS: Record<SoundName, (seconds: number | null, random: 
 export declare const AMBIENT: Record<AmbientName, (seconds: number, random: () => number) => Float32Array>;
 export declare const MUSIC: Record<MusicName, Record<string, any>>;
 export declare const INSTRUMENTS: Record<string, (note: number, seconds: number, random: () => number) => Float32Array>;
-/** The left and right side of a whole film, at RATE. */
-export declare function soundtrack(sound: Sound | NonNullable<Sound['at']>, seconds: number): [Float32Array, Float32Array];
+/** The left and right side of a whole film, at RATE. `every`: the picture starts again after so many seconds, and its sounds with it. */
+export declare function soundtrack(sound: Sound | NonNullable<Sound['at']>, seconds: number, options?: { every?: number }): [Float32Array, Float32Array];
 /** A 16-bit WAV file. */
 export declare function wav(sides: [Float32Array, Float32Array]): Uint8Array;

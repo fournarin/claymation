@@ -44,6 +44,7 @@ export function build({ THREE, kit, scene, camera, aspect, set }) {
   const steps = []; for (let d = 0.12; d < IN; d += 0.3) steps.push([d, 'step', { gain: 0.3, pitch: 1.5, pan: -0.5 }]);
 
   return {
+    resize: cut.resize,
     subject: [thief.group, nan.group],
     sound: {
       music: 'sneaky', ambient: 'birds', hush: [[3.7, 6.2]],                    // the music stops when he is caught, and comes back with the laugh

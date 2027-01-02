@@ -118,9 +118,10 @@ export declare function critter(options?: {
 }): {
   group: THREE.Group; head: THREE.Group; body: THREE.Mesh;
   /** Moves a critter made with `pose: 'stand'`. Lengths are its own, before its group is scaled. */
-  pose?(options?: { y?: number; pitch?: number; bend?: number; turn?: number; neck?: number; wag?: number; tail?: number; blink?: number; feet?: Record<string, Vec3>; [key: string]: unknown }): any;
-  walk?(distance: number, options?: { gait?: 'walk' | 'trot' | 'run'; wag?: number; [key: string]: unknown }): any;
-  walkAlong?(path: any, distance: number, options?: { gait?: 'walk' | 'trot' | 'run'; wag?: number; [key: string]: unknown }): any;
+  bones: Record<string, THREE.Group>;
+  pose(options?: { y?: number; pitch?: number; bend?: number; turn?: number; neck?: number; wag?: number; tail?: number; blink?: boolean; feet?: Record<string, Vec3>; [key: string]: unknown }): any;
+  walk(distance: number, options?: { gait?: 'walk' | 'trot' | 'run'; wag?: number; [key: string]: unknown }): any;
+  walkAlong(path: any, distance: number, options?: { gait?: 'walk' | 'trot' | 'run'; wag?: number; [key: string]: unknown }): any;
 };
 /** Share (0..1) of back's on-screen box that front's box covers. Keep it under about 0.3 where characters are level. */
 export declare function overlap(camera: THREE.PerspectiveCamera, front: THREE.Object3D, back: THREE.Object3D): number;

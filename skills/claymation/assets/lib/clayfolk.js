@@ -326,20 +326,23 @@ export function person({ build = null, legs = null, skin = 0xe8b08a, hair = 'sho
   const restDir = new THREE.Vector3(slope[0], slope[1], 0).normalize(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), pos = new THREE.Vector3(), scl = new THREE.Vector3();
   let now = STAND; const held = new Map(), qq = new THREE.Quaternion();
   const toFigure = (p) => { group.updateWorldMatrix(true, false); r.root.updateMatrix(); mtx.multiplyMatrices(group.matrixWorld, r.root.matrix).invert(); return new THREE.Vector3(...p).applyMatrix4(mtx).toArray(); };
-  function pose(want, s = 0) {
+  // Somebody who sits: how far the hips come down, and where the feet go unless the pose says so itself.
+  function sit(p) {
+    if (p.seat == null) return p;
+    const { seat, ...P } = p, rise = seat + 0.075 - ankle, shin = leg * 0.5, low = rise < shin + 0.03, h = p.hips ?? STAND.hips;        // a low seat: legs out along the floor; a high one: feet hang
+    P.hips = [h[0], h[1] + seat + 0.075 - hipY, h[2]];
+    const fy = Math.max(0, rise - shin), fz = low ? Math.min(leg * 0.97, Math.sqrt(Math.max(0.01, (leg * 0.985) ** 2 - Math.max(0, rise) ** 2))) : leg * 0.5 + 0.02;
+    for (const n of ['L', 'R']) if (!p['foot' + n]) { P['foot' + n] = [0.085, fy, fz]; if (low && !p['toe' + n]) P['toe' + n] = -0.9; }
+    return P;
+  }
+  function pose(want = {}, s = 0) {
     if (typeof want === 'string') { if (!(want in POSES)) throw new Error(`person: no pose called "${want}". There is ${Object.keys(POSES).join(', ')}`); want = POSES[want]; }
     if (typeof want === 'function') want = want(s);
-    const P = now = { ...STAND, ...want }, by = P.touch ?? 1;
+    const P = now = { ...STAND, ...sit(want) }, by = P.touch ?? 1;
     if (by) {                                             // never quite where it was meant to be: see touch() in claypose.js
       const u = touch(want, 8).map((x) => x * by);
       P.nod += 0.014 * u[0]; P.turn += 0.016 * u[1]; P.tilt += 0.016 * u[2]; P.sway += 0.006 * u[3]; P.lean += 0.006 * u[4];
       if (!P.touchL) P.handL = P.handL.map((x, i) => x + 0.005 * u[(5 + i) % 8]); if (!P.touchR) P.handR = P.handR.map((x, i) => x + 0.005 * u[(6 + i) % 8]);
-    }
-    if (P.seat != null) {
-      const drop = P.seat + 0.075 - hipY, shin = leg * 0.5, low2 = P.seat + 0.075 < shin + ankle + 0.03;        // a low seat: legs out along the floor; a high one: feet hang
-      P.hips = [P.hips[0], P.hips[1] + drop, P.hips[2]];
-      const fy = Math.max(0, P.seat + 0.075 - ankle - shin), fz = low2 ? Math.min(leg * 0.97, Math.sqrt(Math.max(0.01, (leg * 0.985) ** 2 - Math.max(0, P.seat + 0.075 - ankle) ** 2))) : leg * 0.5 + 0.02;
-      for (const n of ['L', 'R']) if (!want['foot' + n]) { P['foot' + n] = [0.085, fy, fz]; if (low2 && !want['toe' + n]) P['toe' + n] = -0.9; }
     }
     r.reset();
     const b = r.bones, sh = P.shrug * 0.028;
@@ -394,7 +397,7 @@ export function person({ build = null, legs = null, skin = 0xe8b08a, hair = 'sho
   // where they are put down. end is the length of the walk, where it comes to a stand with its feet together.
   function walk(d, { stride = 0.3, end = Infinity, start = 0, run = false, bounce = 1, arms = 1, ...extra } = {}, place = null) {
     const k = 1 / group.scale.y, D = d * k, L = end * k, S0 = start * k, reach = leg / 0.34, want = (run ? stride * 1.7 : stride) * 2 * reach, going = L - S0;
-    const cycle = Number.isFinite(going) ? going / Math.max(1, Math.round(going / want)) : want, down = run ? 0.38 : 0.58;      // a whole number of steps, so it ends standing
+    const cycle = Number.isFinite(going) && going > 0 ? going / Math.max(1, Math.round(going / want)) : want, down = run ? 0.38 : 0.58;      // a whole number of steps, so it ends standing
     const still = D <= S0 || D >= L ? 0 : Math.min(1, (D - S0) / (cycle * 0.35), (L - D) / (cycle * 0.35)), ph = ((D - S0) / cycle) * TAU;
     const P = { ...extra }, foot = {};
     for (const [n, side] of LR) {
@@ -424,8 +427,8 @@ export function person({ build = null, legs = null, skin = 0xe8b08a, hair = 'sho
     group, head, bones: r.bones, height: neckY + 0.38 * headSize, seat: knee, pose, walk, walkAlong,
     // Act through a list of poses; see act() in claypose.js. Names of poses may stand in for the poses themselves.
     act(t, keys, opts = {}) {
-      const named = keys.map(([at, p, o]) => { if (typeof p === 'string') { if (!(p in POSES)) throw new Error(`person: no pose called "${p}". There is ${Object.keys(POSES).join(', ')}`); p = POSES[p]; } return [at, p, o]; });
-      const extra = opts.with ?? {}; return pose({ ...acting(t, named, { ...opts, base: STAND }), ...extra });
+      const named = keys.map(([at, p, o]) => { if (typeof p === 'string') { if (!(p in POSES)) throw new Error(`person: no pose called "${p}". There is ${Object.keys(POSES).join(', ')}`); p = POSES[p]; } const q = p; return [at, typeof q === 'function' ? (s) => sit(q(s)) : sit(q), o]; });      // seated feet first: after the blend nobody knows who sat
+      const extra = opts.with ?? {}, P = acting(t, named, { ...opts, base: STAND }); return pose({ ...P, ...sit(extra.seat == null ? extra : { hips: P.hips, ...extra }) });
     },
     // upright keeps a cup level however the hand turns (a kit.mug() knows); a number is how far up it the hand holds.
     // Put a thing in a hand: it stands in the fist with its own y axis along the thumb's side.

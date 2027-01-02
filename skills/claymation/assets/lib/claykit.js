@@ -2034,7 +2034,7 @@ export function critter({ pose = 'stand', ears = 'cat', muzzle = 0.3, tail = 'th
   const group = new THREE.Group(); group.name = 'critter'; group.userData.figure = true; group.add(body, head);
   const seeing = head.children.filter((m) => m !== nose && m.geometry?.type === 'SphereGeometry');
   const bodyMat = () => clay(0xffffff, { offset: seed * 1.37, scale: 6, prints: 0.7, ...material, vertexColors: true, rest: true });
-  return { group, head, body, ...moving({ group, head, body, headAt, tailT, frame, plump: p, seeing, bodyMat }) };
+  return Object.assign(moving({ group, head, body, headAt, tailT, frame, plump: p, seeing, bodyMat }), { group, head, body });      // not spread: that would read `bones`, and make them
 }
 
 // What moves an animal: bones under the clay, made the first time it is asked to move, so one that lies still costs
@@ -2086,7 +2086,7 @@ function moving({ group, head, body, headAt, tailT, frame, plump: p, seeing, bod
     const G = GAITS[kind]; if (!G) throw new Error(`critter: no gait called "${kind}". There is ${Object.keys(GAITS).join(', ')}`);
     bones();
     const k = 1 / group.scale.y, D = d * k, L = end * k, S = start * k, h = frame.h, going = L - S, want = G.cycle * h * stride;
-    const cycle = Number.isFinite(going) ? going / Math.max(1, Math.round(going / want)) : want, still = D <= S || D >= L ? 0 : Math.min(1, (D - S) / (cycle * 0.3), (L - D) / (cycle * 0.3)), ph = ((D - S) / cycle) * Math.PI * 2;
+    const cycle = Number.isFinite(going) && going > 0 ? going / Math.max(1, Math.round(going / want)) : want, still = D <= S || D >= L ? 0 : Math.min(1, (D - S) / (cycle * 0.3), (L - D) / (cycle * 0.3)), ph = ((D - S) / cycle) * Math.PI * 2;
     const F = {}, paws = {}, yaws = {};
     for (const n of Object.keys(feet)) {
       const g = gait(D, { cycle, off: G.off[n], down: G.down, start: S, end: L }), lift = g.lift * G.lift * h;

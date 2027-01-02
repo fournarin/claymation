@@ -148,9 +148,10 @@ function tune(name, seconds, seed) {
 }
 
 // ---- the mix -------------------------------------------------------------------------------------------------------
-export function soundtrack(sound = {}, seconds) {
-  const { music = null, ambient = null, at = [], hush = [], musicGain = 1, ambientGain = 1, seed = 1, ...odd } = Array.isArray(sound) ? { at: sound } : sound;
+export function soundtrack(sound = {}, seconds, { every = 0 } = {}) {
+  let { music = null, ambient = null, at = [], hush = [], musicGain = 1, ambientGain = 1, seed = 1, ...odd } = Array.isArray(sound) ? { at: sound } : sound;
   const bad = Object.keys(odd)[0]; if (bad) throw new Error(`sound: no option called "${bad}". There is music, ambient, at, hush, musicGain, ambientGain, seed`);
+  if (every > 0 && every < seconds) { const laps = Array.from({ length: Math.ceil(seconds / every) }, (_, i) => i * every); at = laps.flatMap((d) => at.map(([t, ...e]) => [t + d, ...e])); hush = laps.flatMap((d) => hush.map(([a, b]) => [a + d, b + d])); }      // the picture goes round again, and so do its sounds
   const n = Math.round(seconds * RATE), bus = () => [new Float32Array(n), new Float32Array(n)], M = bus(), X = bus();
   const mix = ([L, R], b, t, g, pan = 0) => { const s = Math.round(t * RATE), a = (clamp(pan, -1, 1) + 1) * (Math.PI / 4), l = Math.cos(a) * g, q = Math.sin(a) * g; for (let i = Math.max(0, -s); i < b.length && s + i < n; i++) { L[s + i] += b[i] * l; R[s + i] += b[i] * q; } };
   if (music) for (const { at: t, b, pan } of tune(music, seconds, seed)) mix(M, b, t, 1, pan);

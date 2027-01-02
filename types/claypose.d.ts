@@ -17,9 +17,9 @@ export type PoseKey<P> = [number, P | ((seconds: number) => P)] | [number, P | (
 /** From pose to pose: hold, a small wind-up, a quick move, a little too far, settle. */
 export declare function act<P = any>(t: number, keys: PoseKey<P>[], options?: { loop?: number; base?: P | null }): P;
 /** Tiny differences that change only when the pose does. */
-export declare function touch<P>(pose: P, n: number): P;
-/** How far the lids are down for a blink, 0 to 1. */
-export declare function blink(t: number, loop?: number, seed?: number): number;
+export declare function touch(pose: object, n: number): number[];
+/** True while the eyes are shut for a blink. */
+export declare function blink(t: number, loop?: number, seed?: number): boolean;
 /** Throws when options hold a name the function doesn't know. */
 export declare function sure(name: string, odd: Record<string, unknown>): void;
 
@@ -33,4 +33,4 @@ export interface ShotOptions {
   focus?: number; band?: number;
 }
 /** A film in several shots. Call the answer with the time in every update; it gives the number of the shot. */
-export declare function shots(camera: THREE.PerspectiveCamera, aspect: number, list: [number, ShotOptions][], options?: { set?: ClaySet | null; seconds?: number | null }): (t: number) => number;
+export declare function shots(camera: THREE.PerspectiveCamera, aspect: number, list: [number, ShotOptions][], options?: { set?: ClaySet | null; seconds?: number | null }): { (t: number): number; /** Fit every shot to a new shape of screen: return it from build(). */ resize(aspect: number): void };
