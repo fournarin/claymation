@@ -165,6 +165,30 @@ test('the relay rover is in the picker and its motion closes without hidden stat
   assert.deepEqual(pose(0), start, 'seeking to the first pose is independent of the previous frame');
 });
 
+test('the little train is in the picker, keeps its wheels on the rails, trails smoke, and ends its loop where it began', async () => {
+  assert.match(read('site/playground/index.html'), /<option value="little-train">A little train<\/option>/);
+  assert.match(read('site/playground/playground.js'), /const EXAMPLES = \[[^\]]*'little-train'/);
+  const three = createRequire(path.join(repo, 'skills/claymation/package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
+  const THREE = await import(pathToFileURL(three).href), kit = await import('../skills/claymation/assets/lib/index.js');
+  const { meta, build } = await import('../skills/claymation/assets/scenes/little-train.js'), scene = new THREE.Scene();
+  const show = await build({ THREE, kit, scene, set: kit.claySet(scene, meta.set), camera: new THREE.PerspectiveCamera(), aspect: 16 / 9 });
+  const meshes = [], rails = [], spot = new THREE.Vector3();
+  scene.traverse((o) => { if (!o.isMesh) return; meshes.push(o); if (o.geometry.type === 'TubeGeometry') { const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) rails.push([p.getX(i), p.getZ(i)]); } });
+  const alike = (n) => { const sets = [...Map.groupBy(meshes, (m) => m.geometry).values()].filter((list) => list.length === n); assert.equal(sets.length, 1, `one shape is used ${n} times`); return sets[0]; };
+  const wheels = alike(14), puffs = alike(36);
+  const pose = (t) => { const at = []; show.update(t); scene.updateMatrixWorld(true); scene.traverse((o) => at.push(...o.matrixWorld.elements, +o.visible)); return at; };
+  const apart = (a, b) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i])), 0);
+  const start = pose(0), smoke = [], frames = Array.from({ length: meta.seconds * 12 }, (_, i) => {
+    const at = pose(i / 12); smoke.push(puffs.filter((p) => p.visible).length);
+    for (const wheel of wheels) { wheel.getWorldPosition(spot); assert.ok(rails.some(([x, z]) => Math.hypot(x - spot.x, z - spot.z) < 0.06), `every wheel is over a rail in frame ${i}`); }
+    return at;
+  });
+  assert.ok(Math.max(...smoke) >= 6, 'a trail of smoke behind the funnel'); assert.ok(Math.min(...smoke) < 3, 'which thins out while the engine is in the tunnel');
+  assert.ok(apart(start, pose(meta.seconds)) < 1e-6, 'the pose at the end of the loop is the pose at the start');
+  assert.deepEqual(pose(0), start, 'the same time gives the same pose, whatever was shown before');
+  frames.forEach((frame, i) => assert.ok(apart(frame, frames[(i + 1) % frames.length]) > 0.05, `the train keeps going after frame ${i}`));
+});
+
 test('the splitter announces its range and value, and Home and End move it to the ends', () => {
   const html = read('site/playground/index.html'), js = read('site/playground/playground.js');
   const tag = html.match(/<div id="splitter"[^>]*>/)[0];
