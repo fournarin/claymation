@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Playground preview</title>
-  <!-- The playground's preview pane. The playground loads this page into an iframe and calls run(code) on it,
-       and loads it afresh for every run, so each scene gets a clean WebGL context and nothing leaks between runs. -->
+  <!-- The playground's preview pane. site/closed.mjs makes it into one page with its modules inside. The playground puts
+       that into a new closed iframe for every run and sends it the scene, so each scene gets a clean WebGL context,
+       nothing leaks between runs, and a scene from somebody's link can't reach the playground. -->
   <script type="importmap">
     { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.min.js",

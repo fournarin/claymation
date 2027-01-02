@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { serve, launch, findChrome, undrawn } from './chrome.mjs';
+import { pack } from '../site/playground/link.js';
 
 const chrome = findChrome(), skip = chrome ? false : 'no Chrome here (set CHROME to its path)';
 const site = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-playground-'));
@@ -102,8 +103,8 @@ test('the scene that is wanted starts before the other examples are there, and g
   assert.equal(await t.js(`document.querySelector('#example').value`), '');
   arrive();
   assert.ok((await t.until(`document.querySelector('#example').value === 'rocket' && location.hash === '#example=rocket'`, 10000)) >= 0, 'a draft that is the same as an example is that example');
-  const hits = own.hits, three = hits.findLastIndex((h) => h.startsWith('/three-'));
-  assert.ok(three > 0 && hits.findIndex((h) => h.startsWith('/scenes/')) > three, 'no example is asked for before three.js is there');
+  const hits = own.hits, first = hits.indexOf('/playground/preview.html');
+  assert.ok(first > 0 && hits.findIndex((h) => h.startsWith('/scenes/')) > first, 'no example is asked for before the preview, which has three.js in it');
   assert.deepEqual(t.logs, []); await t.close();
 });
 
@@ -121,5 +122,42 @@ test('an example that arrives late replaces neither newer code nor a newer pick'
   arrive.starter(); await t.js('starter.then(() => 0)');
   // The address names an example only while the code is that example to the letter.
   assert.ok((await t.until(`location.hash === '#example=starter'`, 5000)) >= 0, 'the last one picked does');
+  assert.deepEqual(t.logs, []); await t.close();
+});
+
+// A scene is code, and anybody can send one in a link. This one says what it finds of the page and of what the browser keeps.
+const nosy = `const look = { kept: () => localStorage.length, page: () => parent.document.title };
+for (const k in look) { try { look[k](); console.log(k + ': open'); } catch (e) { console.log(k + ': closed'); } }
+export const meta = { seconds: 1 };
+export function build() { throw new Error('stop here'); }`;
+test('a scene from a link reaches neither the page nor what the browser keeps for it', { skip, timeout: 180000 }, async () => {
+  const t = await page({ hash: `#code=${await pack(nosy)}` }), at = `http://127.0.0.1:${srv.address().port}`;
+  assert.ok((await t.until(`document.querySelector('#status').className === 'error'`, 60000)) >= 0);
+  assert.deepEqual(await t.js(`[...document.querySelectorAll('#logs div')].map((l) => l.textContent)`), ['kept: closed', 'page: closed']);
+  assert.match(await t.js(`document.querySelector('#status').innerText`), /stop here\s+line 4/, 'an error still has its line');
+
+  // Nor by the other pages that run a scene: the preview in somebody else's open frame, and the viewer.
+  const mark = `localStorage.setItem('seen', 1); export const meta = { seconds: 1 }; export function build() {}`;
+  await t.js(`new Promise((ok) => { const f = document.createElement('iframe'); addEventListener('message', (e) => { if (e.source === f.contentWindow && e.data.type === 'up') { f.contentWindow.postMessage({ type: 'run', code: ${JSON.stringify(mark)} }, '*'); setTimeout(ok, 1000); } }); f.src = 'preview.html'; document.body.append(f); })`);
+  assert.equal(await t.js(`localStorage.getItem('seen')`), null);
+  await t.go(`${at}/stage/?scene=${encodeURIComponent(`data:text/javascript,${mark}`)}`);
+  assert.ok((await t.until(`document.querySelector('#note').textContent === 'Could not load the scene: it has to be on the same site as this page'`, 20000)) >= 0);
+  assert.equal(await t.js(`localStorage.getItem('seen')`), null); await t.close();
+});
+
+test('the buttons and keys still work the scene in its closed frame', { skip, timeout: 180000 }, async () => {
+  const keep = `window.saved = []; HTMLAnchorElement.prototype.click = async function () { const b = await (await fetch(this.href)).arrayBuffer(); saved.push([this.download, String.fromCharCode(...new Uint8Array(b, 0, 4))]); };`;
+  const t = await page({ hash: '#example=ball', init: keep }), clock = `document.querySelector('#clock').textContent`, hit = (id) => t.js(`document.querySelector('#${id}').click()`);
+  assert.ok((await t.until(`/sculpted in/.test(document.querySelector('#status .msg').textContent)`, 60000)) >= 0);
+  assert.ok((await t.until(`!${clock}.endsWith(' f0')`, 30000)) >= 0, 'it plays');
+  await hit('play'); await t.js(`{ const s = document.querySelector('#scrub'); s.value = '1'; s.oninput(); }`);
+  assert.ok((await t.until(`${clock} === '1.00s f12'`, 20000)) >= 0, 'the scrubber moves it');
+  await t.js(`for (let i = 0; i < 3; i++) document.querySelector('#next').click()`);
+  assert.ok((await t.until(`${clock} === '1.25s f15' && document.querySelector('#scrub').value === '1.25'`, 20000)) >= 0, 'three quick presses are three frames');
+  await t.js(`document.querySelector('#light').value = 'night'; document.querySelector('#light').onchange()`); await hit('snap'); await hit('glb');
+  assert.ok((await t.until(`saved.length === 2 && document.querySelector('#glb').textContent === 'GLB'`, 60000)) >= 0, 'both files are saved');
+  assert.deepEqual((await t.js('saved')).sort(), [['ball-15.png', '\x89PNG'], ['ball.glb', 'glTF']]);
+  await t.click('#stagebox iframe'); for (const type of ['keyDown', 'keyUp']) await t.send('Input.dispatchKeyEvent', { type, key: ',', code: 'Comma', windowsVirtualKeyCode: 188 });
+  assert.ok((await t.until(`${clock} === '1.17s f14'`, 20000)) >= 0, 'a key pressed in the preview counts too');
   assert.deepEqual(t.logs, []); await t.close();
 });

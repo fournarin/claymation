@@ -203,10 +203,11 @@ test('the frame buttons have names, pause first and wrap round the ends', () => 
   const html = read('site/playground/index.html'), js = read('site/playground/playground.js');
   assert.match(html, /<button[^>]*id="back"[^>]*aria-label="One frame back"/);
   assert.match(html, /<button[^>]*id="next"[^>]*aria-label="One frame forward"/);
-  const body = js.match(/function stepFrame\(by\) \{\n([\s\S]*?)\n\}/)[1];
+  const press = js.match(/function stepFrame\(by\) \{\n([\s\S]*?)\n\}/)[1], move = read('site/playground/preview.js').match(/  step\(\{ by \}\) \{\n([\s\S]*?)\n  \},/)[1];
   const step = (frame, by, { seconds = 2, fps = 12, playing = true } = {}) => {
-    const scrub = {}, did = [], stage = { clock: { frame }, pause: () => did.push('pause'), shoot: (t) => did.push(Math.round(t * fps)) };
-    new Function('by', 'stage', 'meta', 'playing', 'label', '$', body)(by, stage, { seconds, fps }, playing, () => {}, () => scrub);
+    const did = [], stage = { meta: { seconds, fps }, clock: { frame }, shoot: (t) => did.push(Math.round(t * fps)) };
+    const tell = (type, r) => (type === 'step' ? new Function('by', 'stage', 'report', move)(r.by, stage, () => {}) : did.push(type));
+    new Function('by', 'frame', 'playing', 'label', 'tell', press)(by, {}, playing, () => {}, tell);
     return did;
   };
   assert.deepEqual(step(5, 1), ['pause', 6]);
@@ -255,16 +256,14 @@ test('on phones and touch screens the transport buttons reach 44px', () => {
 });
 
 test('playground shortcuts only act when no control has focus', () => {
-  const js = read('site/playground/playground.js');
-  const body = js.match(/function playbackKey\(e\) \{([\s\S]*?)\n\}/)[1];
-  const handle = new Function('e', 'document', '$', 'stepFrame', body);
+  const js = read('site/playground/playground.js'), listens = /document\.addEventListener\('keydown', \(e\) => \{\n([\s\S]*?)\n\}\);/;
+  const act = new Function('key', 'repeat', '$', 'stepFrame', js.match(/function playback\(key, repeat\) \{\n([\s\S]*?)\n\}/)[1]);
+  const inPage = new Function('e', 'document', 'playback', js.match(listens)[1]), inPreview = new Function('e', 'document', 'report', read('site/playground/preview.js').match(listens)[1]);
   const page = { body: {} }, preview = { body: {} };
   const press = (key, extra = {}, doc = page) => {
-    const did = [];
-    handle({
-      key, code: key === ' ' ? 'Space' : '', target: doc.body, currentTarget: doc, ...extra,
-      preventDefault: () => did.push('prevent'), stopPropagation: () => did.push('stop'),
-    }, page, (id) => ({ click: () => did.push(id) }), (by) => did.push(by));
+    const did = [], play = (k, repeat) => act(k, repeat, (id) => ({ click: () => did.push(id) }), (by) => did.push(by));
+    const e = { key, code: key === ' ' ? 'Space' : '', target: doc.body, ...extra, preventDefault: () => did.push('prevent'), stopPropagation: () => did.push('stop') };
+    if (doc === page) inPage(e, doc, play); else inPreview(e, doc, (r) => play(r.key, r.repeat));
     return did;
   };
   for (const [key, action] of [[' ', 'play'], [',', -1], ['.', 1], ['s', 'snap'], ['f', 'full']]) {
@@ -274,14 +273,15 @@ test('playground shortcuts only act when no control has focus', () => {
       assert.deepEqual(press(key, { [flag]: true }), [], flag);
     }
   }
-  assert.deepEqual(press(' ', {}, preview), ['stop', 'play', 'prevent']);
+  // The preview tells the page which key it was, and the page does the rest.
+  assert.deepEqual(press(' ', {}, preview), ['stop', 'prevent', 'play']);
   assert.deepEqual(press(' ', { shiftKey: true }, preview), ['stop']);
   assert.deepEqual(press(' ', { repeat: true }), ['prevent']);
-  assert.deepEqual(press('s', {}, preview), ['stop', 'snap', 'prevent']);
+  assert.deepEqual(press('s', {}, preview), ['stop', 'prevent', 'snap']);
   assert.deepEqual(press('s', { repeat: true }, preview), ['stop', 'prevent']);
   assert.deepEqual(press('f', { repeat: true }), ['prevent']);
-  assert.deepEqual(press('f', {}, preview), ['full', 'prevent']);
-  assert.deepEqual(press('x'), []);
+  assert.deepEqual(press('f', {}, preview), ['prevent', 'full']);
+  assert.deepEqual([press('x'), press('x', {}, preview)], [[], []]);
 });
 
 test('a double click puts the divider back in the middle', () => {
@@ -378,10 +378,12 @@ test('scenes are kept by name beside the draft, and a browser that keeps nothing
 });
 
 test('the clock is written when its text changes, not on every frame of the screen', () => {
-  const body = read('site/playground/playground.js').match(/\(function tick\(\) \{\n([\s\S]*?)\n\}\)\(\);/)[1];
-  const wrote = [], clock = { get textContent() { return wrote.at(-1) ?? ''; }, set textContent(v) { wrote.push(v); } }, scrub = {};
-  const frame = (t, at) => new Function('requestAnimationFrame', 'tick', 'stage', 'playing', 'document', '$', body)(() => {}, null, { clock: { t, frame: at } }, true, {}, (id) => (id === 'clock' ? clock : scrub));
-  for (let i = 0; i < 5; i++) frame(0.25, 3);
-  assert.deepEqual(wrote, ['0.25s f3']);
-  frame(4 / 12, 4); assert.deepEqual(wrote, ['0.25s f3', '0.33s f4']); assert.equal(scrub.value, String(4 / 12), 'the scrubber moves with it');
+  const told = [], wrote = {}, tick = new Function('requestAnimationFrame', 'stage', 'report', `${read('site/playground/preview.js').match(/let told = '';\nfunction tick\(\) \{\n[\s\S]*?\n\}/)[0]} return tick;`);
+  const stage = { clock: { t: 0.25, frame: 3 } }, next = tick(() => {}, stage, (r) => told.push(r));
+  for (let i = 0; i < 5; i++) next();
+  assert.deepEqual(told, [{ type: 'clock', t: 0.25, frame: 3 }]);
+  stage.clock = { t: 4 / 12, frame: 4 }; next(); assert.equal(told.length, 2);
+  const show = new Function('r', 'playing', 'document', '$', `const { t, frame: at } = r; ${read('site/playground/playground.js').match(/function showClock\(\{ t, frame: at \}\) \{\n([\s\S]*?)\n\}/)[1]}`);
+  show(told[1], true, {}, (id) => (wrote[id] ??= {}));
+  assert.deepEqual([wrote.clock.textContent, wrote.scrub.value], ['0.33s f4', String(4 / 12)], 'the scrubber moves with it');
 });

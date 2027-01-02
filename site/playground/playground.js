@@ -1,6 +1,6 @@
 // The playground: a code editor on the left, the scene on the right, re-sculpted when the code changes.
 //
-// The scene runs in preview.html inside an iframe, and every run gets a fresh iframe, so a run starts from a clean
+// The scene runs in preview.html inside a closed iframe, and every run gets a fresh iframe, so a run starts from a clean
 // WebGL context and a broken scene never takes the editor down with it. While a new run sculpts, the last good
 // one stays on screen; if the new code fails, it stays there and the error points at the line.
 //
@@ -193,8 +193,16 @@ function toast(text, ms = 2600) {
 
 const box = $('stagebox');
 let frame = null;        // the iframe on screen
-let stage = null;        // its stage (from stage.js)
 let meta = null;
+// A closed frame can only be written to. Each one's answers go to the run that made it; what comes from a scene is only
+// ever shown or saved, never run.
+const tell = (type, more = {}, to = frame) => to.contentWindow?.postMessage({ type, ...more }, '*');
+const hears = new WeakMap(), owed = {};
+addEventListener('message', (e) => hears.get(e.source)?.(e.data));
+const ask = (type, more) => new Promise((ok) => { owed[type] = ok; tell(type, more); });
+// The preview as one page, see site/closed.mjs: the one of this release, and loaded once for all runs.
+let pane = null;
+const preview = () => (pane ??= fetch(`preview.html${new URL(import.meta.url).search}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }).catch((err) => { pane = null; throw err; }));
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lastRun = null, runId = 0;
 
@@ -232,8 +240,7 @@ function run() {
   const next = document.createElement('iframe');
   next.title = 'Scene preview';
   next.style.opacity = '0';
-  next.src = `preview.html${new URL(import.meta.url).search}`;   // the frame of this release, see site/fresh.mjs
-  box.append(next);
+  next.sandbox = 'allow-scripts';
 
   const drop = () => { next.remove(); };
   const failed = (message, where = {}) => {
@@ -244,47 +251,52 @@ function run() {
     drop(); theOthers();
   };
 
-  next.onload = async () => {
-    if (id !== runId) return drop();
-    const api = next.contentWindow.claymation;
-    if (!api) return failed('The preview could not load three.js. Check your connection and run again.');
-    let mounted = false;
-    const s = await api.run(guarded(code), {
-      params: params(),
-      onReport: (r) => {
-        if (r.type === 'log') return log(r.level, r.message);
-        if (r.type === 'error' && !mounted) return failed(r.message, r);
-        if (r.type === 'error') {   // an error from update() once the scene is on screen: it holds its frame
-          if (next !== frame) return;
-          playing = false; label();
-          status('error', r.message, r);
-          pointAt(r.line, r.col, r.message);
-          log('error', r.message + (r.line ? ` (line ${r.line})` : ''));
-          return;
-        }
-        if (r.type === 'ready') {
-          mounted = true;
-          meta = r.meta;
-          const kind = meta.loop ? `${meta.seconds} s loop` : `${meta.seconds} s`;
-          if (r.cut) { const t = `This piece is cut flat at the ${r.cut.sides.join(' and ')}: it is bigger than its box. Make the box bigger.`; status('error', t, r.cut); pointAt(r.cut.line, r.cut.col, t); } else
-          status('', `${kind} at ${meta.fps} fps · sculpted in ${(r.ms / 1000).toFixed(1)} s`);
-        }
-      },
-    });
-    if (id !== runId || !s) { if (s) s.dispose(); return drop(); }
-    // Swap: the new scene fades in over the old one, then the old iframe goes.
+  let mounted = false;
+  const hear = (r) => {
+    if (r.type === 'log') return log(r.level, r.message);
+    if (r.type === 'error' && !mounted) return failed(r.message, r);
+    if (r.type === 'up' || r.type === 'ready') { if (id !== runId) return drop(); }
+    if (r.type === 'up') return tell('run', { code: guarded(code), params: params() }, next);
+    if (r.type === 'ready' && !mounted) {
+      mounted = true;
+      meta = r.meta;
+      const kind = meta.loop ? `${meta.seconds} s loop` : `${meta.seconds} s`;
+      if (r.cut) { const t = `This piece is cut flat at the ${r.cut.sides.join(' and ')}: it is bigger than its box. Make the box bigger.`; status('error', t, r.cut); pointAt(r.cut.line, r.cut.col, t); } else
+      status('', `${kind} at ${meta.fps} fps · sculpted in ${(r.ms / 1000).toFixed(1)} s`);
+      return swap();
+    }
+    if (next !== frame) return;
+    if (r.type === 'error') {   // an error from update() once the scene is on screen: it holds its frame
+      playing = false; label();
+      status('error', r.message, r);
+      pointAt(r.line, r.col, r.message);
+      log('error', r.message + (r.line ? ` (line ${r.line})` : ''));
+    }
+    if (r.type === 'clock') showClock(r);
+    if (r.type === 'step') $('scrub').value = String(r.t);
+    if (r.type === 'key') playback(r.key, r.repeat);
+    if (r.type === 'png' || r.type === 'glb') { owed[r.type]?.(r); delete owed[r.type]; }
+  };
+  // The new scene fades in over the old one, then the old iframe goes.
+  const swap = () => {
     const old = frame;
-    frame = next; stage = s;
-    frame.contentDocument.addEventListener('keydown', playbackKey);
+    frame = next;
+    for (const type in owed) { owed[type]({ error: 'the scene was run again' }); delete owed[type]; }
     $('scrub').max = String(meta.seconds || 1);
-    if (!playing) { stage.pause(); stage.shoot(Number($('scrub').value) % (meta.seconds || 1)); }
+    if (!playing) { tell('pause'); tell('shoot', { t: Number($('scrub').value) % (meta.seconds || 1) }); }
     label();
     next.style.transition = 'opacity .25s';
     requestAnimationFrame(() => { next.style.opacity = '1'; });
     $('veil').classList.add('gone');
     theOthers();
-    setTimeout(() => { if (old) { try { old.contentWindow.claymation?.stage?.dispose(); } catch { /* gone */ } old.remove(); } }, 300);
+    if (old) setTimeout(() => { tell('dispose', {}, old); setTimeout(() => old.remove(), 50); }, 300);
   };
+  preview().then((html) => {
+    if (id !== runId) return;
+    next.srcdoc = html;
+    box.append(next);
+    hears.set(next.contentWindow, hear);
+  }, () => failed('The preview could not load. Check your connection and run again.'));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -297,91 +309,72 @@ function label() {
   $('play').title = `${does} (Space)`;
 }
 $('play').onclick = () => {
-  if (!stage) return;
+  if (!frame) return;
   playing = !playing;
-  playing ? stage.play() : stage.pause();
+  tell(playing ? 'play' : 'pause');
   label();
 };
 $('scrub').oninput = () => {
-  if (!stage) return;
-  if (playing) { playing = false; stage.pause(); label(); }
-  stage.shoot(Number($('scrub').value));
+  if (!frame) return;
+  if (playing) { playing = false; tell('pause'); label(); }
+  tell('shoot', { t: Number($('scrub').value) });
 };
-// One frame back or forward, round the ends.
 function stepFrame(by) {
-  if (!stage) return;
-  if (playing) { playing = false; stage.pause(); label(); }
-  const count = Math.max(1, Math.round(meta.seconds * meta.fps));
-  const t = ((Math.max(0, stage.clock.frame) + by + count) % count) / meta.fps;
-  $('scrub').value = String(t);
-  stage.shoot(t);
+  if (!frame) return;
+  if (playing) { playing = false; tell('pause'); label(); }
+  tell('step', { by });
 }
 $('back').onclick = () => stepFrame(-1);
 $('next').onclick = () => stepFrame(1);
 
-function playbackKey(e) {
-  // The preview also handles Space and s. Only the playground should act on them.
-  if (e.currentTarget !== document && (e.code === 'Space' || e.key === 's')) e.stopPropagation();
-  if (e.target !== e.currentTarget.body || e.defaultPrevented || e.isComposing) return;
-  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-  if (e.key === ' ') { if (!e.repeat) $('play').click(); }
-  else if (e.key === 's') { if (!e.repeat) $('snap').click(); }
-  else if (e.key === 'f' && !$('full').hidden) { if (!e.repeat) $('full').click(); }
-  else if (e.key === ',') stepFrame(-1);
-  else if (e.key === '.') stepFrame(1);
-  else return;
-  e.preventDefault();
+function playback(key, repeat) {
+  if (key === ' ') { if (!repeat) $('play').click(); }
+  else if (key === 's') { if (!repeat) $('snap').click(); }
+  else if (key === 'f' && !$('full').hidden) { if (!repeat) $('full').click(); }
+  else if (key === ',') stepFrame(-1);
+  else if (key === '.') stepFrame(1);
+  else return false;
+  return true;
 }
-document.addEventListener('keydown', playbackKey);
+document.addEventListener('keydown', (e) => {
+  if (e.target !== document.body || e.defaultPrevented || e.isComposing) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  if (playback(e.key, e.repeat)) e.preventDefault();
+});
 
-// Keep the scrubber and clock in step with the scene.
-(function tick() {
-  requestAnimationFrame(tick);
-  if (!stage) return;
-  const c = stage.clock;
-  const text = `${c.t.toFixed(2)}s f${Math.max(0, c.frame)}`;
-  if ($('clock').textContent === text) return;      // the clay moves 12 times a second and the screen 60: the same text again would still be laid out again
-  $('clock').textContent = text;
-  if (playing && document.activeElement !== $('scrub')) $('scrub').value = String(c.t);
-})();
+// Keep the scrubber and clock in step with the scene, which says when there is a new time.
+function showClock({ t, frame: at }) {
+  $('clock').textContent = `${Number(t).toFixed(2)}s f${Math.max(0, at)}`;
+  if (playing && document.activeElement !== $('scrub')) $('scrub').value = String(t);
+}
 
-// Light changes in place: the set's lights are swapped and the frame redrawn, with no re-sculpt.
 $('light').onchange = () => {
-  if (stage) {
-    stage.set.setLight($('light').value || meta.light);
-    stage.renderer.toneMappingExposure = stage.set.exposure;
-    stage.renderer.shadowMap.needsUpdate = true;
-    stage.redraw();
-  }
+  if (frame) tell('light', { name: $('light').value || meta.light });
   saveLink();
 };
 $('orbit').onchange = () => run();
 
-$('snap').onclick = () => {
-  if (!stage) return;
-  stage.redraw();
-  stage.renderer.domElement.toBlob((b) => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(b); a.download = `${exampleOf(doc()) || 'clay'}-${stage.clock.frame}.png`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  });
+function save(file, type, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([file], { type }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('snap').onclick = async () => {
+  if (!frame) return;
+  const name = exampleOf(doc()) || 'clay', r = await ask('png');
+  if (r.file) save(r.file, 'image/png', `${name}-${Number(r.frame)}.png`);
 };
 $('glb').onclick = async () => {
-  if (!frame || !stage) return;
+  if (!frame) return;
   const btn = $('glb'), name = exampleOf(doc()) || 'my-scene';
   btn.disabled = true; btn.textContent = 'Exporting…';
-  try {
-    const buf = await frame.contentWindow.claymation.exportGLB(name);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }));
-    a.download = `${name}.glb`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast(`Saved ${name}.glb (${(buf.byteLength / 1048576).toFixed(1)} MB). It opens in Blender, game engines and AR viewers.`, 3600);
-  } catch (err) {
-    toast('Could not export this scene: ' + err.message, 4000);
-  } finally {
-    btn.disabled = false; btn.textContent = 'GLB';
-  }
+  const { file, error } = await ask('glb', { name });
+  if (file) {
+    save(file, 'model/gltf-binary', `${name}.glb`);
+    toast(`Saved ${name}.glb (${(file.byteLength / 1048576).toFixed(1)} MB). It opens in Blender, game engines and AR viewers.`, 3600);
+  } else toast('Could not export this scene: ' + error, 4000);
+  btn.disabled = false; btn.textContent = 'GLB';
 };
 if (!box.requestFullscreen) $('full').hidden = true;
 $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen());
