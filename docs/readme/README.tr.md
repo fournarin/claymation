@@ -24,7 +24,7 @@ claymation, three.js için bir kil seti ve kodlama ajanına bu seti nasıl kulla
 npx skills add fournarin/claymation
 ```
 
-Claude Code, Codex, Cursor ve <a href="https://github.com/vercel-labs/skills">daha pek çoğunda</a> çalışır. Node 22.20 ya da üstü, video için de ffmpeg gerekir. Sonra bir şey iste:
+Claude Code, Codex, Cursor ve <a href="https://github.com/vercel-labs/skills">daha pek çoğunda</a> çalışır. Node 24 ya da üstü, video için de ffmpeg gerekir. Sonra bir şey iste:
 
 > Cam kenarında uyuyan kilden bir kedi, camdan yağmur süzülürken, 6 saniyelik döngü olarak.
 

@@ -24,7 +24,7 @@ claymation est un kit de pâte à modeler pour three.js, avec un skill qui appre
 npx skills add fournarin/claymation
 ```
 
-Ça fonctionne avec Claude Code, Codex, Cursor et <a href="https://github.com/vercel-labs/skills">beaucoup d'autres</a>. Il te faut Node 22.20 ou plus récent, et ffmpeg pour la vidéo. Ensuite, demande quelque chose :
+Ça fonctionne avec Claude Code, Codex, Cursor et <a href="https://github.com/vercel-labs/skills">beaucoup d'autres</a>. Il te faut Node 24 ou plus récent, et ffmpeg pour la vidéo. Ensuite, demande quelque chose :
 
 > Un chat en pâte à modeler endormi sur le rebord d'une fenêtre pendant que la pluie coule sur la vitre, dans une boucle de 6 secondes.
 

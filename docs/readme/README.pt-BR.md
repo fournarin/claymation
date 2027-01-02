@@ -24,7 +24,7 @@ claymation é um kit de massinha para three.js, com uma skill que ensina seu age
 npx skills add fournarin/claymation
 ```
 
-Funciona no Claude Code, Codex, Cursor e <a href="https://github.com/vercel-labs/skills">muitos outros</a>. Você precisa do Node 22.20 ou mais novo, e do ffmpeg para vídeo. Depois peça algo:
+Funciona no Claude Code, Codex, Cursor e <a href="https://github.com/vercel-labs/skills">muitos outros</a>. Você precisa do Node 24 ou mais novo, e do ffmpeg para vídeo. Depois peça algo:
 
 > Um gato de massinha dormindo no parapeito de uma janela enquanto a chuva escorre pelo vidro, em loop de 6 segundos.
 

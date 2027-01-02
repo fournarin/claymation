@@ -52,7 +52,7 @@
 // --obj writes one pose (--at, default 0) as .obj and .mtl with the colours baked into the vertices. --set
 // includes the backdrop, --scale turns scene units into metres. See ../assets/lib/clayexport.js.
 //
-// Needs Node 22+ and the packages in ../package.json (run `npm install` in the skill folder once). Uses headless-gl
+// Needs Node 24+ and the packages in ../package.json (run `npm install` in the skill folder once). Uses headless-gl
 // WebGL2 when available (with WebGL1 fallback); three.js stays pinned to 0.162.0 so WebGL1 still works everywhere.
 // It needs no display: on Linux without a GPU it renders on the CPU. ffmpeg on PATH for --mp4, --webp and --gif.
 //
@@ -143,25 +143,14 @@ function parseSize(val) {
   return [NaN, NaN];
 }
 
-// Fast lossless RGBA PNG writer using Node's native zlib (with a small CRC32 fallback for Node 22.0–22.1).
+// Fast lossless RGBA PNG writer using Node's native zlib.
 const PNG_SIG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-let crcTable = null;
-function crc32(buf) {
-  if (typeof zlib.crc32 === 'function') return zlib.crc32(buf) >>> 0;
-  if (!crcTable) {
-    crcTable = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1); crcTable[n] = c >>> 0; }
-  }
-  let c = 0xffffffff;
-  for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
 function pngChunk(type, data) {
   const buf = Buffer.allocUnsafe(12 + data.length);
   buf.writeUInt32BE(data.length, 0);
   buf.write(type, 4, 4, 'ascii');
   data.copy(buf, 8);
-  buf.writeUInt32BE(crc32(buf.subarray(4, 8 + data.length)), 8 + data.length);
+  buf.writeUInt32BE(zlib.crc32(buf.subarray(4, 8 + data.length)), 8 + data.length);
   return buf;
 }
 function encodePNG(width, height, rgba, fast = fastPng) {
@@ -182,7 +171,7 @@ function encodePNG(width, height, rgba, fast = fastPng) {
 globalThis.self = globalThis;
 const THREE = await import('three');
 if (parseInt(THREE.REVISION) > 162) { console.error(`This needs three.js 0.162.0 and found r${THREE.REVISION}: newer releases drop WebGL1, which headless-gl fallback needs.\nRun: npm install three@0.162.0   (pages of your own can keep the newer one)`); process.exit(1); }
-const NO_GL = 'Run `npm install` in the skill folder (Node 22 or newer), or, with the npm package, `npm install gl@10.0.0-rc.1`\n'
+const NO_GL = 'Run `npm install` in the skill folder (Node 24 or newer), or, with the npm package, `npm install gl@10.0.0-rc.1`\n'
   + 'next to it (it is an optional dependency, so an install that skips those leaves it out). With npm 12, if gl still will not load, run\n'
   + '`npm install-scripts approve gl` and then `npm rebuild gl` there. If it still fails, view the scene in the browser\n'
   + 'instead: assets/stage/index.html?scene=<scene url>, served over http.';

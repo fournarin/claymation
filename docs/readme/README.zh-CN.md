@@ -24,7 +24,7 @@ claymation 是一款面向 three.js 的黏土工具包，还附带一个技能�
 npx skills add fournarin/claymation
 ```
 
-支持 Claude Code、Codex、Cursor 和<a href="https://github.com/vercel-labs/skills">许多其他工具</a>。需要 Node 22.20 或更新版本，导出视频需要 ffmpeg。装好后直接提要求，例如：
+支持 Claude Code、Codex、Cursor 和<a href="https://github.com/vercel-labs/skills">许多其他工具</a>。需要 Node 24 或更新版本，导出视频需要 ffmpeg。装好后直接提要求，例如：
 
 > 一只黏土小猫在窗台上打盹，雨水顺着玻璃往下流，做成 6 秒的小循环。
 

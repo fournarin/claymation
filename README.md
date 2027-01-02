@@ -42,7 +42,7 @@ Then ask for something:
 
 Your agent sculpts it, lights it, animates it twelve poses a second, looks at stills of its own work, fixes what's off and renders the video. Every shape is made in code, with no downloaded models. We polished the films above by hand over many rounds. The [films page](https://fournarin.github.io/claymation/showcase/) also has the ones made from a single sentence, labelled with how long each took. And [play the frog's game](https://fournarin.github.io/claymation/games/pad-hop/).
 
-It works in Claude Code, Codex, Cursor and [many others](https://github.com/vercel-labs/skills). You need Node 22.20 or newer, and ffmpeg for video. In our [test runs](evals/README.md) a new scene took an agent 3 to 21 minutes. Those runs are all published, misses included. Need an idea? Copy one of [six prompts](docs/prompts.md). Installed the skill a while ago? `npx skills update` brings the newest.
+It works in Claude Code, Codex, Cursor and [many others](https://github.com/vercel-labs/skills). You need Node 24 or newer, and ffmpeg for video. In our [test runs](evals/README.md) a new scene took an agent 3 to 21 minutes. Those runs are all published, misses included. Need an idea? Copy one of [six prompts](docs/prompts.md). Installed the skill a while ago? `npx skills update` brings the newest.
 
 **Changing one thing changes only that.** The scene is code, so the piece you name changes and the rest stays as it was.
 
