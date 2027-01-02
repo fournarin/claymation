@@ -62,7 +62,9 @@ test('a scene is kept by name, opened again, renamed and deleted with the keyboa
   assert.match(t.said.pop(), /^Replace the “Frog”/, 'another tab saved a newer one: that is asked about'); assert.match(await t.js(`localStorage.getItem('claymation.playground.scenes')`), /newer/);
   await t.js(`window.ask = prompt; window.prompt = () => { ${other(`list.push({ name: 'Toad', code: '', at: 0 })`)} return 'Toad'; }`); await press(t, row('rename'));
   assert.deepEqual([await t.js(names), await t.js(note)], [['Frog', 'Toad'], 'There is already a “Toad”. Pick another name.'], 'a name another tab took while this one asked');
-  await t.js(`window.prompt = ask; ${other('list.pop()')}`);
+  await t.js(`window.prompt = () => { ${other('list.length = 0')} return 'Newt'; }`); await press(t, row('rename'));
+  assert.deepEqual([await t.js(names), await t.js(note)], [[], '“Frog” is no longer here.'], 'one another tab deleted while this one asked is not said to be renamed');
+  await t.js(`window.prompt = ask`); await name(t, 'Frog');
 
   t.answer = { accept: true, promptText: 'Toad' }; await press(t, row('rename'));
   assert.deepEqual([await t.js(names), await t.js(`document.activeElement.getAttribute('aria-label')`)], [['Toad'], 'Rename Toad'], 'and the keyboard stays on the row');
@@ -107,14 +109,17 @@ test('the scene that is wanted starts before the other examples are there, and g
 
 test('an example that arrives late replaces neither newer code nor a newer pick', { skip, timeout: 180000 }, async (c) => {
   await start(); const own = await serve(site), arrive = {}, held = {}; c.after(() => own.close());
-  for (const n of ['ball', 'rocket']) held[`/scenes/${n}.js`] = new Promise((r) => { arrive[n] = r; });
+  for (const n of ['ball', 'rocket', 'starter']) held[`/scenes/${n}.js`] = new Promise((r) => { arrive[n] = r; });
   own.hold = (url) => held[url];
   const t = await page({ own }), pick = (n) => t.js(`document.querySelector('#example').value = '${n}'; window.${n} = document.querySelector('#example').onchange(); 0`);
   assert.ok((await t.until(`${code} === ${JSON.stringify(DRAFT)}`)) >= 0);
   await pick('ball'); await t.js(`document.querySelector('.cm-content').focus()`); await t.send('Input.insertText', { text: '// typed ' });
-  await pick('rocket'); arrive.ball(); await t.js('ball.then(() => 0)');
+  arrive.ball(); await t.js('ball.then(() => 0)');
   assert.match(await t.js(code), /^\/\/ typed \/\/ my draft/, 'what was typed while it was on its way stays');
-  arrive.rocket(); await t.js('rocket.then(() => 0)');
-  assert.equal(await t.js(`document.querySelector('#example').value`), 'rocket', 'the last one picked comes');
+  await pick('rocket'); await pick('starter'); arrive.rocket(); await t.js('rocket.then(() => 0)');
+  assert.match(await t.js(code), /^\/\/ typed \/\/ my draft/, 'one that is no longer wanted does not come');
+  arrive.starter(); await t.js('starter.then(() => 0)');
+  // The address names an example only while the code is that example to the letter.
+  assert.ok((await t.until(`location.hash === '#example=starter'`, 5000)) >= 0, 'the last one picked does');
   assert.deepEqual(t.logs, []); await t.close();
 });

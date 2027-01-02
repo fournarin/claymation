@@ -465,7 +465,9 @@ $('mine-list').onclick = (e) => {
   if (act === 'rename') {
     const to = prompt(`A new name for “${name}”`, name)?.trim().slice(0, $('mine-name').maxLength);
     if (!to || to === name) return;
-    if (kept.all().some((s) => s.name === to)) showMine(`There is already a “${to}”. Pick another name.`);
+    const now = kept.all().map((s) => s.name);   // another tab may have changed them while this one asked
+    if (!now.includes(name)) showMine(`“${name}” is no longer here.`);
+    else if (now.includes(to)) showMine(`There is already a “${to}”. Pick another name.`);
     else if (!kept.rename(name, to)) showMine(NOT_KEPT);
     else { if (opened === name) $('mine-name').value = opened = to; showMine(`“${name}” is now “${to}”.`); }
   } else {
