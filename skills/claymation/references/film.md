@@ -69,7 +69,7 @@ captions: [
 - Two lines at most: about 40 letters in a 9:16 film and 80 in a wide one, half as many in Chinese, Japanese or Korean. Say a longer one in two captions. `\n` begins the second line where you want it. A single word that is longer than a line, such as a link, makes the letters of all captions smaller.
 - The next caption takes the place of the last one, so nothing has to be timed twice.
 - In a 9:16 film they stand at the bottom of the window that `safe: true` keeps clear, 55 to 65 % of the way down. Keep faces, hands and props above that.
-- Next to the MP4 is a `.srt` with the same words and times, for YouTube and others that search and translate by it.
+- Next to the MP4 is a `.srt` with the same words and times, for YouTube and others that take subtitles as a file. VLC and mpv open it by themselves and show the words twice: move it away to see the film as it is.
 - The ffmpeg needs libass. Homebrew's plain `ffmpeg` has none: `brew install ffmpeg-full`, and put `$(brew --prefix ffmpeg-full)/bin` first on the PATH.
 
 ## Small effects
