@@ -102,6 +102,21 @@ test('a bench is as wide as asked and says how high to sit', () => {
   assert.throws(() => sets.bench({ length: 2 }), /length/);
 });
 
+test('a palm leans above its foot and its fronds hang below the crown', () => {
+  const [wood, ...leaves] = sets.tree({ kind: 'palm', height: 2 }).children;
+  const trunk = new THREE.Box3().setFromObject(wood);
+  assert.ok(Math.abs(trunk.min.y) < 0.01 && trunk.max.y > 1.5);
+  const foot = new THREE.Box3(), tip = new THREE.Box3(), point = new THREE.Vector3();
+  const vertices = wood.geometry.getAttribute('position');
+  for (let i = 0; i < vertices.count; i++) {
+    point.fromBufferAttribute(vertices, i).applyMatrix4(wood.matrixWorld);
+    if (point.y < trunk.min.y + 0.1) foot.expandByPoint(point);
+    if (point.y > trunk.max.y - 0.1) tip.expandByPoint(point);
+  }
+  assert.ok(Math.abs(tip.getCenter(point).x - foot.getCenter(point).x) > 0.1);
+  assert.ok(leaves.some((leaf) => new THREE.Box3().setFromObject(leaf, true).min.y < trunk.max.y - 0.2));
+});
+
 test('props stand on a ground that was moved', () => {
   const lawn = new THREE.Group(); lawn.userData.heightAt = (x) => x; lawn.position.set(1, 2, 0); const [m] = sets.scatter([new THREE.Group()], { count: 1, on: lawn }).children;
   assert.ok(Math.abs(m.position.y - (m.position.x - 1 + 2 - 0.01)) < 1e-9);

@@ -5,7 +5,7 @@ import type { ColorLike } from './claykit.js';
 interface Seeded { seed?: number }
 export declare function ground(options?: Seeded & { color?: ColorLike; patch?: ColorLike; width?: number; depth?: number; rise?: number; level?: number; y?: number; z?: number }): THREE.Object3D;
 export declare function hill(options?: { color?: ColorLike; width?: number; height?: number; depth?: number }): THREE.Object3D;
-export declare function tree(options?: Seeded & { kind?: 'round' | 'pine' | 'bare'; color?: ColorLike | null; trunk?: ColorLike; height?: number; detail?: number }): THREE.Object3D;
+export declare function tree(options?: Seeded & { kind?: 'round' | 'pine' | 'palm' | 'bare'; color?: ColorLike | null; trunk?: ColorLike; height?: number; detail?: number }): THREE.Object3D;
 export declare function bush(options?: Seeded & { color?: ColorLike; berries?: ColorLike | null; width?: number }): THREE.Object3D;
 export declare function tuft(options?: Seeded & { color?: ColorLike; height?: number; blades?: number }): THREE.Object3D;
 export declare function flower(options?: Seeded & { kind?: 'daisy' | 'tulip'; color?: ColorLike; heart?: ColorLike; height?: number; stem?: ColorLike }): THREE.Object3D;

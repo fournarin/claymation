@@ -37,10 +37,26 @@ export function hill({ color = 0xa9bd86, width = 5, height = 1.6, depth = 2, ...
   g.computeVertexNormals(); const m = new THREE.Mesh(g, clay(color, { scale: 2, wax: 0.3 })); m.receiveShadow = true; return made('hill', m);
 }
 
-// kind: 'round' (a cloud of leaves), 'pine' (tiers) or 'bare' (branches only).
+// kind: 'round' (a cloud of leaves), 'pine' (tiers), 'palm' (arching fronds) or 'bare' (branches only).
 export function tree({ kind = 'round', color = null, trunk = 0x7a5138, height = 2, seed = 1, detail = 34, ...odd } = {}) {
   sure('tree', odd);
   const r = random(seed), h = height, lean = (r() - 0.5) * 0.12 * h;
+  if (kind === 'palm') {
+    const x = Math.sign(lean || 1) * h * 0.13 + lean, y = h * 0.84;
+    const stem = sd.coil([[0, 0, 0], [x * 0.15, h * 0.3, 0], [x * 0.55, h * 0.6, 0], [x, y, 0]], h * 0.052, h * 0.028);
+    const wood = piece(stem, [-h * 0.26, 0, -h * 0.08, h * 0.26, h * 0.9, h * 0.08], trunk, { seed, detail: Math.max(detail, 90 / h) });
+    // Bend one flat leaf along an arch, then fan copies out from the tip of the trunk.
+    const blade = sd.ellipsoid(h * 0.19, 0, 0, h * 0.21, h * 0.026, h * 0.085);
+    const frond = piece((u, v, w) => blade(u, v - u * (0.9 - 3.4 * u / h), w),
+      [-h * 0.05, -h * 0.23, -h * 0.12, h * 0.43, h * 0.12, h * 0.12], color ?? 0x629547, { seed, detail: Math.max(detail, 170 / h), lumps: 0.4, dents: 0, floor: null });
+    return made('tree', wood, ...A(9, (i) => {
+      const leaf = frond.clone();
+      leaf.position.set(x, y, 0);
+      leaf.rotation.y = i * 2.4 + 0.35;
+      leaf.rotation.z = i * 0.075 - 0.16 + r() * 0.06;
+      return leaf;
+    }));
+  }
   if (kind === 'pine') {
     const leaf = piece(op.blend(0.03, ...A(3, (i) => sd.cone(lean * (0.3 + i * 0.3), h * (0.17 + i * 0.24), 0, h * (0.27 - i * 0.065), h * 0.02, h * (0.36 - i * 0.02), 0.04))), [-h * 0.36, h * 0.1, -h * 0.36, h * 0.36, h * 1.05, h * 0.36], color ?? 0x5d8262, { seed, detail, lumps: 1.5, dents: 4, floor: null });
     return made('tree', piece(sd.capsule([0, 0, 0], [lean * 0.3, h * 0.3, 0], h * 0.055, h * 0.045), [-h * 0.1, 0, -h * 0.1, h * 0.1, h * 0.38, h * 0.1], trunk, { seed: seed + 1, detail }), leaf);
