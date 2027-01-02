@@ -80,18 +80,20 @@ const WEATHER = {
 };
 // Snow, rain, hail, leaves or a sandstorm over an area standing on the group's y = 0. It goes on all the time and closes
 // after `seconds`. The bits come down in lanes of `n`, one behind the other. In one loop a lane moves on by `step` whole
-// bits, and the bit that takes another's place looks the same: so it closes at any length, and slow snow stays slow.
+// bits, and the bit that takes another's place looks the same: so it closes at any length, and slow snow stays slow. But
+// the slower it is, the more bits share a path: below a tenth of the way down in one loop, you would see them in rows.
 export function weather(kind = 'snow', { seconds, count, speed, width = 6, height = 4, depth = 4, wind, color, size = 1, seed = 1, ...odd } = {}) {
   sure('weather', odd); const w = WEATHER[kind]; if (!w) throw new Error(`weather: there is no "${kind}". There is ${Object.keys(WEATHER).join(', ')}`);
   if (!(seconds > 0)) throw new Error('weather: give it `seconds: meta.seconds`, or the last frame does not meet the first');
   const { sway = 0, tumble = 0, stretch = 0, hop = 0, fine = 1, detail = 75 } = w, blow = wind ?? w.wind ?? 0, far = height + hop, many = count ?? w.count;
-  const falls = ((speed ?? w.speed) * seconds) / far, lanes = Math.max(1, Math.round(many / Math.ceil(4 / falls))), n = Math.round(many / lanes), steps = Array.from({ length: lanes }, (_, l) => Math.max(1, Math.round(falls * n * (0.8 + 0.4 * odd1(seed + l * 2.3)))));
+  const falls = Math.max(0.1, ((speed || w.speed) * seconds) / far), lanes = Math.max(1, Math.round(many / Math.ceil(4 / falls))), n = Math.round(many / lanes), steps = Array.from({ length: lanes }, (_, l) => Math.max(1, Math.round(falls * n * (0.8 + 0.4 * odd1(seed + l * 2.3)))));
   const one = lump(w.f(), [-0.08, -0.11, -0.13, 0.08, 0.11, 0.13], 0xffffff, { seed, detail, material: w.material }), all = new THREE.InstancedMesh(one.geometry, one.material, lanes * n), colors = [color ?? w.color].flat().map((c) => new THREE.Color(c));
   all.castShadow = all.receiveShadow = true; all.userData.fx = all.userData.weather = true; all.frustumCulled = false;      // three measures the bits once, and they move
   for (let i = 0; i < all.count; i++) all.setColorAt(i, colors[Math.floor(i / n) % colors.length]);
   const at = new THREE.Vector3(), turn = new THREE.Euler(), q = new THREE.Quaternion(), big = new THREE.Vector3(), m = new THREE.Matrix4(), wrap = THREE.MathUtils.euclideanModulo;
   const g = new THREE.Group(); g.name = kind; g.userData.fx = true; g.add(all);
   g.play = (t) => {
+    if (speed === 0) t = 0;
     for (let i = 0; i < all.count; i++) {
       const lane = Math.floor(i / n), step = steps[lane], way = ((step * t) / seconds + (i % n) + odd1(seed + lane * 3.7)) / n, turns = Math.floor(way), who = wrap((i % n) - n * turns, step);
       const r = (k) => odd1(seed * 31 + lane * 1.618 + who * 0.7549 + k * 7.1), fast = (far * step) / (n * seconds), down = (way - turns) * far, s = down / fast, swing = s * 2.4 + TAU * r(1), spin = tumble * (s + TAU * r(2)), up = Math.max(0, (down - height) / (hop || 1));

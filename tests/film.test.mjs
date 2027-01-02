@@ -110,7 +110,12 @@ test('weather closes at any length, and is the same every time', () => {
     const down = -middle(moved(13).filter((v) => v < 0)); assert.ok(down > 1 && down < 2, `${what}: ${down} a second and not 1.5`);
     assert.ok(Math.abs(middle(moved(12)) + 2) < 0.5, `${what}: the wind does not blow`);
   }
-  const still = fx.weather('sand', { seconds: 4, speed: 0, count: 50 }).play(1); assert.equal(still.children[0].count, 50); assert.ok(still.children[0].instanceMatrix.array.every(Number.isFinite));
+  // However slow it is, it does not all come down in a row or two; at 0 it holds still.
+  for (const kind of ['snow', 'rain', 'hail', 'leaves', 'sand']) for (const speed of [0, 0.001, -1]) {
+    const sky = fx.weather(kind, { seconds: 4, speed, count: 200 }), places = new Set(rows(sky).map((m) => m[12].toFixed(1))).size;
+    assert.ok(places > 12, `${kind} at speed ${speed} is in ${places} places from left to right`);
+    if (!speed) assert.equal(apart(bits(sky.play(0)), bits(sky.play(1.3))), 0, `${kind} does not hold still at speed 0`);
+  }
   globalThis.CLAY_DRAFT = 0.5; try { for (const kind of ['snow', 'rain', 'hail', 'leaves', 'sand']) assert.ok(fx.weather(kind, { seconds: 4 }).children[0].geometry.index.count > 0, `nothing is left of ${kind} in a --draft`); } finally { delete globalThis.CLAY_DRAFT; }
   assert.throws(() => fx.weather('fog', { seconds: 4 }), /snow, rain, hail, leaves, sand/); assert.throws(() => fx.weather('snow'), /meta\.seconds/);
 });
