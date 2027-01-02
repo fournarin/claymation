@@ -127,15 +127,17 @@ test('an example that arrives late replaces neither newer code nor a newer pick'
 });
 
 test('a question waits for its answer while a preview is loading', { skip, timeout: 180000 }, async () => {
-  const t = await page(); t.think = 1500;
+  // Packing code for the address is slow here, as on a busy machine: an old one must not land after the new one.
+  const t = await page({ init: `{ const pack = Response.prototype.arrayBuffer; Response.prototype.arrayBuffer = function () { return new Promise((r) => setTimeout(r, 400)).then(() => pack.call(this)); }; }` }); t.think = 1500;
   assert.ok((await t.until(`document.querySelector('#status .msg').textContent.includes('sculpted in')`, 60000)) >= 0);
   // The next preview is on its way when the question comes up.
   await t.js(`document.querySelector('#run').click(); new Promise((r) => setTimeout(r)).then(() => { document.querySelector('#example').value = 'ball'; document.querySelector('#example').onchange(); })`);
-  assert.ok((await t.until(`location.hash === '#example=ball'`, 10000)) >= 0, 'and a yes is a yes');
-  t.answer = { accept: false }; await t.js(`document.querySelector('.cm-content').focus()`); await t.send('Input.insertText', { text: '// ' });
+  assert.ok((await t.until(`document.querySelector('#example').value === 'ball' && document.querySelector('#status .msg').textContent.includes('sculpted in')`, 60000)) >= 0, 'a yes is a yes');
+  await wait(1000); assert.equal(await t.js('location.hash'), '#example=ball', 'and the address is the new scene');
+  t.answer = { accept: false }; await t.js(`document.querySelector('.cm-content').focus()`); await t.send('Input.insertText', { text: '// ' }); const edited = await t.js(code);
   await t.js(`document.querySelector('#run').click(); new Promise((r) => setTimeout(r)).then(() => { document.querySelector('#example').value = 'rocket'; document.querySelector('#example').onchange(); })`);
   assert.ok((await t.until(`document.querySelector('#status .msg').textContent.includes('sculpted in')`, 60000)) >= 0, 'after a no the preview still comes');
-  assert.match(await t.js(code), /^\/\/ /); assert.deepEqual([t.said.length, t.logs], [2, []]); await t.close();
+  assert.equal(await t.js(code), edited, 'and the code is as it was'); assert.deepEqual([t.said.length, t.logs], [2, []]); await t.close();
 });
 
 // A scene is code, and anybody can send one in a link. This one says what it finds of the page and of what the browser keeps.

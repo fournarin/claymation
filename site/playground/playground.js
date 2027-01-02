@@ -70,9 +70,11 @@ async function linkFor(code) {
   if ($('orbit').checked) h.set('orbit', '');
   return '#' + h.toString().replace(/orbit=(&|$)/, 'orbit$1');
 }
+// Packing the code takes a moment, and an old link must not land on a newer one.
+let links = 0;
 async function saveLink() {
-  const hash = await linkFor(doc());
-  if (hash !== location.hash) history.replaceState(null, '', hash);
+  const mine = ++links, hash = await linkFor(doc());
+  if (mine === links && hash !== location.hash) history.replaceState(null, '', hash);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
