@@ -3,7 +3,7 @@ export interface SoundOptions { gain?: number; pitch?: number; /** -1 left, 1 ri
 export type SoundName = 'step' | 'pop' | 'plop' | 'boing' | 'whoosh' | 'thud' | 'bump' | 'splash' | 'squeak' | 'polish' | 'click' | 'tap' | 'knock' | 'ding' | 'bike' | 'sparkle' | 'magic' | 'creak' | 'crash' | 'clatter' | 'rustle' | 'flap' | 'rise' | 'fall' | 'skid' | 'roll' | 'slam' | 'sizzle'
   | 'laugh' | 'giggle' | 'ah' | 'oh' | 'hm' | 'huh' | 'wow' | 'yay' | 'gasp' | 'sigh' | 'ouch' | 'scream' | 'cry' | 'sneeze' | 'snore' | 'talk' | 'meow' | 'bark' | 'honk' | 'quack' | 'chirp';
 export type AmbientName = 'birds' | 'sea' | 'wind' | 'rain' | 'night' | 'room' | 'city' | 'machine';
-export type MusicName = 'playful' | 'tender' | 'sneaky' | 'sad' | 'triumph' | 'lazy';
+export type MusicName = 'playful' | 'tender' | 'sneaky' | 'sad' | 'triumph' | 'lazy' | 'waltz';
 export interface Sound {
   music?: MusicName | null; ambient?: AmbientName | AmbientName[] | null;
   /** From and to, in seconds: the music stops. */

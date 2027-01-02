@@ -119,7 +119,7 @@ export const AMBIENT = {
 };
 
 // ---- music ---------------------------------------------------------------------------------------------------------
-// bpm, root, scale, chords (steps of the scale), what plays the tune, how much of it there is.
+// bpm, beats in a bar (4), root, scale, chords (steps of the scale), what plays the tune, how much of it there is.
 export const MUSIC = {
   playful: { bpm: 132, root: 60, scale: [0, 2, 4, 5, 7, 9, 11], chords: [0, 3, 4, 0, 5, 3, 4, 0], lead: marimba, comp: 'uke', bass: true, shake: true, busy: 0.72 },
   tender: { bpm: 84, root: 65, scale: [0, 2, 4, 5, 7, 9, 11], chords: [0, 5, 3, 4, 0, 5, 3, 0], lead: musicbox, comp: 'pad', bass: false, shake: false, busy: 0.5 },
@@ -127,22 +127,24 @@ export const MUSIC = {
   sad: { bpm: 72, root: 62, scale: [0, 2, 3, 5, 7, 8, 10], chords: [0, 5, 3, 4, 0, 5, 3, 0], lead: musicbox, comp: 'pad', bass: false, shake: false, busy: 0.4 },
   triumph: { bpm: 126, root: 60, scale: [0, 2, 4, 5, 7, 9, 11], chords: [0, 4, 5, 3, 0, 4, 3, 0], lead: clarinet, comp: 'uke', bass: true, shake: true, busy: 0.8 },
   lazy: { bpm: 92, root: 67, scale: [0, 2, 4, 5, 7, 9, 10], chords: [0, 3, 0, 4, 0, 3, 4, 0], lead: clarinet, comp: 'uke', bass: true, shake: false, busy: 0.45 },
+  waltz: { bpm: 156, beats: 3, root: 62, scale: [0, 2, 4, 5, 7, 9, 11], chords: [0, 1, 4, 0, 3, 0, 4, 0], lead: musicbox, comp: 'pizz', bass: true, shake: false, busy: 0.7 },
 };
 function tune(name, seconds, seed) {
   const M = MUSIC[name], r = rng(seed * 31 + 7), notes = []; if (!M) throw new Error(`sound: no music called "${name}". There is ${Object.keys(MUSIC).join(', ')}`);
-  const bars = Math.max(2, Math.round((seconds - 0.4) / (240 / M.bpm))), beat = Math.max(0.3, (seconds - Math.min(1, seconds * 0.15)) / ((bars - 1) * 4 + 0.5)), note = (k) => M.root + M.scale[((k % 7) + 7) % 7] + 12 * Math.floor(k / 7);
+  const beats = M.beats ?? 4, strong = beats === 3 ? 6 : 4;      // strong: a waltz leans on one, the others on one and three (in half beats)
+  const bars = Math.max(2, Math.round((seconds - 0.4) / (beats * 60 / M.bpm))), beat = Math.max(0.3, (seconds - Math.min(1, seconds * 0.15)) / ((bars - 1) * beats + 0.5)), note = (k) => M.root + M.scale[((k % 7) + 7) % 7] + 12 * Math.floor(k / 7);
   const put = (at, b, g, pan) => notes.push({ at: Math.max(0, at + 0.012 * (r() - 0.5)), b: times(b, g), pan });      // nobody plays exactly on the beat
   // One bar of rhythm and shape, said again over each chord with the odd change: that is what makes it a tune.
-  const motif = () => { const m = []; let step = [0, 2, 4][Math.floor(r() * 3)]; for (let e = 0; e < 8; e++) { if (e === 0 || r() < M.busy * (e % 2 ? 0.55 : 1)) { m.push([e, step]); step = clamp(step + [-2, -1, 1, 1, 2][Math.floor(r() * 5)], -1, 8); } } return m; };
+  const motif = () => { const m = []; let step = [0, 2, 4][Math.floor(r() * 3)]; for (let e = 0; e < beats * 2; e++) { if (e === 0 || r() < M.busy * (e % 2 ? 0.55 : 1)) { m.push([e, step]); step = clamp(step + [-2, -1, 1, 1, 2][Math.floor(r() * 5)], -1, 8); } } return m; };
   const A = motif(), B = motif();
   for (let b = 0; b < bars; b++) {
-    const t0 = b * beat * 4, last = b === bars - 1, c = last ? 0 : bars < 5 ? M.chords[bars - b === 2 ? 2 : b % 2 ? 1 : 0] : M.chords[b % 8], triad = [c, c + 2, c + 4];
+    const t0 = b * beat * beats, last = b === bars - 1, c = last ? 0 : bars < 5 ? M.chords[bars - b === 2 ? 2 : b % 2 ? 1 : 0] : M.chords[b % 8], triad = [c, c + 2, c + 4];
     if (last) { triad.concat(c + 7).forEach((k, i) => put(t0 + i * 0.03, M.comp === 'pad' ? pad(note(k), 0.9) : pluck(note(k), 1.4, r), M.comp === 'pad' ? 0.09 : 0.34, (i - 1.5) * 0.2)); put(t0, M.lead(note(7), 0.7), 0.5, 0.1); if (M.bass) put(t0, tuba(note(0) - 24, 0.7), 0.7, 0); break; }
-    if (M.comp === 'pad') triad.forEach((k, i) => put(t0, pad(note(k) - 12, beat * 4), 0.085, (i - 1) * 0.4));
-    else for (const q of M.comp === 'uke' ? [1, 2.5, 3] : [1, 3]) triad.forEach((k, i) => put(t0 + q * beat + i * 0.014, pluck(note(k), M.comp === 'uke' ? 0.45 : 0.18, r, { soft: 0.6, ring: 0.99 }), 0.24, -0.35));
-    if (M.bass) { put(t0, tuba(note(c) - 24, beat * 0.9), 0.7, 0); put(t0 + 2 * beat, tuba(note(c + (b % 2 ? 2 : 4)) - 24 - (c > 2 ? 12 : 0) + 0, beat * 0.9), 0.5, 0); }
-    if (M.shake) for (let e = 0; e < 8; e++) put(t0 + e * beat / 2, shaker(0.1, r), e % 2 ? 0.22 : 0.1, 0.4);
-    const m = b % 4 === 2 ? B : A; m.forEach(([e, k], i) => { const next = m[i + 1]?.[0] ?? 8; let step = k + c; if (e % 4 === 0 && !triad.some((q) => (q - step) % 7 === 0)) step -= 1; const g = M.short ? 0.18 : Math.min(1.2, (next - e) * beat / 2); put(t0 + e * beat / 2, M.lead(note(step), g), (e % 4 ? 0.36 : 0.46) * (M.lead === clarinet ? 0.6 : 1), 0.15); });
+    if (M.comp === 'pad') triad.forEach((k, i) => put(t0, pad(note(k) - 12, beat * beats), 0.085, (i - 1) * 0.4));
+    else for (const q of beats === 3 ? [1, 2] : M.comp === 'uke' ? [1, 2.5, 3] : [1, 3]) triad.forEach((k, i) => put(t0 + q * beat + i * 0.014, pluck(note(k), M.comp === 'uke' ? 0.45 : 0.18, r, { soft: 0.6, ring: 0.99 }), 0.24, -0.35));
+    if (M.bass) { put(t0, tuba(note(c) - 24, beat * 0.9), 0.7, 0); if (beats > 3) put(t0 + 2 * beat, tuba(note(c + (b % 2 ? 2 : 4)) - 24 - (c > 2 ? 12 : 0) + 0, beat * 0.9), 0.5, 0); }
+    if (M.shake) for (let e = 0; e < beats * 2; e++) put(t0 + e * beat / 2, shaker(0.1, r), e % 2 ? 0.22 : 0.1, 0.4);
+    const m = b % 4 === 2 ? B : A; m.forEach(([e, k], i) => { const next = m[i + 1]?.[0] ?? beats * 2; let step = k + c; if (e % strong === 0 && !triad.some((q) => (q - step) % 7 === 0)) step -= 1; const g = M.short ? 0.18 : Math.min(1.2, (next - e) * beat / 2); put(t0 + e * beat / 2, M.lead(note(step), g), (e % strong ? 0.36 : 0.46) * (M.lead === clarinet ? 0.6 : 1), 0.15); });
   }
   return notes;
 }

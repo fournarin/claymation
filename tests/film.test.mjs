@@ -100,6 +100,32 @@ test('every sound can be heard, does not clip, and the instruments are in tune',
   for (const [name, up] of [['pluck', 1], ['marimba', 1], ['musicbox', 2], ['clarinet', 1]]) { const b = sound.INSTRUMENTS[name](60, 1, r), on = power(b, hz * up); for (const c of [-25, 25]) assert.ok(on > power(b, hz * up * 2 ** (c / 1200)), `${name} is off by over 12 cents`); }
 });
 
+// A few samples of each, from before a mood could choose its beats. Any other note, time or loudness moves them. Rounded, because Math.sin is not the same to the last digit everywhere.
+test('the moods that count to four sound as they always did', () => {
+  const was = {
+    playful: [[-0.003, -0.115, 0.331, 0.111, -0.058, -0.09], [-0.008, 0.042, -0.124, 0.011, -0.124, 0.037]],
+    tender: [[0.175, -0.108, 0.226, -0.446, 0.185, -0.379], [0.198, 0.218, -0.081, -0.359, 0.181, 0.154]],
+    sneaky: [[-0.021, 0, -0.007, -0.033, 0, -0.07], [0.001, -0.001, 0.093, -0.001, -0.041, 0.23]],
+    sad: [[0.25, -0.091, -0.019, -0.076, 0.211, -0.104], [0.091, -0.099, 0.309, 0.109, 0.032, 0.085]],
+    triumph: [[0.121, -0.003, -0.152, 0.127, 0.003, -0.22], [-0.203, 0.042, 0.063, 0.11, -0.072, -0.249]],
+    lazy: [[-0.054, 0.001, 0.189, 0.041, 0.045, 0.232], [-0.107, -0.074, 0.102, -0.029, -0.079, -0.015]],
+  };
+  for (const [music, films] of Object.entries(was)) films.forEach((want, i) => {
+    const [l] = sound.soundtrack({ music }, [5, 16][i]);
+    want.forEach((x, k) => { const y = l[Math.floor((l.length * (k + 1)) / 7)]; assert.ok(Math.abs(x - y) < 0.002, `${music}, ${[5, 16][i]} s: sample ${k + 1} is ${y.toFixed(3)} and was ${x}`); });
+  });
+});
+
+test('a waltz counts to three: the bass on one, the chords on two and three', () => {
+  const beat = 9 / 21.5;      // ten seconds are eight bars, and the last chord rings for half a beat and a second
+  const heard = (part) => {
+    sound.MUSIC.part = { ...sound.MUSIC.waltz, lead: () => new Float32Array(1), ...part };
+    try { const [l] = sound.soundtrack({ music: 'part' }, 10), loud = (t) => { let n = 0; for (let i = Math.round((t + 0.02) * sound.RATE), e = i + 0.15 * sound.RATE; i < e; i++) n += l[i] ** 2; return Math.sqrt(n); }; return Array.from({ length: 7 }, (_, b) => [0, 1, 2].map((q) => loud((b * 3 + q) * beat))); } finally { delete sound.MUSIC.part; }
+  };
+  for (const [one, two, three] of heard({ bass: false })) assert.ok(one < 0.3 * Math.min(two, three), `chords: ${[one, two, three]}`);
+  for (const [one, two, three] of heard({})) assert.ok(one > 1.5 * Math.max(two, three), `bass: ${[one, two, three]}`);
+});
+
 test('the music stops for a hush, is as long as the film, and a wrong name is refused', () => {
   for (const music of Object.keys(sound.MUSIC)) {
     const [l, r] = sound.soundtrack({ music, hush: [[2, 3]] }, 5), loud = (a, b) => { let n = 0; for (let i = a * sound.RATE; i < b * sound.RATE; i++) n += l[i] ** 2; return Math.sqrt(n / ((b - a) * sound.RATE)); };

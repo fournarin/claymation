@@ -40,7 +40,7 @@ A film without sound is scrolled past. Return `sound` from `build()`, and `--mp4
 
 ```js
 sound: {
-  music: 'sneaky',                     // playful tender sneaky sad triumph lazy. It ends when the film ends
+  music: 'sneaky',                     // playful tender sneaky sad triumph lazy waltz. It ends when the film ends
   ambient: 'birds',                    // birds sea wind rain night room city machine, or a list
   hush: [[3.7, 6.2]],                  // the music stops here: just before the turn, until the release
   at: [[0.4, 'step'], [3.9, 'thud'], [6.2, 'laugh', { pitch: 1.5, pan: -0.4 }]],
