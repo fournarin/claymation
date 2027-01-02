@@ -529,9 +529,11 @@ test('a caption is in the film while it is said, inside the safe window, and one
   // Without captions the words of the last time are still there. They may be somebody's own, so they stay.
   say(''); assert.match(render(scene, '--size', `${W}x${H}`, '--mp4', '--out', out), /said\.mp4\n.*said\.srt is from before/);
   assert.ok(fs.existsSync(`${out}.srt`));
-  for (const [words, look, why] of [['Pie \u{10fffd}', {}, /finds no font here/], ['Pie', { font: 'No Such Font' }, /finds no font called "No Such Font"/]]) {
-    say(words, look); assert.throws(() => render(scene, '--size', `${W}x${H}`, '--mp4', '--out', `${out}-not`), why);
-  }
+  const stops = (words, look) => { let why; say(words, look); assert.throws(() => render(scene, '--size', `${W}x${H}`, '--mp4', '--out', `${out}-not`), (e) => Boolean(why = e.message)); return why; };
+  assert.match(stops('Pie \u{10fffd}'), /finds no font here/);
+  const other = /finds no font called "No Such Font" here, and would take (\w+)/.exec(stops('Pie', { font: 'No Such Font' }))?.[1];
+  assert.match(stops('Pie', { font: other.slice(0, -1) }), /finds no font called/, `${other} is not the font that was asked for, although the name is in it`);
+  say('Pie', { font: other }); render(scene, '--size', `${W}x${H}`, '--gif', '--out', `${out}-other`);      // and this one is there
   for (const kind of ['mp4', 'srt']) assert.ok(!fs.existsSync(`${out}-not.${kind}`));
 });
 

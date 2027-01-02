@@ -81,7 +81,7 @@ captions: {
 }
 ```
 
-`font` is the name of one that is installed, and the render stops if it is not. `size` is 1 for the usual one. `top: true` puts the words at the top of the clear part, for a moment that needs the room further down.
+`font` is the name of one that is installed, and the render stops if ffmpeg does not know it. `size` is 1 for the usual one and 4 at most. `top: true` puts the words at the top of the clear part, for a moment that needs the room further down.
 
 ## Small effects
 

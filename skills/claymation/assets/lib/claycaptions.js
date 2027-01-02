@@ -52,7 +52,7 @@ export function captions(said, film) {
     if (bad) throw new Error(`captions: there is no option "${bad}". There are length, ${Object.keys(LOOK).join(', ')}`);
     if (odd) throw new Error(`captions: ${odd} is ${JSON.stringify(look[odd])}. Write a colour as 0xffd84a or '#ffd84a'`);
     if (!/^[^,\n]+$/.test(look.font ?? '')) throw new Error(`captions: font is the name of one font, such as 'Georgia', and not "${look.font}"`);
-    if (!(look.size > 0)) throw new Error(`captions: size is ${look.size}. 1 is the usual, 1.2 a fifth larger`);
+    if (!(look.size > 0 && look.size <= 4)) throw new Error(`captions: size is ${look.size}. 1 is the usual, 1.2 a fifth larger, and 4 the largest: two lines of it still fit in the picture`);
     const fits = Math.floor(usual / look.size), lines = split(text, fits / 2), to = Math.min(from + length, next[i + 1]?.[0] ?? lap, lap);
     if (typeof length !== 'number') throw new Error(`captions: the length of "${text}" has to be a number of seconds`);
     if (lines.length > 2 || letters(text) > fits) throw new Error(`captions: "${text}" does not fit in two lines. They hold about ${fits} letters in a film of this shape, or ${Math.floor(fits / 1.8)} Chinese, Japanese or Korean ones: make two captions of it`);
