@@ -98,7 +98,9 @@ function tick() {
 }
 
 // The scene as a 3D model with its loop as stop-motion keys, for Blender, a game engine or an AR viewer.
-// Exporting poses the scene at every frame, so it is put back on the frame it was showing afterwards.
+// Exporting poses the scene at every frame, so it is put back on the frame it was showing afterwards. Until then whatever
+// else is asked for waits: a picture would be of the wrong frame, and a step would be undone.
+let model = null;
 async function exportGLB(name = 'clay') {
   if (!stage) throw new Error('no scene on screen');
   const { toGLB } = await import('../lib/clayexport.js');
@@ -129,14 +131,18 @@ const does = {
     const { frame } = stage.clock;
     stage.renderer.domElement.toBlob(async (b) => { const file = await b.arrayBuffer(); report({ type: 'png', file, frame }, [file]); });
   },
-  async glb({ name }) {
-    try { const file = await exportGLB(name); report({ type: 'glb', file }); } catch (err) { report({ type: 'glb', error: err.message }); }
+  glb({ name }) {
+    model = exportGLB(name).then((file) => report({ type: 'glb', file }), (err) => report({ type: 'glb', error: err.message }));
   },
   dispose: () => stage.dispose(),
 };
 // Any site can put this page in a frame of its own, and there an open one would run that site's code as ours.
 const closed = self.origin === 'null';
-addEventListener('message', (e) => { if (closed && e.source === parent && (stage || e.data.type === 'run')) does[e.data.type]?.(e.data); });
+addEventListener('message', async (e) => {
+  if (!closed || e.source !== parent || !(stage || e.data.type === 'run')) return;
+  await model;
+  does[e.data.type]?.(e.data);
+});
 
 // The playground's keys work in here too. The stage has keys of its own, and only one of the two should act.
 document.addEventListener('keydown', (e) => {

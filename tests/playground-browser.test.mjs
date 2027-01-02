@@ -170,7 +170,11 @@ test('a scene from a link reaches neither the page nor what the browser keeps fo
 });
 
 test('the buttons and keys still work the scene in its closed frame', { skip, timeout: 180000 }, async () => {
-  const keep = `window.saved = []; HTMLAnchorElement.prototype.click = async function () { const b = await (await fetch(this.href)).arrayBuffer(); saved.push([this.download, String.fromCharCode(...new Uint8Array(b, 0, 4))]); };`;
+  const keep = `window.saved = []; HTMLAnchorElement.prototype.click = async function () { const b = await (await fetch(this.href)).arrayBuffer(); saved.push([this.download, String.fromCharCode(...new Uint8Array(b, 0, 4))]); };
+    // Writing the model takes a second, as it can on a slow machine, and the page hears when it begins.
+    const { set } = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'srcdoc'), slow = (read) => function (b) { parent.postMessage('writing', '*'); setTimeout(() => read.call(this, b), 1000); };
+    Object.defineProperty(HTMLIFrameElement.prototype, 'srcdoc', { set(html) { set.call(this, html.replace('<head>', '<head><script>FileReader.prototype.readAsArrayBuffer = (' + slow + ')(FileReader.prototype.readAsArrayBuffer)</' + 'script>')); } });
+    addEventListener('message', (e) => { if (e.data === 'writing') window.writing = true; });`;
   const t = await page({ hash: '#example=ball', init: keep }), clock = `document.querySelector('#clock').textContent`, hit = (id) => t.js(`document.querySelector('#${id}').click()`);
   assert.ok((await t.until(`/sculpted in/.test(document.querySelector('#status .msg').textContent)`, 60000)) >= 0);
   assert.ok((await t.until(`!${clock}.endsWith(' f0')`, 30000)) >= 0, 'it plays');
@@ -179,6 +183,7 @@ test('the buttons and keys still work the scene in its closed frame', { skip, ti
   await t.js(`for (let i = 0; i < 3; i++) document.querySelector('#next').click()`);
   assert.ok((await t.until(`${clock} === '1.25s f15' && document.querySelector('#scrub').value === '1.25'`, 20000)) >= 0, 'three quick presses are three frames');
   await t.js(`document.querySelector('#light').value = 'night'; document.querySelector('#light').onchange()`); await hit('glb');
+  assert.ok((await t.until('window.writing', 30000)) >= 0, 'the model is being made');
   await t.js(`for (const id of ['snap', 'next', 'snap']) document.querySelector('#' + id).click()`);
   assert.ok((await t.until(`saved.length === 3 && document.querySelector('#glb').textContent === 'GLB'`, 60000)) >= 0, 'the model and both pictures are saved');
   assert.deepEqual((await t.js('saved')).sort(), [['ball-15.png', '\x89PNG'], ['ball-16.png', '\x89PNG'], ['ball.glb', 'glTF']]);
