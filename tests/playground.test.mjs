@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { pack, unpack } from '../site/playground/link.js';
 import { scenes, fillPicker } from '../site/playground/scenes.mjs';
+import { mine } from '../site/playground/mine.js';
 
 const repo = path.resolve(import.meta.dirname, '..');
 const read = (p) => fs.readFileSync(path.join(repo, p), 'utf8');
@@ -344,4 +345,41 @@ test('the console remembers whether it was open, keeping Clear and aria-expanded
   assert.equal(closed.els.logs.hidden, true);
   assert.equal(closed.els['logs-clear'].hidden, true);
   assert.equal(closed.els['logs-toggle'].attrs['aria-expanded'], 'false');
+});
+
+test('scenes are kept by name beside the draft, and a browser that keeps nothing says so', () => {
+  const source = read('site/playground/playground.js').match(/const store = (\{[\s\S]*?\n\});/)[1];
+  const over = (localStorage) => mine(new Function('localStorage', `return ${source}`)(localStorage));
+  const mem = new Map([['claymation.playground.draft', '// my draft']]), names = (k) => k.all().map((s) => s.name);
+  let full = false;
+  const kept = over({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { if (full) throw new Error('QuotaExceededError'); mem.set(k, v); } });
+
+  assert.deepEqual(kept.all(), [], 'nothing is kept to begin with');
+  assert.ok(kept.save('Frog', '// frog')); assert.ok(kept.save('ดินปั้น "2"', '// clay'));
+  assert.deepEqual(names(kept), ['ดินปั้น "2"', 'Frog'], 'the newest is first');
+  assert.ok(kept.save('Frog', '// a better frog'));
+  assert.deepEqual(kept.all().find((s) => s.name === 'Frog'), { name: 'Frog', code: '// a better frog' }, 'the same name again replaces that scene');
+  assert.equal(kept.all().length, 2);
+  assert.ok(kept.rename('Frog', 'Toad'));
+  assert.deepEqual(kept.all(), [{ name: 'Toad', code: '// a better frog' }, { name: 'ดินปั้น "2"', code: '// clay' }], 'a new name, the same place and code');
+
+  full = true;
+  assert.equal(kept.save('Fox', '// fox'), false, 'a full browser is reported');
+  assert.equal(kept.rename('Toad', 'Frog'), false);
+  assert.deepEqual(names(kept), ['Toad', 'ดินปั้น "2"'], 'and what was there is still there');
+  full = false;
+  assert.ok(kept.remove('Toad')); assert.deepEqual(names(kept), ['ดินปั้น "2"']);
+  assert.equal(mem.get('claymation.playground.draft'), '// my draft', 'none of it touches the draft');
+
+  const no = () => { throw new Error('SecurityError'); }, blocked = over({ getItem: no, setItem: no });
+  assert.deepEqual(blocked.all(), []); assert.equal(blocked.save('Fox', '// fox'), false, 'blocked storage is reported, not thrown');
+});
+
+test('the clock is written when its text changes, not on every frame of the screen', () => {
+  const body = read('site/playground/playground.js').match(/\(function tick\(\) \{\n([\s\S]*?)\n\}\)\(\);/)[1];
+  const wrote = [], clock = { get textContent() { return wrote.at(-1) ?? ''; }, set textContent(v) { wrote.push(v); } }, scrub = {};
+  const frame = (t, at) => new Function('requestAnimationFrame', 'tick', 'stage', 'playing', 'document', '$', body)(() => {}, null, { clock: { t, frame: at } }, true, {}, (id) => (id === 'clock' ? clock : scrub));
+  for (let i = 0; i < 5; i++) frame(0.25, 3);
+  assert.deepEqual(wrote, ['0.25s f3']);
+  frame(4 / 12, 4); assert.deepEqual(wrote, ['0.25s f3', '0.33s f4']); assert.equal(scrub.value, String(4 / 12), 'the scrubber moves with it');
 });

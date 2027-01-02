@@ -1,0 +1,89 @@
+// The playground's own pages in a real Chrome: keeping scenes by name, a browser that keeps nothing, and a start that does
+// not wait for the other examples. Skipped where no Chrome is found.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { serve, launch, findChrome, undrawn } from './chrome.mjs';
+
+const chrome = findChrome(), skip = chrome ? false : 'no Chrome here (set CHROME to its path)';
+const site = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-playground-'));
+let srv, browser;
+after(() => { browser?.close(); srv?.close(); fs.rmSync(site, { recursive: true, force: true }); });
+
+// A playground with a draft from an earlier visit. `said` lists what the browser asked, `answer` is what it gets.
+const DRAFT = "// my draft\nexport const meta = { seconds: 1, fps: 12 };\nexport function build() {}";
+async function page({ draft = DRAFT, init = '', hash = '' } = {}) {
+  if (!browser) { execFileSync(process.execPath, [path.join(import.meta.dirname, '../site/build.mjs'), site]); srv = await serve(site); browser = await launch({ chrome }); }
+  const t = await browser.open(); t.said = []; t.answer = { accept: true };
+  t.listen('Page.javascriptDialogOpening', (d) => { t.said.push(d.message); t.send('Page.handleJavaScriptDialog', t.answer); });
+  await t.size(390, 844, { mobile: true });
+  await t.go(`http://127.0.0.1:${srv.address().port}/webpage.js`);      // any file of the site, to fill its storage before the playground opens
+  await t.js(`localStorage.clear(); localStorage.setItem('claymation.playground.draft', ${JSON.stringify(draft)})`);
+  await t.go(`http://127.0.0.1:${srv.address().port}/playground/${hash}`, { init: undrawn + init });
+  return t;
+}
+const code = `[...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\\n')`, note = `document.querySelector('#mine-note').textContent`;
+const names = `[...document.querySelectorAll('#mine-list li')].map((l) => l.dataset.name)`;
+const key = async (t, k, text) => { await t.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: k, windowsVirtualKeyCode: { Enter: 13, Escape: 27 }[k], text }); await t.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: k }); };
+const press = async (t, sel) => { await t.js(`document.querySelector(${JSON.stringify(sel)}).focus()`); await key(t, 'Enter', '\r'); };
+const name = async (t, text) => { await t.js(`document.querySelector('#mine-name').select()`); await t.send('Input.insertText', { text }); await key(t, 'Enter', '\r'); };
+
+test('a scene is kept by name, opened again, renamed and deleted with the keyboard on a phone, and the draft stays', { skip, timeout: 180000 }, async () => {
+  const t = await page(), row = (act) => `#mine-list [data-act=${act}]`;
+  assert.ok((await t.until(`${code} === ${JSON.stringify(DRAFT)}`)) >= 0, 'the draft from before is there');
+  await press(t, '#mine'); assert.ok(await t.js(`document.querySelector('#mine-box').matches(':modal')`));
+  await name(t, '  Frog '); assert.deepEqual([await t.js(names), await t.js(note)], [['Frog'], 'Saved as “Frog”.']);
+  const small = await t.js(`[...document.querySelectorAll('#mine-box button, #mine-name')].filter((b) => { const r = b.getBoundingClientRect(); return r.height < 44 || r.left < 0 || r.right > innerWidth; }).length`);
+  assert.equal(small, 0, 'everything in it is big enough for a thumb and on the screen');
+  await key(t, 'Escape'); assert.equal(await t.js(`document.activeElement.id`), 'mine', 'Escape goes back to the button');
+
+  await t.js(`document.querySelector('#example').value = 'ball'; document.querySelector('#example').onchange()`);
+  assert.ok((await t.until(`!${code}.includes('my draft')`)) >= 0); assert.deepEqual(t.said, [], 'a scene that is kept makes room without a question');
+  await press(t, '#mine'); await press(t, row('open'));
+  assert.equal(await t.js(code), DRAFT); assert.equal(await t.js(`document.querySelector('#mine-box').open`), false);
+
+  await t.js(`document.querySelector('.cm-content').focus()`); await t.send('Input.insertText', { text: '// edited ' });
+  t.answer = { accept: false }; await press(t, '#mine'); await press(t, row('open'));
+  assert.match(t.said.pop(), /^Replace your code with “Frog”\?/); assert.match(await t.js(code), /^\/\/ edited /, 'edits are not thrown away without asking');
+  await name(t, 'Frog'); assert.deepEqual(t.said, [], 'the scene that is open is saved again without a question');
+
+  t.answer = { accept: true, promptText: 'Toad' }; await press(t, row('rename'));
+  assert.deepEqual([await t.js(names), await t.js(`document.activeElement.getAttribute('aria-label')`)], [['Toad'], 'Rename Toad'], 'and the keyboard stays on the row');
+  assert.ok((await t.until(`localStorage.getItem('claymation.playground.draft').startsWith('// edited ')`, 5000)) >= 0);
+  await t.go('about:blank'); await t.go(`http://127.0.0.1:${srv.address().port}/playground/`);
+  assert.ok((await t.until(`${code}.startsWith('// edited // my draft')`)) >= 0, 'the draft is the last edit, as before');
+  await press(t, '#mine'); assert.deepEqual(await t.js(names), ['Toad'], 'it is there on the next visit');
+  await press(t, row('delete')); assert.deepEqual([await t.js(names), await t.js(`document.activeElement.id`)], [[], 'mine-close']);
+  assert.deepEqual(t.logs, []); await t.close();
+});
+
+test('a browser that blocks storage, or is full, says so in one line and goes on working', { skip, timeout: 180000 }, async () => {
+  const blocked = `Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError'); } });`;
+  const full = `Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };`;
+  for (const init of [blocked, full]) {
+    const t = await page({ init: `if (location.pathname.includes('playground')) { ${init} }`, hash: '#example=ball' });
+    assert.ok((await t.until(`/sculpted in/.test(document.querySelector('#status .msg').textContent)`, 60000)) >= 0, 'the scene runs');
+    await press(t, '#mine'); await name(t, 'Frog');
+    assert.match(await t.js(note), /^Not saved: /); assert.deepEqual(await t.js(names), []);
+    await key(t, 'Escape'); await t.js(`document.querySelector('.cm-content').focus()`); await t.send('Input.insertText', { text: '// ' });
+    assert.ok((await t.until(`document.querySelector('#toast.show')?.textContent.startsWith('Not saved: ')`, 3000, 20)) >= 0, 'a draft that is not kept is said too');
+    assert.deepEqual(t.logs, []); await t.close();
+  }
+});
+
+test('the scene that is wanted starts before the other examples are there, and goes by its name once they are', { skip, timeout: 180000 }, async () => {
+  const rocket = fs.readFileSync(path.join(import.meta.dirname, '../skills/claymation/assets/scenes/rocket.js'), 'utf8');
+  let arrive; const held = new Promise((r) => { arrive = r; });
+  await page().then((t) => t.close()); srv.hold = (url) => url.endsWith('/scenes/rocket.js') && held;
+  const from = srv.hits.length, t = await page({ draft: rocket });
+  assert.ok((await t.until(`/sculpted in/.test(document.querySelector('#status .msg').textContent)`, 60000)) >= 0, 'the draft is up while an example is still on its way');
+  assert.equal(await t.js(`document.querySelector('#example').value`), '');
+  srv.hold = null; arrive();
+  assert.ok((await t.until(`document.querySelector('#example').value === 'rocket' && location.hash === '#example=rocket'`, 10000)) >= 0, 'a draft that is the same as an example is that example');
+  const hits = srv.hits.slice(from), three = hits.findLastIndex((h) => h.startsWith('/three-'));
+  assert.ok(three > 0 && hits.findIndex((h) => h.startsWith('/scenes/')) > three, 'no example is asked for before three.js is there');
+  assert.deepEqual(t.logs, []); await t.close();
+});

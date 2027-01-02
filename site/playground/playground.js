@@ -12,12 +12,13 @@ import {
   HighlightStyle, syntaxHighlighting, setDiagnostics, tags as t,
 } from './vendor/codemirror.js';
 import { pack, unpack } from './link.js';
+import { mine, NOT_KEPT } from './mine.js';
 
 const $ = (id) => document.getElementById(id);
 const EXAMPLES = [...$('example').options].map((o) => o.value).filter(Boolean);      // site/build.mjs fills them in from the scenes there are
 const store = {
   get: (k, d = null) => { try { return localStorage.getItem('claymation.playground.' + k) ?? d; } catch { return d; } },
-  set: (k, v) => { try { localStorage.setItem('claymation.playground.' + k, v); } catch { /* private mode */ } },
+  set: (k, v) => { try { localStorage.setItem('claymation.playground.' + k, v); return true; } catch { return false; /* private mode, or full */ } },
 };
 const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 $('run-key').textContent = mac ? '⌘ ↵' : 'Ctrl ↵';
@@ -35,6 +36,16 @@ async function example(name) {
   return sources[name];
 }
 const exampleOf = (code) => EXAMPLES.find((n) => sources[n] === code) || '';
+// The examples nobody asked for yet come once the first run is over, as on a slow line they would hold up three.js. Having
+// them makes picking one quick, and code that is the same as one goes by its name.
+let asked = false;
+async function theOthers() {
+  if (asked) return;
+  asked = true;
+  await Promise.all(EXAMPLES.map((n) => example(n).catch(() => null)));
+  $('example').value = exampleOf(doc());
+  saveLink();
+}
 
 // What the hash asks for: { code, example, light, orbit }. Falls back to the last draft, then to the bunny.
 async function fromHash() {
@@ -83,7 +94,7 @@ const auto = $('auto');
 auto.checked = store.get('auto', '1') === '1';
 auto.onchange = () => { store.set('auto', auto.checked ? '1' : '0'); if (auto.checked && doc() !== lastRun) schedule(); };
 
-let timer = 0, draftTimer = 0;
+let timer = 0, draftTimer = 0, warned = false;
 const schedule = () => { clearTimeout(timer); timer = setTimeout(run, 1000); };
 const runKeys = keymap.of([
   { key: 'Mod-Enter', run: () => { run(); return true; } },
@@ -102,7 +113,7 @@ const view = new EditorView({
       EditorView.updateListener.of((u) => {
         if (!u.docChanged || loading) return;
         clearTimeout(draftTimer);
-        draftTimer = setTimeout(() => store.set('draft', doc()), 300);
+        draftTimer = setTimeout(() => { if (!store.set('draft', doc()) && !warned) { warned = true; toast(NOT_KEPT, 5000); } }, 300);
         $('example').value = exampleOf(doc());
         view.dispatch(setDiagnostics(view.state, []));
         if (auto.checked) schedule();
@@ -111,12 +122,14 @@ const view = new EditorView({
   }),
 });
 const doc = () => view.state.doc.toString();
-let loading = false;
+const kept = mine(store);
+let loading = false, opened = '';      // opened: the kept scene this code came from, which Save then replaces without asking
 function load(code) {
   loading = true;
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code }, selection: { anchor: 0 }, scrollIntoView: true });
   loading = false;
   $('example').value = exampleOf(code);
+  opened = kept.all().find((s) => s.code === code)?.name ?? '';
 }
 
 // Mark the line an error came from and bring it into view.
@@ -226,7 +239,7 @@ function run() {
     status('error', message, where);
     pointAt(where.line, where.col, message);
     $('veil').classList.add('gone');
-    drop();
+    drop(); theOthers();
   };
 
   next.onload = async () => {
@@ -267,6 +280,7 @@ function run() {
     next.style.transition = 'opacity .25s';
     requestAnimationFrame(() => { next.style.opacity = '1'; });
     $('veil').classList.add('gone');
+    theOthers();
     setTimeout(() => { if (old) { try { old.contentWindow.claymation?.stage?.dispose(); } catch { /* gone */ } old.remove(); } }, 300);
   };
 }
@@ -323,8 +337,10 @@ document.addEventListener('keydown', playbackKey);
   requestAnimationFrame(tick);
   if (!stage) return;
   const c = stage.clock;
+  const text = `${c.t.toFixed(2)}s f${Math.max(0, c.frame)}`;
+  if ($('clock').textContent === text) return;      // the clay moves 12 times a second and the screen 60: the same text again would still be laid out again
+  $('clock').textContent = text;
   if (playing && document.activeElement !== $('scrub')) $('scrub').value = String(c.t);
-  $('clock').textContent = `${c.t.toFixed(2)}s f${Math.max(0, c.frame)}`;
 })();
 
 // Light changes in place: the set's lights are swapped and the frame redrawn, with no re-sculpt.
@@ -385,14 +401,68 @@ addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && (e.key === 'Enter' || e.key === 's')) { e.preventDefault(); run(); }
 });
 
+// Ask before code that is kept nowhere makes room for another scene.
+function mayReplace(what) {
+  const code = doc();
+  return !code.trim() || Boolean(exampleOf(code)) || kept.all().some((s) => s.code === code) || confirm(`Replace your code with ${what}? Your edits are not saved anywhere else.`);
+}
 $('example').onchange = async () => {
   const name = $('example').value;
-  const current = doc();
-  if (!exampleOf(current) && current.trim() && !confirm(`Replace your code with the ${$('example').selectedOptions[0].text} scene? Your edits are not saved anywhere else.`)) {
+  if (!mayReplace(`the ${$('example').selectedOptions[0].text} scene`)) {
     $('example').value = '';
     return;
   }
   try { load(await example(name)); run(); } catch (err) { toast(err.message); }
+};
+
+// My scenes: the list is drawn afresh from storage every time, as another tab may have changed it.
+function showMine(note = '') {
+  $('mine-note').textContent = note;
+  $('mine-list').replaceChildren(...kept.all().map(({ name }) => {
+    const row = document.createElement('li');
+    row.dataset.name = name;
+    for (const [act, text] of [['open', name], ['rename', 'Rename'], ['delete', 'Delete']]) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.dataset.act = act; b.textContent = text;
+      b.setAttribute('aria-label', act === 'open' ? `Open ${name}` : `${text} ${name}`);
+      row.append(b);
+    }
+    return row;
+  }));
+}
+$('mine').onclick = () => { showMine(); $('mine-name').value = opened; $('mine-box').showModal(); };
+$('mine-form').onsubmit = (e) => {
+  e.preventDefault();
+  const name = $('mine-name').value.trim();
+  if (!name || (name !== opened && kept.all().some((s) => s.name === name) && !confirm(`Replace the “${name}” you saved before?`))) return;
+  const ok = kept.save(name, doc());
+  if (ok) opened = name;
+  showMine(ok ? `Saved as “${name}”.` : NOT_KEPT);
+};
+$('mine-list').onclick = (e) => {
+  const act = e.target.dataset.act, row = e.target.closest('li'), name = row?.dataset.name, list = kept.all();
+  if (!act) return;
+  const scene = list.find((s) => s.name === name), at = [...$('mine-list').children].indexOf(row);
+  if (!scene) return showMine(`“${name}” is no longer here.`);
+  if (act === 'open') {
+    if (!mayReplace(`“${name}”`)) return;
+    $('mine-box').close();
+    load(scene.code); opened = name; run();
+    return;
+  }
+  if (act === 'rename') {
+    const to = prompt(`A new name for “${name}”`, name)?.trim().slice(0, $('mine-name').maxLength);
+    if (!to || to === name) return;
+    if (list.some((s) => s.name === to)) showMine(`There is already a “${to}”. Pick another name.`);
+    else if (!kept.rename(name, to)) showMine(NOT_KEPT);
+    else { if (opened === name) $('mine-name').value = opened = to; showMine(`“${name}” is now “${to}”.`); }
+  } else {
+    if (!confirm(`Delete “${name}”? You cannot get it back.`)) return;
+    if (opened === name) opened = '';
+    showMine(kept.remove(name) ? `Deleted “${name}”.` : NOT_KEPT);
+  }
+  // The button that was pressed is gone with the old list, so the keyboard goes on from its place in the new one.
+  ($('mine-list').children[at]?.querySelector(`[data-act=${act}]`) ?? $('mine-close')).focus();
 };
 
 $('page').onclick = async () => {
@@ -451,8 +521,7 @@ addEventListener('hashchange', async () => {
 });
 
 // Start.
-Promise.all(EXAMPLES.map((n) => example(n).catch(() => null))).then(async () => {
-  const want = await fromHash();
+fromHash().then((want) => {
   $('light').value = ['studio', 'morning', 'golden', 'dusk', 'overcast', 'rainy', 'underwater', 'night', 'lamplight', 'candle', 'snow'].includes(want.light) ? want.light : '';
   $('orbit').checked = want.orbit;
   load(want.code);

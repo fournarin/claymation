@@ -32,6 +32,9 @@
     select { border: 0; border-radius: 10px; min-height: 44px; padding: 8px 30px 8px 14px; font-weight: 700; background: var(--cream); cursor: pointer; appearance: none;
              background-image: linear-gradient(45deg, transparent 50%, var(--soft) 50%), linear-gradient(135deg, var(--soft) 50%, transparent 50%);
              background-position: right 15px top 55%, right 10px top 55%; background-size: 5px 5px; background-repeat: no-repeat; }
+    /* Eight buttons and a picker in one row at 1366, and the picker beside My scenes on a small phone. */
+    header .btn { padding: 0 10px; }
+    #example { width: 185px; text-overflow: ellipsis; }
     label.toggle { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--soft); cursor: pointer; white-space: nowrap; }
     label.toggle input { accent-color: var(--red); width: 16px; height: 16px; margin: 0; }
 
@@ -75,6 +78,21 @@
              border-radius: 999px; font-weight: 700; transition: transform .25s; z-index: 10; pointer-events: none; }
     #toast.show { transform: translate(-50%, 0); }
 
+    #mine-box { width: min(480px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: 14px; border: 0; border-radius: 10px; background: var(--cream); color: var(--ink); overscroll-behavior: contain; }
+    #mine-box::backdrop { background: #2b242299; overflow: hidden; overscroll-behavior: contain; }
+    #mine-box form, #mine-list li { display: flex; align-items: center; gap: 6px; }
+    #mine-box h2 { flex: 1; margin: 0; font-size: 21px; font-weight: 900; font-stretch: 75%; }
+    #mine-form { flex-wrap: wrap; margin-top: 6px; }
+    #mine-form label { flex: 1 0 100%; font-weight: 700; }
+    #mine-name { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--soft); border-radius: 10px; background: #fff; color: inherit; font: inherit; font-size: 16px; }   /* under 16px an iPhone zooms in */
+    #mine-box p { margin: 10px 0 0; font-size: 13.5px; color: var(--soft); }
+    #mine-box #mine-note { color: var(--ink); font-weight: 700; }
+    #mine-list { list-style: none; margin: 10px 0 0; padding: 0; }
+    #mine-list:empty::before { content: "Nothing here yet. Save this scene and it waits for you here."; color: var(--soft); }
+    #mine-list li { border-top: 1px solid var(--line); }
+    #mine-list .btn { padding: 0 8px; }
+    #mine-list [data-act=open] { display: block; flex: 1; min-width: 0; padding-left: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; text-decoration: underline; text-underline-offset: .25em; }
+
     /* Editor colours: the same warm palette as the rest of the site. */
     .cm-editor { font: 13.5px/1.55 var(--mono); background: var(--cream); }
     .cm-editor .cm-gutters { background: #fbf2e5; color: #b29d84; border-right: 1px solid var(--line); }
@@ -115,6 +133,7 @@
       <option value="" hidden>Your scene</option>
       <!-- scenes -->
     </select>
+    <button class="btn" id="mine" type="button" aria-haspopup="dialog">My scenes</button>
     <label class="toggle" title="Re-sculpt a moment after you stop typing"><input type="checkbox" id="auto" checked> Auto-run</label>
     <span class="spacer"></span>
     <button class="btn primary" id="run" type="button">Run <kbd class="wide" id="run-key">Ctrl ↵</kbd></button>
@@ -161,6 +180,17 @@
       </div>
     </section>
   </main>
+  <dialog id="mine-box" closedby="any" aria-labelledby="mine-title">
+    <form method="dialog"><h2 id="mine-title">My scenes</h2><button class="btn" id="mine-close">Close</button></form>
+    <form id="mine-form">
+      <label for="mine-name">Save this scene as</label>
+      <input id="mine-name" required maxlength="60" autocomplete="off">
+      <button class="btn primary">Save</button>
+    </form>
+    <p id="mine-note" role="status"></p>
+    <ul id="mine-list" aria-labelledby="mine-title"></ul>
+    <p>They stay in this browser, on this device.</p>
+  </dialog>
   <div id="toast" role="status"></div>
 
   <script type="module" src="playground.js"></script>
