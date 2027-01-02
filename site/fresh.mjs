@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 export function needs(out, f, seen = new Set()) {
   if (seen.has(f) || !fs.existsSync(path.join(out, f))) return seen;
   seen.add(f);
-  for (const [, to] of fs.readFileSync(path.join(out, f), 'utf8').matchAll(/^(?:import|export)\s[^'"\n]*?from\s*'(\.[^']+)'/gm)) needs(out, path.posix.join(path.posix.dirname(f), to), seen);
+  for (const [, to] of fs.readFileSync(path.join(out, f), 'utf8').matchAll(/^(?:import|export)\s[^'"]*?from\s*'(\.[^']+)'/gm)) needs(out, path.posix.join(path.posix.dirname(f), to), seen);
   return seen;
 }
 

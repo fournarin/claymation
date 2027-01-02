@@ -79,6 +79,8 @@ async function run(code, { params = '', onReport = () => {} } = {}) {
   try {
     stage = await mountStage({ scene: mod, params: new URLSearchParams(params) });
   } catch (err) { fail(err); return null; }
+  // A scene says what it shows on its first line. That is what a screen reader gets for the picture.
+  Object.assign(stage.renderer.domElement, { role: 'img', ariaLabel: code.match(/^\s*\/\/\s*"?(.+?)"?\s*$/m)?.[1] ?? 'The clay scene' });
   // Change a number and a piece can outgrow its box, which cuts it flat. It looks like a bug unless somebody says so.
   let cut = null; stage.scene.traverse((o) => { const c = o.geometry && sculptCost(o.geometry); if (c?.cut && !cut && c.stack.includes(blobUrl)) cut = { sides: c.cut, ...locate(c) }; });
   report({ type: 'ready', cut, ms: Math.round(performance.now() - t0),
