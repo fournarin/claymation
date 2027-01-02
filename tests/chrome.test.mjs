@@ -16,6 +16,8 @@ test('browser logs ignore failed remote pictures but keep local and script error
   const thumb = 'https://pbs.twimg.com/amplify_video_thumb/1/img/abc';
   assert.equal(browserLogError({ level: 'error', text, url: thumb }, true), null);
   assert.deepEqual(browserLogError({ level: 'error', text, url: thumb }), ['log', `${text} ${thumb}`]);
+  // A machine without network buffers left is not the page's doing.
+  assert.equal(browserLogError({ level: 'error', text: 'Failed to load resource: net::ERR_NO_BUFFER_SPACE', url: 'http://127.0.0.1:3000/stage/stage.js' }), null);
   // Our own missing picture is still an error, and so is a script that did not load, wherever it lives.
   for (const url of ['http://127.0.0.1:3000/made/media/clayhack.jpg', 'http://localhost:3000/made/media/clayhack.jpg']) assert.deepEqual(browserLogError({ level: 'error', text, url }, true), ['log', `${text} ${url}`]);
   assert.deepEqual(browserLogError({ level: 'error', text, url: 'https://example.org/three.module.js' }), ['log', `${text} https://example.org/three.module.js`]);

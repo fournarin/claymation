@@ -143,7 +143,7 @@ Now it is yours. Copy one of those examples and change its numbers and colour, m
 
 ### Save and share
 
-Nothing is uploaded. The code runs in the browser on this device, and the playground keeps your last draft in this browser on this device only.
+Nothing is uploaded. The code runs in the browser on this device, and the playground keeps your last draft, and the scenes you save under **My scenes**, in this browser on this device only.
 
 **Share link** at the top copies a link that holds the whole scene: your code is packed into the link itself, after `#code=`. Whoever opens that link gets this exact scene and can change their own copy. As in part one, a link can show up in this device's history, and anyone with it can see the code, so do not type names in the code. **Download** saves the code as a file instead.
 

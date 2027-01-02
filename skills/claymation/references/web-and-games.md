@@ -64,7 +64,7 @@ URL options work on any page that passes `params`:
 
 Keys: Space pauses and plays, and `s` saves the current frame as a PNG.
 
-The full-window viewer `assets/stage/index.html?scene=<url>` uses all of this. It is the quickest way to show a user any scene in their browser. It shows the picture only: `sound` and `captions` are in the film that `--mp4` writes.
+The full-window viewer `assets/stage/index.html?scene=<url>` uses all of this. It is the quickest way to show a user any scene in their browser. The scene has to be on the same site as the viewer. It shows the picture only: `sound` and `captions` are in the film that `--mp4` writes.
 
 For a reel, add `&safezone` there. The view becomes a 9:16 frame in a window of any shape, and the parts that TikTok, Reels and Shorts cover are shaded: of 1080x1920, the top 288 pixels (status and tabs), the bottom 672 (caption and sound) and the right 192 (buttons). Keep faces, props and words in the clear part. The apps move these around and an ordinary post is covered less than an ad, so the margins are on the safe side. The guide lies over the canvas: `?orbit` still works under it, and a PNG saved with `s` does not have it. It belongs to this viewer, so your own pages and `render.mjs` never show it.
 

@@ -9,6 +9,7 @@ import { stars } from './stars.mjs';
 import { proof } from './proof/draw.mjs';
 import { tabs } from './tabs.mjs';
 import { ownThree } from './three.mjs';
+import { closed } from './closed.mjs';
 import { sketchModule } from './sketches.mjs';
 import { fillPicker } from './playground/scenes.mjs';
 import { PEOPLE, SHY } from '../scripts/people.js';
@@ -32,6 +33,7 @@ execFileSync(process.execPath, [path.join(repo, 'site/share.mjs'), out], { stdio
 const home = path.join(out, 'index.html'), helped = Object.keys({ ...PEOPLE, ...SHY }).filter((p) => p !== 'you').length;
 fs.writeFileSync(home, fs.readFileSync(home, 'utf8').replace(/<b>\d+ people<\/b>/, `<b>${helped} people</b>`));
 ownThree(repo, out, fresh(out));
+closed(out);
 // The gold pictures the README shows, from what facts.mjs looked up (FACTS).
 proof(path.join(out, 'proof'), process.env.FACTS);
 stars(out);

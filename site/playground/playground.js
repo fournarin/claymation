@@ -1,6 +1,6 @@
 // The playground: a code editor on the left, the scene on the right, re-sculpted when the code changes.
 //
-// The scene runs in preview.html inside an iframe, and every run gets a fresh iframe, so a run starts from a clean
+// The scene runs in preview.html inside a closed iframe, and every run gets a fresh iframe, so a run starts from a clean
 // WebGL context and a broken scene never takes the editor down with it. While a new run sculpts, the last good
 // one stays on screen; if the new code fails, it stays there and the error points at the line.
 //
@@ -12,12 +12,13 @@ import {
   HighlightStyle, syntaxHighlighting, setDiagnostics, tags as t,
 } from './vendor/codemirror.js';
 import { pack, unpack } from './link.js';
+import { mine, NOT_KEPT } from './mine.js';
 
 const $ = (id) => document.getElementById(id);
 const EXAMPLES = [...$('example').options].map((o) => o.value).filter(Boolean);      // site/build.mjs fills them in from the scenes there are
 const store = {
   get: (k, d = null) => { try { return localStorage.getItem('claymation.playground.' + k) ?? d; } catch { return d; } },
-  set: (k, v) => { try { localStorage.setItem('claymation.playground.' + k, v); } catch { /* private mode */ } },
+  set: (k, v) => { try { localStorage.setItem('claymation.playground.' + k, v); return true; } catch { return false; /* private mode, or full */ } },
 };
 const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 $('run-key').textContent = mac ? '⌘ ↵' : 'Ctrl ↵';
@@ -35,6 +36,16 @@ async function example(name) {
   return sources[name];
 }
 const exampleOf = (code) => EXAMPLES.find((n) => sources[n] === code) || '';
+// The examples nobody asked for yet come once the first run is over, as on a slow line they would hold up three.js. Having
+// them makes picking one quick, and code that is the same as one goes by its name.
+let asked = false;
+async function theOthers() {
+  if (asked) return;
+  asked = true;
+  await Promise.all(EXAMPLES.map((n) => example(n).catch(() => null)));
+  $('example').value = exampleOf(doc());
+  saveLink();
+}
 
 // What the hash asks for: { code, example, light, orbit }. Falls back to the last draft, then to the bunny.
 async function fromHash() {
@@ -59,9 +70,11 @@ async function linkFor(code) {
   if ($('orbit').checked) h.set('orbit', '');
   return '#' + h.toString().replace(/orbit=(&|$)/, 'orbit$1');
 }
+// Packing the code takes a moment, and an old link must not land on a newer one.
+let links = 0;
 async function saveLink() {
-  const hash = await linkFor(doc());
-  if (hash !== location.hash) history.replaceState(null, '', hash);
+  const mine = ++links, hash = await linkFor(doc());
+  if (mine === links && hash !== location.hash) history.replaceState(null, '', hash);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -83,7 +96,7 @@ const auto = $('auto');
 auto.checked = store.get('auto', '1') === '1';
 auto.onchange = () => { store.set('auto', auto.checked ? '1' : '0'); if (auto.checked && doc() !== lastRun) schedule(); };
 
-let timer = 0, draftTimer = 0;
+let timer = 0, draftTimer = 0, warned = false;
 const schedule = () => { clearTimeout(timer); timer = setTimeout(run, 1000); };
 const runKeys = keymap.of([
   { key: 'Mod-Enter', run: () => { run(); return true; } },
@@ -102,7 +115,7 @@ const view = new EditorView({
       EditorView.updateListener.of((u) => {
         if (!u.docChanged || loading) return;
         clearTimeout(draftTimer);
-        draftTimer = setTimeout(() => store.set('draft', doc()), 300);
+        draftTimer = setTimeout(() => { if (!store.set('draft', doc()) && !warned) { warned = true; toast(NOT_KEPT, 5000); } }, 300);
         $('example').value = exampleOf(doc());
         view.dispatch(setDiagnostics(view.state, []));
         if (auto.checked) schedule();
@@ -111,12 +124,16 @@ const view = new EditorView({
   }),
 });
 const doc = () => view.state.doc.toString();
-let loading = false;
+const kept = mine(store);
+// opened: the kept scene this code came from, which Save then replaces without asking, as long as it still has the code it
+// had here (asKept). Another tab may have saved a newer one.
+let loading = false, opened = '', asKept = '';
 function load(code) {
   loading = true;
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code }, selection: { anchor: 0 }, scrollIntoView: true });
   loading = false;
   $('example').value = exampleOf(code);
+  opened = kept.all().find((s) => s.code === code)?.name ?? ''; asKept = code;
 }
 
 // Mark the line an error came from and bring it into view.
@@ -178,10 +195,18 @@ function toast(text, ms = 2600) {
 
 const box = $('stagebox');
 let frame = null;        // the iframe on screen
-let stage = null;        // its stage (from stage.js)
 let meta = null;
+// A closed frame can only be written to. Each one's answers go to the run that made it; what comes from a scene is only
+// ever shown or saved, never run.
+const tell = (type, more = {}, to = frame) => to.contentWindow?.postMessage({ type, ...more }, '*');
+const hears = new WeakMap(), owed = {};
+addEventListener('message', (e) => hears.get(e.source)?.(e.data));
+const ask = (type, more) => new Promise((ok) => { (owed[type] ??= []).push(ok); tell(type, more); });   // the answers come in the order they were asked for
+// The preview as one page, see site/closed.mjs: the one of this release, and loaded once for all runs.
+let pane = null;
+const preview = () => (pane ??= fetch(`preview.html${new URL(import.meta.url).search}`).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }).catch((err) => { pane = null; throw err; }));
 let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-let lastRun = null, runId = 0;
+let lastRun = null, runId = 0, coming = null;      // coming: the iframe that is still loading
 
 function params() {
   const q = new URLSearchParams({ ui: '0' });
@@ -217,8 +242,7 @@ function run() {
   const next = document.createElement('iframe');
   next.title = 'Scene preview';
   next.style.opacity = '0';
-  next.src = `preview.html${new URL(import.meta.url).search}`;   // the frame of this release, see site/fresh.mjs
-  box.append(next);
+  next.sandbox = 'allow-scripts';
 
   const drop = () => { next.remove(); };
   const failed = (message, where = {}) => {
@@ -226,49 +250,66 @@ function run() {
     status('error', message, where);
     pointAt(where.line, where.col, message);
     $('veil').classList.add('gone');
-    drop();
+    drop(); theOthers();
   };
 
-  next.onload = async () => {
-    if (id !== runId) return drop();
-    const api = next.contentWindow.claymation;
-    if (!api) return failed('The preview could not load three.js. Check your connection and run again.');
-    let mounted = false;
-    const s = await api.run(guarded(code), {
-      params: params(),
-      onReport: (r) => {
-        if (r.type === 'log') return log(r.level, r.message);
-        if (r.type === 'error' && !mounted) return failed(r.message, r);
-        if (r.type === 'error') {   // an error from update() once the scene is on screen: it holds its frame
-          if (next !== frame) return;
-          playing = false; label();
-          status('error', r.message, r);
-          pointAt(r.line, r.col, r.message);
-          log('error', r.message + (r.line ? ` (line ${r.line})` : ''));
-          return;
-        }
-        if (r.type === 'ready') {
-          mounted = true;
-          meta = r.meta;
-          const kind = meta.loop ? `${meta.seconds} s loop` : `${meta.seconds} s`;
-          if (r.cut) { const t = `This piece is cut flat at the ${r.cut.sides.join(' and ')}: it is bigger than its box. Make the box bigger.`; status('error', t, r.cut); pointAt(r.cut.line, r.cut.col, t); } else
-          status('', `${kind} at ${meta.fps} fps · sculpted in ${(r.ms / 1000).toFixed(1)} s`);
-        }
-      },
-    });
-    if (id !== runId || !s) { if (s) s.dispose(); return drop(); }
-    // Swap: the new scene fades in over the old one, then the old iframe goes.
+  let mounted = false;
+  const hear = (r) => {
+    if (next === coming) coming = null;
+    if (r.type === 'log') return log(r.level, r.message);
+    if (r.type === 'error' && !mounted) return failed(r.message, r);
+    if (r.type === 'up' || r.type === 'ready') { if (id !== runId) return drop(); }
+    if (r.type === 'up') return tell('run', { code: guarded(code), params: params() }, next);
+    if (r.type === 'ready' && !mounted) {
+      mounted = true;
+      meta = r.meta;
+      const kind = meta.loop ? `${meta.seconds} s loop` : `${meta.seconds} s`;
+      if (r.cut) { const t = `This piece is cut flat at the ${r.cut.sides.join(' and ')}: it is bigger than its box. Make the box bigger.`; status('error', t, r.cut); pointAt(r.cut.line, r.cut.col, t); } else
+      status('', `${kind} at ${meta.fps} fps · sculpted in ${(r.ms / 1000).toFixed(1)} s`);
+      return swap();
+    }
+    if (next !== frame) return;
+    if (r.type === 'error') {   // an error from update() once the scene is on screen: it holds its frame
+      playing = false; label();
+      status('error', r.message, r);
+      pointAt(r.line, r.col, r.message);
+      log('error', r.message + (r.line ? ` (line ${r.line})` : ''));
+    }
+    if (r.type === 'clock') showClock(r);
+    if (r.type === 'step') $('scrub').value = String(r.t);
+    if (r.type === 'key') playback(r.key, r.repeat);
+    if (r.type === 'png' || r.type === 'glb') owed[r.type]?.shift()?.(r);
+  };
+  // The new scene fades in over the old one, then the old iframe goes.
+  const swap = () => {
     const old = frame;
-    frame = next; stage = s;
-    frame.contentDocument.addEventListener('keydown', playbackKey);
+    frame = next;
+    for (const type in owed) for (const ok of owed[type].splice(0)) ok({ error: 'the scene was run again' });
     $('scrub').max = String(meta.seconds || 1);
-    if (!playing) { stage.pause(); stage.shoot(Number($('scrub').value) % (meta.seconds || 1)); }
+    if (!playing) { tell('pause'); tell('shoot', { t: Number($('scrub').value) % (meta.seconds || 1) }); }
     label();
     next.style.transition = 'opacity .25s';
     requestAnimationFrame(() => { next.style.opacity = '1'; });
     $('veil').classList.add('gone');
-    setTimeout(() => { if (old) { try { old.contentWindow.claymation?.stage?.dispose(); } catch { /* gone */ } old.remove(); } }, 300);
+    theOthers();
+    if (old) setTimeout(() => { tell('dispose', {}, old); setTimeout(() => old.remove(), 50); }, 300);
   };
+  preview().then((html) => {
+    if (id !== runId) return;
+    next.srcdoc = html;
+    coming?.remove(); coming = next;
+    box.append(next);
+    hears.set(next.contentWindow, hear);
+  }, () => failed('The preview could not load. Check your connection and run again.'));
+}
+
+// The browser closes an open confirm() or prompt() as soon as a frame has loaded, and that counts as a no. So a preview
+// that is still loading goes first, and is started again after the answer.
+function question(kind, ...text) {
+  const cut = coming; cut?.remove(); coming = null;
+  const answer = window[kind](...text);
+  if (cut) run();
+  return answer;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -281,89 +322,72 @@ function label() {
   $('play').title = `${does} (Space)`;
 }
 $('play').onclick = () => {
-  if (!stage) return;
+  if (!frame) return;
   playing = !playing;
-  playing ? stage.play() : stage.pause();
+  tell(playing ? 'play' : 'pause');
   label();
 };
 $('scrub').oninput = () => {
-  if (!stage) return;
-  if (playing) { playing = false; stage.pause(); label(); }
-  stage.shoot(Number($('scrub').value));
+  if (!frame) return;
+  if (playing) { playing = false; tell('pause'); label(); }
+  tell('shoot', { t: Number($('scrub').value) });
 };
-// One frame back or forward, round the ends.
 function stepFrame(by) {
-  if (!stage) return;
-  if (playing) { playing = false; stage.pause(); label(); }
-  const count = Math.max(1, Math.round(meta.seconds * meta.fps));
-  const t = ((Math.max(0, stage.clock.frame) + by + count) % count) / meta.fps;
-  $('scrub').value = String(t);
-  stage.shoot(t);
+  if (!frame) return;
+  if (playing) { playing = false; tell('pause'); label(); }
+  tell('step', { by });
 }
 $('back').onclick = () => stepFrame(-1);
 $('next').onclick = () => stepFrame(1);
 
-function playbackKey(e) {
-  // The preview also handles Space and s. Only the playground should act on them.
-  if (e.currentTarget !== document && (e.code === 'Space' || e.key === 's')) e.stopPropagation();
-  if (e.target !== e.currentTarget.body || e.defaultPrevented || e.isComposing) return;
-  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-  if (e.key === ' ') { if (!e.repeat) $('play').click(); }
-  else if (e.key === 's') { if (!e.repeat) $('snap').click(); }
-  else if (e.key === 'f' && !$('full').hidden) { if (!e.repeat) $('full').click(); }
-  else if (e.key === ',') stepFrame(-1);
-  else if (e.key === '.') stepFrame(1);
-  else return;
-  e.preventDefault();
+function playback(key, repeat) {
+  if (key === ' ') { if (!repeat) $('play').click(); }
+  else if (key === 's') { if (!repeat) $('snap').click(); }
+  else if (key === 'f' && !$('full').hidden) { if (!repeat) $('full').click(); }
+  else if (key === ',') stepFrame(-1);
+  else if (key === '.') stepFrame(1);
+  else return false;
+  return true;
 }
-document.addEventListener('keydown', playbackKey);
+document.addEventListener('keydown', (e) => {
+  if (e.target !== document.body || e.defaultPrevented || e.isComposing) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  if (playback(e.key, e.repeat)) e.preventDefault();
+});
 
-// Keep the scrubber and clock in step with the scene.
-(function tick() {
-  requestAnimationFrame(tick);
-  if (!stage) return;
-  const c = stage.clock;
-  if (playing && document.activeElement !== $('scrub')) $('scrub').value = String(c.t);
-  $('clock').textContent = `${c.t.toFixed(2)}s f${Math.max(0, c.frame)}`;
-})();
+// Keep the scrubber and clock in step with the scene, which says when there is a new time.
+function showClock({ t, frame: at }) {
+  $('clock').textContent = `${Number(t).toFixed(2)}s f${Math.max(0, at)}`;
+  if (playing && document.activeElement !== $('scrub')) $('scrub').value = String(t);
+}
 
-// Light changes in place: the set's lights are swapped and the frame redrawn, with no re-sculpt.
 $('light').onchange = () => {
-  if (stage) {
-    stage.set.setLight($('light').value || meta.light);
-    stage.renderer.toneMappingExposure = stage.set.exposure;
-    stage.renderer.shadowMap.needsUpdate = true;
-    stage.redraw();
-  }
+  if (frame) tell('light', { name: $('light').value || meta.light });
   saveLink();
 };
 $('orbit').onchange = () => run();
 
-$('snap').onclick = () => {
-  if (!stage) return;
-  stage.redraw();
-  stage.renderer.domElement.toBlob((b) => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(b); a.download = `${exampleOf(doc()) || 'clay'}-${stage.clock.frame}.png`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  });
+function save(file, type, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([file], { type }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('snap').onclick = async () => {
+  if (!frame) return;
+  const name = exampleOf(doc()) || 'clay', r = await ask('png');
+  if (r.file) save(r.file, 'image/png', `${name}-${Number(r.frame)}.png`);
 };
 $('glb').onclick = async () => {
-  if (!frame || !stage) return;
+  if (!frame) return;
   const btn = $('glb'), name = exampleOf(doc()) || 'my-scene';
   btn.disabled = true; btn.textContent = 'Exporting…';
-  try {
-    const buf = await frame.contentWindow.claymation.exportGLB(name);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }));
-    a.download = `${name}.glb`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast(`Saved ${name}.glb (${(buf.byteLength / 1048576).toFixed(1)} MB). It opens in Blender, game engines and AR viewers.`, 3600);
-  } catch (err) {
-    toast('Could not export this scene: ' + err.message, 4000);
-  } finally {
-    btn.disabled = false; btn.textContent = 'GLB';
-  }
+  const { file, error } = await ask('glb', { name });
+  if (file) {
+    save(file, 'model/gltf-binary', `${name}.glb`);
+    toast(`Saved ${name}.glb (${(file.byteLength / 1048576).toFixed(1)} MB). It opens in Blender, game engines and AR viewers.`, 3600);
+  } else toast('Could not export this scene: ' + error, 4000);
+  btn.disabled = false; btn.textContent = 'GLB';
 };
 // A page that embeds the playground can keep it from going full screen. Then there is no button, and F does nothing.
 if (!box.requestFullscreen || !document.fullscreenEnabled) $('full').hidden = true;
@@ -387,14 +411,80 @@ addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && (e.key === 'Enter' || e.key === 's')) { e.preventDefault(); run(); }
 });
 
+// Ask before code that is kept nowhere makes room for another scene.
+function mayReplace(what) {
+  const code = doc();
+  return !code.trim() || Boolean(exampleOf(code)) || kept.all().some((s) => s.code === code) || question('confirm', `Replace your code with ${what}? Your edits are not saved anywhere else.`);
+}
+// An example can take a while to arrive. Only the last one picked counts, and not if the code was changed in the meantime.
+let picks = 0;
 $('example').onchange = async () => {
   const name = $('example').value;
-  const current = doc();
-  if (!exampleOf(current) && current.trim() && !confirm(`Replace your code with the ${$('example').selectedOptions[0].text} scene? Your edits are not saved anywhere else.`)) {
+  if (!mayReplace(`the ${$('example').selectedOptions[0].text} scene`)) {
     $('example').value = '';
     return;
   }
-  try { load(await example(name)); run(); } catch (err) { toast(err.message); }
+  const pick = ++picks, before = doc();
+  try {
+    const code = await example(name);
+    if (pick === picks && doc() === before) { load(code); run(); }
+  } catch (err) { toast(err.message); }
+};
+
+// My scenes: the list is drawn afresh from storage every time, as another tab may have changed it.
+function showMine(note = '') {
+  const list = kept.all();
+  $('mine').textContent = list.length ? `My scenes (${list.length})` : 'My scenes';
+  $('mine-note').textContent = note;
+  $('mine-list').replaceChildren(...list.map(({ name, at }) => {
+    const row = document.createElement('li'), created = `Created ${new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`;
+    row.dataset.name = name;
+    for (const [act, text] of [['open', name], ['rename', 'Rename'], ['delete', 'Delete']]) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.dataset.act = act; b.textContent = text;
+      b.setAttribute('aria-label', act === 'open' ? `Open ${name}. ${created}` : `${text} ${name}`);
+      if (act === 'open') b.replaceChildren(...[['span', name], ['small', created]].map(([tag, textContent]) => Object.assign(document.createElement(tag), { textContent })));
+      row.append(b);
+    }
+    return row;
+  }));
+}
+showMine();      // for the number on the button
+$('mine').onclick = () => { showMine(); $('mine-name').value = opened; $('mine-box').showModal(); };
+$('mine-form').onsubmit = (e) => {
+  e.preventDefault();
+  const name = $('mine-name').value.trim(), there = kept.all().find((s) => s.name === name);
+  if (!name || (there && !(name === opened && there.code === asKept) && !question('confirm', `Replace the “${name}” you saved before?`))) return;
+  const ok = kept.save(name, doc());
+  if (ok) { opened = name; asKept = doc(); }
+  showMine(ok ? `Saved as “${name}”.` : NOT_KEPT);
+};
+$('mine-list').onclick = (e) => {
+  const act = e.target.closest('button')?.dataset.act, row = e.target.closest('li'), name = row?.dataset.name, list = kept.all();
+  if (!act) return;
+  const scene = list.find((s) => s.name === name), at = [...$('mine-list').children].indexOf(row);
+  if (!scene) return showMine(`“${name}” is no longer here.`);
+  if (act === 'open') {
+    if (!mayReplace(`“${name}”`)) return;
+    $('mine-box').close();
+    load(scene.code); opened = name; run();
+    return;
+  }
+  if (act === 'rename') {
+    const to = question('prompt', `A new name for “${name}”`, name)?.trim().slice(0, $('mine-name').maxLength);
+    if (!to || to === name) return;
+    const now = kept.all().map((s) => s.name);   // another tab may have changed them while this one asked
+    if (!now.includes(name)) showMine(`“${name}” is no longer here.`);
+    else if (now.includes(to)) showMine(`There is already a “${to}”. Pick another name.`);
+    else if (!kept.rename(name, to)) showMine(NOT_KEPT);
+    else { if (opened === name) $('mine-name').value = opened = to; showMine(`“${name}” is now “${to}”.`); }
+  } else {
+    if (!question('confirm', `Delete “${name}”? You cannot get it back.`)) return;
+    if (opened === name) opened = '';
+    showMine(kept.remove(name) ? `Deleted “${name}”.` : NOT_KEPT);
+  }
+  // The button that was pressed is gone with the old list, so the keyboard goes on from its place in the new one.
+  ($('mine-list').children[at]?.querySelector(`[data-act=${act}]`) ?? $('mine-close')).focus();
 };
 
 $('page').onclick = async () => {
@@ -453,8 +543,7 @@ addEventListener('hashchange', async () => {
 });
 
 // Start.
-Promise.all(EXAMPLES.map((n) => example(n).catch(() => null))).then(async () => {
-  const want = await fromHash();
+fromHash().then((want) => {
   $('light').value = ['studio', 'morning', 'golden', 'dusk', 'overcast', 'rainy', 'underwater', 'night', 'lamplight', 'candle', 'snow'].includes(want.light) ? want.light : '';
   $('orbit').checked = want.orbit;
   load(want.code);
