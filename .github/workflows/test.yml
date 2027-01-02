@@ -33,8 +33,11 @@ jobs:
         include:
           - { os: ubuntu-latest, node: 22, label: '22' }
           - { os: ubuntu-latest, node: 24, label: '24' }
-          - { os: windows-latest, node: 24, label: Windows }
-          - { os: macos-latest, node: 24, label: macOS }
+          # These two run one test file at a time (see Test), so the files that open a browser have a machine of their own.
+          - { os: windows-latest, node: 24, label: 'Windows, browser', part: browser }
+          - { os: windows-latest, node: 24, label: 'Windows, the rest', part: rest }
+          - { os: macos-latest, node: 24, label: 'macOS, browser', part: browser }
+          - { os: macos-latest, node: 24, label: 'macOS, the rest', part: rest }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,11 +87,11 @@ jobs:
         run: |
           # Two Chrome suites at once can exhaust the Windows runner's network buffers.
           # On macOS the scene timing test also needs a quiet runner.
-          if [ "$RUNNER_OS" != Linux ]; then
-            node --test --test-concurrency=1 tests/*.test.mjs
-          else
-            npm test
-          fi
+          case "${{ matrix.part }}" in
+            browser) node --test --test-concurrency=1 tests/*-browser.test.mjs ;;
+            rest) node --test --test-concurrency=1 $(ls tests/*.test.mjs | grep -v -- '-browser\.test\.mjs$') ;;
+            *) npm test ;;
+          esac
       - name: Check the type declarations
         if: steps.changed.outputs.code == 'true'
         run: npm run types
@@ -104,3 +107,14 @@ jobs:
           path: |
             out/starter.png
             out/starter.glb
+
+  # The one name the rule on main asks for, so that the machines above can change without touching the rule.
+  tests:
+    name: tests
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: See whether every machine passed
+        run: test "${{ needs.test.result }}" = success
