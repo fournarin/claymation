@@ -102,11 +102,59 @@ test('an effect shows only while it plays', () => {
   const long = fx.splash().play(1.5, 3); assert.ok(long.children.some((m) => m.visible)); assert.throws(() => fx.sign('skull'), /heart/);
 });
 
+test('weather closes at any length, and is the same every time', () => {
+  const rows = ({ children: [m] }) => Array.from({ length: m.count }, (_, i) => [...m.instanceMatrix.array.subarray(i * 16, i * 16 + 16), ...m.instanceColor.array.subarray(i * 3, i * 3 + 3)]);
+  const bits = (sky) => rows(sky).sort((a, b) => a[13] - b[13]), apart = (a, b) => Math.max(...a.map((row, i) => Math.max(...row.map((x, k) => Math.abs(x - b[i][k])))));
+  const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1];
+  for (const kind of ['snow', 'rain', 'hail', 'leaves', 'sand']) for (const seconds of [0.5, 2.5, 4, 31]) {
+    const make = (o) => fx.weather(kind, { seconds, count: 200, ...o }), sky = make(), what = `${kind}, ${seconds} s`;
+    assert.equal(sky.children.length, 1); assert.ok(sky.children[0].isInstancedMesh && Math.abs(sky.children[0].count - 200) < 10, what);
+    for (const t of [0, seconds * 0.37]) {
+      const now = bits(sky.play(t)); assert.ok(apart(now, bits(sky.play(t + seconds))) < 1e-4, `${what}: the last frame does not meet the first`);
+      assert.equal(apart(now, bits(make().play(t))), 0, what); assert.ok(apart(now, bits(make({ seed: 2 }).play(t))) > 0.1, what);
+      assert.ok(now.every((m) => Math.abs(m[12]) <= 3 && m[13] >= 0 && m[13] <= 4), `${what}: outside its area`);
+    }
+    // As fast as it was told to be, also where one fall takes longer than the whole loop.
+    const blown = make({ speed: 1.5, wind: -2 }), a = rows(blown.play(0)), b = rows(blown.play(0.05)), moved = (k) => a.map((m, i) => (b[i][k] - m[k]) / 0.05);
+    const down = -middle(moved(13).filter((v) => v < 0)); assert.ok(down > 1 && down < 2, `${what}: ${down} a second and not 1.5`);
+    assert.ok(Math.abs(middle(moved(12)) + 2) < 0.5, `${what}: the wind does not blow`);
+  }
+  const still = fx.weather('sand', { seconds: 4, speed: 0, count: 50 }).play(1); assert.equal(still.children[0].count, 50); assert.ok(still.children[0].instanceMatrix.array.every(Number.isFinite));
+  globalThis.CLAY_DRAFT = 0.5; try { for (const kind of ['snow', 'rain', 'hail', 'leaves', 'sand']) assert.ok(fx.weather(kind, { seconds: 4 }).children[0].geometry.index.count > 0, `nothing is left of ${kind} in a --draft`); } finally { delete globalThis.CLAY_DRAFT; }
+  assert.throws(() => fx.weather('fog', { seconds: 4 }), /snow, rain, hail, leaves, sand/); assert.throws(() => fx.weather('snow'), /meta\.seconds/);
+});
+
 test('every sound can be heard, does not clip, and the instruments are in tune', () => {
   for (const name of Object.keys(sound.SOUNDS)) { const [l, r] = sound.soundtrack([[0.05, name]], 1.5); let top = 0; for (const b of [l, r]) for (const x of b) { assert.ok(Number.isFinite(x), name); top = Math.max(top, Math.abs(x)); } assert.ok(top > 0.3 && top <= 1, `${name} peaks at ${top}`); }
   const r = (() => { let a = 1; return () => (a = (a * 16807) % 2147483647) / 2147483647; })(), hz = 440 * 2 ** (-9 / 12);
   const power = (b, f) => { let x = 0, y = 0; for (let i = 4000; i < 30000; i++) { x += b[i] * Math.cos((2 * Math.PI * f * i) / sound.RATE); y += b[i] * Math.sin((2 * Math.PI * f * i) / sound.RATE); } return x * x + y * y; };
   for (const [name, up] of [['pluck', 1], ['marimba', 1], ['musicbox', 2], ['clarinet', 1]]) { const b = sound.INSTRUMENTS[name](60, 1, r), on = power(b, hz * up); for (const c of [-25, 25]) assert.ok(on > power(b, hz * up * 2 ** (c / 1200)), `${name} is off by over 12 cents`); }
+});
+
+// A few samples of each, from before a mood could choose its beats. Any other note, time or loudness moves them. Rounded, because Math.sin is not the same to the last digit everywhere.
+test('the moods that count to four sound as they always did', () => {
+  const was = {
+    playful: [[-0.003, -0.115, 0.331, 0.111, -0.058, -0.09], [-0.008, 0.042, -0.124, 0.011, -0.124, 0.037]],
+    tender: [[0.175, -0.108, 0.226, -0.446, 0.185, -0.379], [0.198, 0.218, -0.081, -0.359, 0.181, 0.154]],
+    sneaky: [[-0.021, 0, -0.007, -0.033, 0, -0.07], [0.001, -0.001, 0.093, -0.001, -0.041, 0.23]],
+    sad: [[0.25, -0.091, -0.019, -0.076, 0.211, -0.104], [0.091, -0.099, 0.309, 0.109, 0.032, 0.085]],
+    triumph: [[0.121, -0.003, -0.152, 0.127, 0.003, -0.22], [-0.203, 0.042, 0.063, 0.11, -0.072, -0.249]],
+    lazy: [[-0.054, 0.001, 0.189, 0.041, 0.045, 0.232], [-0.107, -0.074, 0.102, -0.029, -0.079, -0.015]],
+  };
+  for (const [music, films] of Object.entries(was)) films.forEach((want, i) => {
+    const [l] = sound.soundtrack({ music }, [5, 16][i]);
+    want.forEach((x, k) => { const y = l[Math.floor((l.length * (k + 1)) / 7)]; assert.ok(Math.abs(x - y) < 0.002, `${music}, ${[5, 16][i]} s: sample ${k + 1} is ${y.toFixed(3)} and was ${x}`); });
+  });
+});
+
+test('a waltz counts to three: the bass on one, the chords on two and three', () => {
+  const beat = 9 / 21.5;      // ten seconds are eight bars, and the last chord rings for half a beat and a second
+  const heard = (part) => {
+    sound.MUSIC.part = { ...sound.MUSIC.waltz, lead: () => new Float32Array(1), ...part };
+    try { const [l] = sound.soundtrack({ music: 'part' }, 10), loud = (t) => { let n = 0; for (let i = Math.round((t + 0.02) * sound.RATE), e = i + 0.15 * sound.RATE; i < e; i++) n += l[i] ** 2; return Math.sqrt(n); }; return Array.from({ length: 7 }, (_, b) => [0, 1, 2].map((q) => loud((b * 3 + q) * beat))); } finally { delete sound.MUSIC.part; }
+  };
+  for (const [one, two, three] of heard({ bass: false })) assert.ok(one < 0.3 * Math.min(two, three), `chords: ${[one, two, three]}`);
+  for (const [one, two, three] of heard({})) assert.ok(one > 1.5 * Math.max(two, three), `bass: ${[one, two, three]}`);
 });
 
 test('the music stops for a hush, is as long as the film, and a wrong name is refused', () => {

@@ -6,8 +6,8 @@
 // What comes along: every sculpted piece with its lumps, dents and baked shadow (vertex colours), its colour and
 // how matte or waxy it is (glTF PBR, with sheen and clearcoat), the camera the scene is framed with, and the
 // scene's motion as stop-motion keyframes (STEP interpolation, so it plays on twos in any glTF viewer).
-// What stays behind: the parts drawn by the clay shader (finger marks, prints and the boil), the lens and the
-// set, unless you ask for the set. Motion is sampled from the scene's own update(), so anything it moves by
+// What stays behind: the parts drawn by the clay shader (finger marks, prints and the boil), the lens, kit.weather and
+// the set, unless you ask for the set. Motion is sampled from the scene's own update(), so anything it moves by
 // position, rotation, scale or visibility exports. Clay that bends its own points (kit.doodle, kit.sea) exports one
 // pose, or every pose with { shapes: true }. A scene that rebuilds geometry each frame exports one pose either way.
 //
@@ -29,6 +29,9 @@ if (typeof globalThis.FileReader === 'undefined') {
   };
 }
 
+// Weather is one instanced mesh: few programs can open a file with one, and none would make it fall.
+const stays = (n) => n.isLight || n.isCamera || n.userData.weather;
+
 // The objects that make up the scene itself: everything but the set (backdrop and lights) unless set is true.
 // Returns the top-level objects to export and every node under them.
 function gather(scene, { set = false } = {}) {
@@ -37,7 +40,7 @@ function gather(scene, { set = false } = {}) {
   for (const o of scene.children) {
     if (skip(o)) continue;
     roots.push(o);
-    o.traverse((n) => { if (!n.isLight && !n.isCamera) nodes.push(n); });
+    o.traverse((n) => { if (!stays(n)) nodes.push(n); });
   }
   return { roots, nodes };
 }
@@ -175,8 +178,8 @@ export async function toGLB(scene, { stage = null, at = null, animate = true, sh
     // A piece hidden in the first frame but shown later must still be in the file; its scale keys hide it.
     for (const n of nodes) if (clip && n.userData.exportShows) n.visible = true;
     for (const n of nodes) delete n.userData.exportShows;
-    // Lights and cameras inside the pieces stay out of the file.
-    for (const o of roots) o.traverse((n) => { if ((n.isLight || n.isCamera) && n.visible) { extras.push(n); n.visible = false; } });
+    // Lights, cameras and weather inside the pieces stay out of the file.
+    for (const o of roots) o.traverse((n) => { if (stays(n) && n.visible) { extras.push(n); n.visible = false; } });
     // glTF vertex colours must lie in 0..1. A few pieces brighten themselves with colours above 1: clamp a copy.
     for (const n of nodes) {
       const col = n.isMesh && n.geometry.attributes.color;
@@ -246,7 +249,7 @@ export function toOBJ(scene, { set = false, scale = 1, name = 'clay' } = {}) {
   let base = 1, nbase = 1, count = 0;
   const visible = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
   for (const root of roots) root.traverse((o) => {
-    if (!o.isMesh || !visible(o) || Array.isArray(o.material)) return;
+    if (!o.isMesh || stays(o) || !visible(o) || Array.isArray(o.material)) return;
     const g = o.geometry, pos = g.attributes.position, nor = g.attributes.normal, col = g.attributes.color;
     if (!pos) return;
     const m = o.material, color = m.color ?? new THREE.Color(1, 1, 1);

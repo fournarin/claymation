@@ -198,6 +198,16 @@ test('a scene saved as plain .js in a project with no "type" renders without Nod
   assert.doesNotMatch(r.stderr, /MODULE_TYPELESS|Reparsing as ES module/);
 });
 
+test('weather stays out of an export, and the piece it falls on comes along', async () => {
+  const require = createRequire(path.join(skill, 'package.json'));
+  const THREE = await import(pathToFileURL(require.resolve('three')).href);
+  const { toOBJ, toGLB } = await import('../skills/claymation/assets/lib/clayexport.js'), { weather } = await import('../skills/claymation/assets/lib/clayfx.js');
+  const scene = new THREE.Scene(), hat = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()), sky = weather('snow', { seconds: 2 }); hat.name = 'hat'; hat.add(sky); scene.add(hat);
+  assert.deepEqual(toOBJ(scene).obj.match(/^o .*/gm), ['o hat_0']);
+  const glb = Buffer.from(await toGLB(scene)), json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
+  assert.equal(json.meshes.length, 1); assert.equal(json.extensionsRequired, undefined); assert.equal(sky.children[0].visible, true);
+});
+
 test('OBJ keeps line breaks, colours and face indices across large and mirrored pieces', async () => {
   const require = createRequire(path.join(skill, 'package.json'));
   const THREE = await import(pathToFileURL(require.resolve('three')).href);
