@@ -142,7 +142,9 @@ export function path(points, { closed = false } = {}) {
     return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
   };
   return { length, closed, at(d) {
-    const p = point(d), e = Math.min(0.08, length / 8), a = point(d - e), b = point(d + e), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const p = point(d), e = Math.min(0.08, length / 8), b = point(d + e); let a = point(d - e);
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < e * 0.01) a = p;                 // turning straight back: face the way ahead
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return { x: p[0], z: p[1], dir: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] };
   } };
 }

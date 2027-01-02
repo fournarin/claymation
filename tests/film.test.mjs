@@ -71,6 +71,7 @@ test('a walk ends with the feet together, and no foot jumps on the way', () => {
     assert.ok(Math.abs(was - 2) < 1e-9);
   }
   const p = pose.path([[0, 0], [0, 0], [1, 0], [1, 0], [1, 0]]); assert.ok(Math.abs(p.at(p.length + 1).x - 2) < 1e-6 && Math.abs(p.at(-1).x + 1) < 1e-6, 'a point given twice does not stop the way');
+  const back = pose.path([[0, 0], [1, 0]], { closed: true }); assert.ok(back.at(0).dir[0] > 0.99 && back.at(back.length / 2).dir[0] < -0.99, 'there and back again: faces the way ahead at both ends');
   assert.throws(() => pose.path([[1, 1], [1, 1]], { closed: true }), /same place/);
 });
 
