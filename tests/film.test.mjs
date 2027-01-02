@@ -1,4 +1,4 @@
-// People that act, places, shots, effects and sound: what a story film stands on.
+// People that act, places, shots, effects, sound and captions: what a story film stands on.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 globalThis.self = globalThis;
 const root = path.resolve(import.meta.dirname, '..'), skill = path.join(root, 'skills/claymation'), lib = (f) => import(pathToFileURL(path.join(skill, 'assets/lib', f)).href), run = promisify(execFile);
 const three = createRequire(path.join(skill, 'package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
-const THREE = await import(pathToFileURL(three).href), kit = await lib('claykit.js'), pose = await lib('claypose.js'), folk = await lib('clayfolk.js'), sets = await lib('claysets.js'), fx = await lib('clayfx.js'), sound = await lib('claysound.js'), stage = await lib('claystage.js');
+const THREE = await import(pathToFileURL(three).href), kit = await lib('claykit.js'), pose = await lib('claypose.js'), folk = await lib('clayfolk.js'), sets = await lib('claysets.js'), fx = await lib('clayfx.js'), sound = await lib('claysound.js'), said = await lib('claycaptions.js'), stage = await lib('claystage.js');
 
 test('a scene can ask for everything the later modules export', () => {
   for (const [file, mod] of [['./clayfolk.js', folk], ['./claysets.js', sets], ['./clayfx.js', fx]]) assert.deepEqual([...stage.LATER[file]].sort(), Object.keys(mod).sort(), file);
@@ -178,6 +178,23 @@ test('the music stops for a hush, is as long as the film, and a wrong name is re
   }
   const [twice] = sound.soundtrack([[0.1, 'thud']], 2, { every: 1 }), peak = (a, b) => twice.subarray(a * sound.RATE, b * sound.RATE).reduce((m, x) => Math.max(m, Math.abs(x)), 0); assert.ok(peak(1.1, 1.4) > 0.5 * peak(0.1, 0.4), 'a sound comes again with its picture');
   assert.throws(() => sound.soundtrack({ music: 'techno' }, 3), /playful/); assert.throws(() => sound.soundtrack([[0, 'kazoo']], 3), /laugh/); assert.throws(() => sound.soundtrack({ tune: 1 }, 3), /tune/);
+});
+
+test('a caption stays as long as it takes to read, makes way for the next one, and comes again with its picture', () => {
+  const up = (list, film) => said.captions(list, { width: 1080, height: 1920, seconds: 6, ...film }).map((c) => [c.from, c.to].map((t) => +t.toFixed(2)));
+  assert.deepEqual(up([[1, 'Who took my pie?'], [4, 'Not me.', { length: 1 }]]), [[1, 2.76], [4, 5]]);
+  assert.deepEqual(up([[2, 'Not me.'], [1, 'Who took my pie?'], [5.5, 'You have it on your nose!']]), [[1, 2], [2, 3.22], [5.5, 6]]);
+  assert.deepEqual(up([[0.5, 'Hop!', { length: 1 }], [2.8, 'Hop!']], { every: 3, seconds: 7 }), [[0.5, 1.5], [2.8, 3], [3.5, 4.5], [5.8, 6], [6.5, 7]]);
+});
+
+test('a caption breaks in two between words in any script, is drawn as it was written, and is refused when nobody could read it', () => {
+  const film = { width: 1080, height: 1920, seconds: 9 }, lines = (text, more) => said.captions([[0, text]], { ...film, ...more })[0].lines;
+  for (const s of ['It was right here!', 'Who took my pie? |It was right here!', 'No! I never |touched your pie.', 'من أكل فطيرتي؟ |كانت هنا للتو!', 'ใครกินพายของฉัน|มันเพิ่งอยู่ตรงนี้เอง', 'ไม่ใช่ฉันนะ |ฉันเพิ่งมาถึงเมื่อกี้นี้เอง', '私のパイを食べたのは誰？|さっきまであったのに！', '누가 내 파이 먹었어? |방금까지 있었는데!'])
+    assert.deepEqual(lines(s.replace('|', '')), s.split('|').map((l) => l.trim()));
+  assert.deepEqual(lines('one\ntwo'), ['one', 'two']); assert.equal(lines('Who took my pie? It was right here!', { height: 608 }).length, 1, 'a wide film has room for it in one line');
+  assert.match(said.subtitles([{ from: 0.5, to: 61, lines: ['{a} \\N', 'b'] }], film), /^Dialogue: 00:00:00\.50,00:01:01\.00,clay,\\{a\\} \\\u2060N\\Nb$/m);
+  for (const [list, why] of [['Hop!', /list/], [[[0, '']], /list/], [[[-1, 'Hop!']], /list/], [[[0, 'Hop!', { big: 1 }]], /big.*length/], [[[1, 'a'], [1, 'b']], /no time/], [[[0, 'Who took my pie? '.repeat(3)]], /two captions/], [[[0, 'a\nb\nc']], /two captions/]])
+    assert.throws(() => said.captions(list, film), why);
 });
 
 test('--check finds clay in the air over a lake, and has nothing to fix in the film of the pie', async () => {
