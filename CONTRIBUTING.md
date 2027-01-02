@@ -50,9 +50,13 @@ cd skills/claymation/assets && npx serve .
    node skills/claymation/scripts/render.mjs path/to/scene.js --stats
    ```
 
-4. Open a PR with a still or a WebP loop in the description.
+4. Open a PR with a still or a WebP loop in the description. The scene's own file is all it takes: the playground offers it under the file's name, and nothing else has to be changed.
 
 A loop has to close (the pose at `t = seconds` matches `t = 0`), and the build should stay under about 6 s and 2 M triangles so it runs on a phone.
+
+## Adding a drawing to "Draw one for me"
+
+One file in `site/draw/sketches/`, and the button finds it by itself. [cat.js](site/draw/sketches/cat.js) is a good one to copy: a name and a few loose lines in a 100 by 100 box, the body first, the feet at 97. To see it, run `npm run setup && npm run site && npx serve _site`.
 
 ## Changing the kit
 

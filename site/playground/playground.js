@@ -14,7 +14,7 @@ import {
 import { pack, unpack } from './link.js';
 
 const $ = (id) => document.getElementById(id);
-const EXAMPLES = ['ball', 'bunny', 'flower', 'rain', 'rocket', 'campfire', 'birthday-cake', 'jellyfish', 'relay-rover', 'little-train', 'starter', 'lily-pond', 'breakfast', 'balloon-hill', 'snail-log', 'ice-cream', 'snow-globe', 'clay-letters', 'doodle'];
+const EXAMPLES = [...$('example').options].map((o) => o.value).filter(Boolean);      // site/build.mjs fills them in from the scenes there are
 const store = {
   get: (k, d = null) => { try { return localStorage.getItem('claymation.playground.' + k) ?? d; } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem('claymation.playground.' + k, v); } catch { /* private mode */ } },
@@ -453,7 +453,7 @@ addEventListener('hashchange', async () => {
 // Start.
 Promise.all(EXAMPLES.map((n) => example(n).catch(() => null))).then(async () => {
   const want = await fromHash();
-  $('light').value = ['studio', 'morning', 'golden', 'dusk', 'overcast', 'rainy', 'underwater', 'night', 'candle', 'snow'].includes(want.light) ? want.light : '';
+  $('light').value = ['studio', 'morning', 'golden', 'dusk', 'overcast', 'rainy', 'underwater', 'night', 'lamplight', 'candle', 'snow'].includes(want.light) ? want.light : '';
   $('orbit').checked = want.orbit;
   load(want.code);
   run();

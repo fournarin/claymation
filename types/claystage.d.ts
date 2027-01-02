@@ -3,6 +3,11 @@ import type * as THREE from 'three';
 import type * as claykit from './claykit.js';
 import type * as claydoodle from './claydoodle.js';
 import type * as clayalive from './clayalive.js';
+import type * as claypose from './claypose.js';
+import type * as clayfolk from './clayfolk.js';
+import type * as claysets from './claysets.js';
+import type * as clayfx from './clayfx.js';
+import type { Sound } from './claysound.js';
 import type * as claytext from './claytext.js';
 import type { ClaySet, Clock, LightName, LightPreset, SetOptions } from './claykit.js';
 import type { ClayLens, LensOptions } from './claypost.js';
@@ -22,7 +27,7 @@ export interface SceneMeta {
   still?: number;
   [key: string]: unknown;
 }
-export type Kit = typeof claykit & typeof claytext & typeof claydoodle & typeof clayalive;
+export type Kit = typeof claykit & typeof claytext & typeof claydoodle & typeof clayalive & typeof claypose & typeof clayfolk & typeof claysets & typeof clayfx;
 export interface SceneContext {
   THREE: typeof THREE;
   kit: Kit;
@@ -39,6 +44,10 @@ export interface SceneContext {
 export interface SceneLive {
   update?(t: number, frame: number, clock: Clock): void;
   resize?(aspect: number): void;
+  /** Who the film is about: `render.mjs --check` measures it. */
+  subject?: THREE.Object3D | THREE.Object3D[];
+  /** Goes into the MP4. */
+  sound?: Sound | NonNullable<Sound['at']>;
 }
 /** A scene module: export `meta` and `build`. */
 export interface SceneModule {
@@ -73,3 +82,6 @@ export declare function createStage(mod: SceneModule, options: {
   headless?: boolean;
   overrides?: Partial<SceneMeta>;
 }): Promise<Stage>;
+
+/** What is fetched only when a scene names it: file to names. */
+export declare const LATER: Record<string, string[]>;

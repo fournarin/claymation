@@ -17,10 +17,23 @@ import * as claytext from './claytext.js';
 import * as claydoodle from './claydoodle.js';
 import { STICKERS, fitting, spelling } from './claystickers.js';
 import { alive, ACTS } from './clayalive.js';
+import * as claypose from './claypose.js';
 import { clayLens } from './claypost.js';
 
 // Scenes get the whole kit, letters, logos and stickers included, as ctx.kit.
-const kit = { ...claykit, ...claytext, ...claydoodle, STICKERS, fitting, spelling, alive, ACTS };
+const kit = { ...claykit, ...claytext, ...claydoodle, STICKERS, fitting, spelling, alive, ACTS, ...claypose };
+
+// People and sets are big, and most pages have neither: they are fetched for the first scene that names one.
+export const LATER = {
+  './clayfolk.js': ['MOODS', 'POSES', 'sitting', 'mouthing', 'person'],
+  './claysets.js': ['ground', 'hill', 'tree', 'bush', 'tuft', 'flower', 'rock', 'cloud', 'fence', 'lamp', 'house', 'room', 'chair', 'sofa', 'table', 'bed', 'rug', 'picture', 'mug', 'scatter'],
+  './clayfx.js': ['splash', 'sparkle', 'puff', 'sign'],
+};
+class Later extends Error { constructor(name) { super(`kit.${name} has to be named inside build() or the update() it returns, so that it is loaded before the film starts`); } }
+for (const name of Object.values(LATER).flat()) Object.defineProperty(kit, name, { configurable: true, enumerable: true, get() { throw new Later(name); } });
+let loading = null;
+const loadLater = () => (loading ??= Promise.all([import('./clayfolk.js'), import('./claysets.js'), import('./clayfx.js')]).then((all) => { for (const m of all) for (const [k, v] of Object.entries(m)) Object.defineProperty(kit, k, { configurable: true, enumerable: true, writable: true, value: v }); }, (e) => { loading = null; throw e; }));
+const named = new RegExp(`\\b(${Object.values(LATER).flat().join('|')})\\b`);
 
 export const DEFAULT_META = { size: [1280, 720], fps: 12, seconds: 4, loop: true, light: 'studio', set: {}, lens: {} };
 
@@ -50,6 +63,7 @@ function disposeScene(scene) {
 export async function createStage(mod, { renderer, width, height, headless = false, overrides = {} } = {}) {
   // set and lens are option bags: an override changes the fields it names and keeps the scene's others
   // (overriding the blur must not lose the scene's focus). lens: false still turns the lens off.
+  if (headless || named.test(String(mod.build))) await loadLater();
   const own = mod.meta || {};
   const meta = { ...DEFAULT_META, ...own, ...overrides };
   for (const k of ['set', 'lens']) {
@@ -71,9 +85,11 @@ export async function createStage(mod, { renderer, width, height, headless = fal
   let live, lens;
   try {
     live = (await mod.build(ctx)) || {};
+    if (named.test(String(live.update))) await loadLater();
     lens = meta.lens === false ? null : clayLens(renderer, scene, camera, meta.lens);
   } catch (e) {
     disposeScene(scene);
+    if (e instanceof Later) { await loadLater(); return createStage(mod, { renderer, width, height, headless, overrides }); }      // named in a helper outside build()
     throw e;
   }
 
@@ -84,7 +100,7 @@ export async function createStage(mod, { renderer, width, height, headless = fal
     const w = seconds - Math.floor(seconds / meta.seconds) * meta.seconds;
     return w >= meta.seconds ? 0 : w;
   };
-  const render = () => { if (lens) lens.render(clock.frame); else renderer.render(scene, camera); };
+  const render = () => { const look = camera.userData.lens; if (lens && look) lens.set(look); if (lens) lens.render(clock.frame); else renderer.render(scene, camera); };
   // The last frame posed, or -1 before the first. A new clock already reads frame 0, so going by the clock would leave
   // frame 0 out when a simulation starts part way in (--still 1.5), and it would not end up where the video does.
   let posed = -1;

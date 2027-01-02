@@ -8,6 +8,7 @@
 //                              [--light golden] [--nolens] [--grain 0] [--ss 2] [--frames] [--workers 4] [--stats]
 //                              [--still end] [--crop x,y,w,h] [--loopcheck] [--clear] [--fast] [--watch]
 //                              [--glb] [--shapes] [--obj] [--at 1.5] [--set] [--scale 0.05]
+//                              [--check] [--draft] [--silent]
 //   node render.mjs --serve    [--size hd] [--fast]   (warm JSON-lines stdio renderer for rapid iterative stills)
 //   node render.mjs --version  (or -v; --help or -h prints this)
 //
@@ -24,6 +25,10 @@
 // --workers N spreads looping video frames across N headless processes (auto-enabled on software GL).
 // --loopcheck measures how far the last frame is from the first, against an ordinary step between two frames,
 // and says whether the loop jumps where it wraps.
+// --check measures what first renders nearly always get wrong, and says where and how to fix it: clay that touches
+// nothing, feet that slide, things that pass through each other, a subject that is small, blurred, turned away or lost
+// against the backdrop, an empty frame, a loop that jumps. Writes <out>-check.png with the places boxed. Exits 2 if
+// there is anything to FIX. It does not say whether the picture is good: look at it as well.
 // --clear leaves out the paper behind the scene, so stills, --frames PNGs and WebP are see-through round the clay (MP4 cannot be,
 // and with no floor there are no shadows on it): for a logo or a title over a page of any colour.
 // --fast writes uncompressed lossless PNGs (zlib level 0) for rapid preview iteration.
@@ -31,6 +36,9 @@
 // --serve runs a persistent JSON-lines stdio renderer: send one JSON object per line on stdin with
 //   { scene, out?, still?, size?, fast?, clear?, nolens?, light?, grain?, fps?, seconds?, ss?, reload?, nocache? }
 //   and receive { ok: true, file, width, height, ms, buildMs, shootMs, readMs, pngMs } or { ok: false, error }.
+// --draft is for judging movement: the same poses at the same times, small (360 on the short side) and roughly sculpted,
+// in about a third of the time. Use it with --mp4 or --sheet until the acting is right, then render once without it.
+// --silent leaves the sound out of the MP4 (a scene has one when build() returns `sound`: see ../assets/lib/claysound.js).
 // --stats lists the pieces that cost most to sculpt and to draw, so you know which to make cheaper.
 //
 // --glb writes a binary glTF with the camera and the loop as stop-motion keyframes (or one pose with --at);
@@ -75,8 +83,8 @@ if (args.includes('--version') || args.includes('-v')) {
 // Every option render.mjs understands. A misspelled one used to be quietly ignored, so
 // --szie 4k rendered at the normal size and --sill 1 rendered a whole video; now it stops.
 const KNOWN_OPTS = ['help', 'version', 'serve', 'still', 'sheet', 'mp4', 'mp4-fps', 'webp', 'gif', 'gif-width', 'width', 'out', 'size',
-  'seconds', 'fps', 'light', 'nolens', 'grain', 'ss', 'frames', 'workers', 'stats', 'crop', 'loopcheck',
-  'clear', 'fast', 'watch', 'glb', 'shapes', 'obj', 'at', 'set', 'scale'];
+  'seconds', 'fps', 'light', 'nolens', 'grain', 'ss', 'frames', 'workers', 'stats', 'crop', 'loopcheck', 'check',
+  'clear', 'fast', 'draft', 'silent', 'watch', 'glb', 'shapes', 'obj', 'at', 'set', 'scale'];
 const editDistance = (a, b) => {
   const row = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
@@ -518,7 +526,11 @@ if (typeof mod.build !== 'function') {
 }
 const base = { ...DEFAULT_META, ...(mod.meta || {}) };
 const sizeArg = opt('size', null);
-const [W, H] = sizeArg ? parseSize(sizeArg) : parseSize(base.size);
+const draft = hasOpt('draft') && !hasOpt('check');
+let [W, H] = sizeArg ? parseSize(sizeArg) : parseSize(base.size);
+if (!draft && !sizeArg && hasOpt('mp4') && hasOpt('width') && !hasOpt('gif') && !hasOpt('webp')) { const k = Number(opt('width')) / W; if (k > 0) [W, H] = [W, H].map((n) => 2 * Math.round((n * k) / 2)); }
+if (draft) { const k = 360 / Math.min(W, H); if (k < 1) [W, H] = [W, H].map((n) => 2 * Math.round((n * k) / 2)); }
+if (draft) globalThis.CLAY_DRAFT = 0.5;              // half the sculpting detail and a smaller shadow map: see claykit.js
 if (!(Number.isInteger(W) && Number.isInteger(H) && W > 0 && H > 0)) { console.error(`Unknown --size ${sizeArg}. Use ${Object.keys(SIZES).join(', ')} or WxH.`); process.exit(1); }
 const overrides = {};
 const fpsRaw = opt('fps', null);
@@ -582,6 +594,7 @@ fs.mkdirSync(path.dirname(out), { recursive: true });
 
 const exporting = opt('glb', false) !== false || opt('obj', false) !== false;
 if (exporting) overrides.lens = false;
+if (draft && overrides.lens !== false && base.lens !== false) overrides.lens = { ...(overrides.lens ?? {}), samples: 0 };
 const baseOverrides = { ...overrides };
 const still = opt('still', null);
 const sheet = opt('sheet', null);
@@ -596,7 +609,7 @@ const wantFrames = want('frames');
 const wantMp4 = want('mp4') || mp4FpsRaw != null || !(clear || want('gif') || want('webp') || wantFrames);
 const wantWebp = want('webp') || (clear && !wantFrames);
 const wantGif = want('gif');
-const isVideo = !exporting && !want('stats') && !want('loopcheck') && still == null && sheet == null;
+const isVideo = !exporting && !want('stats') && !want('loopcheck') && !want('check') && still == null && sheet == null;
 const ssGiven = hasOpt('ss');
 const ssRaw = opt('ss', null);
 if (ssGiven) {
@@ -626,7 +639,7 @@ if (!sliceEnv) prewarmWasmPool({ keepAlive: watchMode });
 const canTryGL2 = Boolean(globalThis.WebGL2RenderingContext);
 const lensSamples = (typeof baseOverrides.lens === 'object' ? baseOverrides.lens?.samples : undefined)
   ?? (typeof base.lens === 'object' ? base.lens?.samples : undefined) ?? 4;
-let ss = ssGiven ? Number(ssRaw) : (canTryGL2 && useLens && lensSamples > 0 && !useCrop ? 1 : 2);
+let ss = ssGiven ? Number(ssRaw) : draft ? 1 : (canTryGL2 && useLens && lensSamples > 0 && !useCrop ? 1 : 2);
 let RW = exporting ? 64 : W * ss, RH = exporting ? 64 : H * ss;
 let { gl, isWebGL2 } = makeGL(RW, RH, canTryGL2);
 if (!gl) { killWasmPool(undefined, true); console.error(`Could not make a WebGL context.\n${NO_GL}`); process.exit(1); }
@@ -893,6 +906,20 @@ if (opt('stats', false)) {
   for (const w of warn) console.log('  ! ' + w);
   exit(0);
 }
+if (want('check')) {
+  const { checkStage } = await import('./check.mjs');
+  const { findings, boxes } = checkStage({ stage, renderer, gl, fps, seconds, buildSeconds });
+  const shot = Buffer.from(shootCurrentRaw()), line = Math.max(2, Math.round(W / 480));
+  for (const [x0, y0, x1, y1] of boxes) {
+    const X0 = Math.floor(x0 * W), X1 = Math.ceil(x1 * W), Y0 = Math.floor(y0 * H), Y1 = Math.ceil(y1 * H);
+    for (let y = Math.max(0, Y0); y < Math.min(H, Y1); y++) for (let x = Math.max(0, X0); x < Math.min(W, X1); x++) if (x < X0 + line || x >= X1 - line || y < Y0 + line || y >= Y1 - line) { const q = (y * W + x) * 4; shot[q] = 255; shot[q + 1] = 40; shot[q + 2] = 90; }
+  }
+  for (const level of ['FIX', 'LOOK', 'INFO']) for (const f of findings) if (f.level === level) console.log(`${level.padEnd(5)}${f.what}${f.fix ? `\n      -> ${f.fix}` : ''}`);
+  const fixes = findings.filter((f) => f.level === 'FIX').length;
+  if (boxes.length) { fs.writeFileSync(`${out}-check.png`, encodePNG(W, H, shot)); console.log(`places boxed in ${out}-check.png`); }
+  console.log(fixes ? `${fixes} to fix` : 'nothing to fix that can be measured: now look at it');
+  exit(fixes ? 2 : 0);
+}
 if (opt('loopcheck', false)) {
   // Mean change per pixel between two frames, 0..255. A loop closes when its wrap (last frame -> first) is a
   // step like any other; a pose or a puff that does not go round cleanly shows as a wrap far bigger than a step.
@@ -1050,13 +1077,21 @@ if (still != null) {
   // soft clay gradients that a 256-colour GIF bands, at a fraction of the size: prefer it where it is shown.
   // The fps filter only repeats (or drops) whole frames, so a held pose stays one crisp picture. Not minterpolate or
   // framerate, which would draw in-betweens and lose the stop-motion.
+  // The sound is made here, from what build() returned (see claysound.js), and goes in beside the picture.
+  const score = !hasOpt('silent') && wantMp4 && !sliceEnv ? stage.live.sound ?? null : null;
+  let soundFile = null;
+  if (score) {
+    const { soundtrack, wav } = await import('../assets/lib/claysound.js');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-sound-')); soundFile = path.join(dir, 'sound.wav'); process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
+    fs.writeFileSync(soundFile, wav(soundtrack(score, frames / fps, { every: stage.meta.loop ? stage.meta.seconds : 0 })));
+  }
   // H.264 takes even sizes only, so an odd one (1200x675) loses its last row or column.
   const even = W % 2 || H % 2 ? ',crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0' : '';
   // ffmpeg converts RGB to BT.601 unless it is told otherwise, but players expect HD video to be BT.709.
   // Older versions take the metadata from the options and newer ones take it from the frames, so both are set.
   const mp4Filters = `fps=${mp4Fps}${even},scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709`;
   const mp4ColorMetadata = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'];
-  if (wantMp4) startEncoder(`mp4 ${out}.mp4`, `${out}.mp4`, ['-vf', mp4Filters, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...mp4ColorMetadata, '-crf', '17', '-movflags', '+faststart', `${out}.mp4`]);
+  if (wantMp4) startEncoder(`mp4 ${out}.mp4${score ? ', with sound' : ''}`, `${out}.mp4`, [...(soundFile ? ['-i', soundFile, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k'] : []), '-vf', mp4Filters, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...mp4ColorMetadata, '-crf', '17', '-movflags', '+faststart', `${out}.mp4`]);
   if (wantWebp) {
     const scale = `scale=${small}:-2:flags=lanczos`;
     const vf = clear ? (small === W ? 'null' : `premultiply=inplace=1,${scale},unpremultiply=inplace=1`) : scale;
