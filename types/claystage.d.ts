@@ -42,9 +42,9 @@ export interface SceneContext {
   meta: Required<Pick<SceneMeta, 'size' | 'fps' | 'seconds' | 'loop'>> & SceneMeta;
 }
 /** `font` is the name of one that is installed, `size` is 1 for the usual, a colour is 0xffd84a or '#ffd84a', and `top` puts the words at the top of the clear part. */
-export interface CaptionLook { font?: string; size?: number; color?: number | string; edge?: number | string; top?: boolean }
+export interface CaptionOptions { length?: number; font?: string; size?: number; color?: number | string; edge?: number | string; top?: boolean }
 /** What is said: when in seconds, and the words. Without a `length` in seconds it stays as long as it takes to read. */
-export type Caption = [at: number, words: string, options?: CaptionLook & { length?: number }];
+export type Caption = [at: number, words: string, options?: CaptionOptions];
 export interface SceneLive {
   update?(t: number, frame: number, clock: Clock): void;
   resize?(aspect: number): void;
@@ -53,7 +53,7 @@ export interface SceneLive {
   /** Goes into the MP4. */
   sound?: Sound | NonNullable<Sound['at']>;
   /** Goes into the MP4, WebP and GIF, in two lines at most, and is not shown in the browser. The ffmpeg needs libass for it. */
-  captions?: Caption[] | (CaptionLook & { at: Caption[] });
+  captions?: Caption[] | (CaptionOptions & { at: Caption[] });
 }
 /** A scene module: export `meta` and `build`. */
 export interface SceneModule {

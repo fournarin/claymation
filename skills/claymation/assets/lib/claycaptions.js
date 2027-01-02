@@ -48,7 +48,7 @@ export function captions(said, film) {
   if (!Array.isArray(list) || !list.every((c) => Number.isFinite(c?.[0]) && c[0] >= 0 && typeof c[1] === 'string' && c[1].trim())) throw new Error("captions: it is a list of [seconds, words], such as [[0.4, 'Who took my pie?']]");
   const { seconds, every = 0 } = film, { fits: usual } = place(film), lap = every > 0 ? Math.min(every, seconds) : seconds;
   const once = list.filter(([t]) => t < lap).sort((a, b) => a[0] - b[0]).map(([from, text, o = {}], i, next) => {
-    const { length = 0.8 + 0.06 * letters(text), ...own } = o, look = { ...LOOK, ...all, ...own }, bad = Object.keys(look).find((k) => !(k in LOOK)), odd = [look.color, look.edge].find((c) => !colour(c));
+    const { length = 0.8 + 0.06 * letters(text), ...look } = { ...LOOK, ...all, ...o }, bad = Object.keys(look).find((k) => !(k in LOOK)), odd = [look.color, look.edge].find((c) => !colour(c));
     if (bad) throw new Error(`captions: there is no option "${bad}". There are length, ${Object.keys(LOOK).join(', ')}`);
     if (odd !== undefined) throw new Error(`captions: ${odd} is no colour here. Write it as 0xffd84a or '#ffd84a'`);
     if (!/^[^,\n]+$/.test(look.font)) throw new Error(`captions: font is the name of one font, such as 'Georgia', and not "${look.font}"`);

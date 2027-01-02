@@ -221,6 +221,7 @@ test('a film can have captions with a look of its own, and so can one of them, a
   const film = { width: 1080, height: 1920, seconds: 9 }, at = [[0, 'Who took my pie?'], [3, 'Not me.', { color: '#FFD84A', size: 2, top: true }]], styles = (c) => said.subtitles(said.captions(c, film), film).match(/^Style: .*$/gm);
   assert.deepEqual(styles({ at: at.slice(0, 1) }), styles(at.slice(0, 1)), 'the plain list is the usual look');
   assert.deepEqual(styles({ font: 'Georgia', edge: 0x0a1b2c, at }), ['Style: 0,Georgia,72,&H00ffffff,&H002c1b0a,-1,1,6,2,120,192,684,-1', 'Style: 1,Georgia,144,&H004AD8FF,&H002c1b0a,-1,1,12,8,120,192,288,-1']);
+  assert.deepEqual(said.captions({ length: 1, at }, film).map((c) => c.to), [1, 4], 'a length for all of them');
   for (const [look, why] of [[{ color: 'gold' }, /gold.*0xffd84a/], [{ size: 0 }, /size is 0/], [{ size: 2 }, /about 21 letters/], [{ font: 'Nunito, sans-serif' }, /one font/], [{ colour: 0 }, /colour.*color/]])
     assert.throws(() => said.captions({ ...look, at: [[0, 'Who took my pie? It was here!']] }, film), why);
 });
