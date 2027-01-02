@@ -523,9 +523,10 @@ test('a caption is in the film while it is said, inside the safe window, and one
       assert.ok(white > 245 && dark < 40, `${kind}, frame ${f}: white is ${white} and the edge ${dark}`);
     }
   }
+  assert.equal(fs.readFileSync(`${out}.srt`, 'utf8'), '1\n00:00:00,500 --> 00:00:01,500\nWHO TOOK MY PIE?\nIT WAS RIGHT HERE!\n\n');
   say('Pie \u{10fffd}');
   assert.throws(() => render(scene, '--size', `${W}x${H}`, '--mp4', '--out', `${out}-not`), /captions: ffmpeg finds no font/);
-  assert.ok(!fs.existsSync(`${out}-not.mp4`));
+  for (const kind of ['mp4', 'srt']) assert.ok(!fs.existsSync(`${out}-not.${kind}`));
 });
 
 test('a loop: false scene poses every frame once and in order, the same on every run', () => {

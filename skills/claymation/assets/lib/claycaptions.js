@@ -2,7 +2,8 @@
 //
 //   return { update, captions: [[0.4, 'Who took my pie?'], [3.2, 'Not me.', { length: 1 }]] };
 //
-// captions(list, film) says which lines are up, and from when to when. subtitles(captions, film) writes them as the file that ffmpeg draws from.
+// captions(list, film) says which lines are up, and from when to when. subtitles(captions, film) writes them as the file that ffmpeg draws from,
+// and srt(captions) as the one that goes next to the film.
 // ffmpeg does the lettering because Node has no fonts: it finds one for every script, joins up Arabic and stacks Hindi.
 
 const words = new Intl.Segmenter('en', { granularity: 'word' }), scripts = (...names) => names.map((n) => `\\p{Script=${n}}`).join('');
@@ -50,10 +51,14 @@ export function captions(list, film) {
   return Array.from({ length: Math.ceil(seconds / lap) }, (_, i) => once.map((c) => ({ ...c, from: c.from + i * lap, to: Math.min(c.to + i * lap, seconds) }))).flat().filter((c) => c.from < seconds);
 }
 
+const clock = (s) => new Date(Math.round(s * 1000)).toISOString().slice(11, 23);      // 00:00:03.200
+
+export const srt = (list) => list.map(({ from, to, lines }, i) => `${i + 1}\n${[from, to].map((t) => clock(t).replace('.', ',')).join(' --> ')}\n${lines.join('\n')}\n\n`).join('');
+
 // `widest` is the longest line as it was measured, in pixels: if it would leave its place, all the letters are made smaller. Arial is on every Mac and
 // Windows, and elsewhere ffmpeg takes what comes nearest.
 export function subtitles(list, film, widest = 0) {
-  const { size, room, left, right, bottom } = place(film), px = size * Math.min(1, room / widest), at = (s) => new Date(Math.round(s * 1000)).toISOString().slice(11, 22);
+  const { size, room, left, right, bottom } = place(film), px = size * Math.min(1, room / widest), at = (s) => clock(s).slice(0, -1);
   // A { or a \ in the words would be read as an order, and the word joiner (U+2060) parts the \ from what follows.
   const plain = (line) => line.replace(/\\/g, '\\\u2060').replace(/[{}]/g, '\\$&').replace(/\s+/g, ' ').replace(SMALL, (run) => `{\\fs${px * (/\p{Script=Myanmar}/u.test(run) ? 1.7 : 1.3)}}${run}{\\fs${px}}`);
   // Without `YCbCr Matrix: None` ffmpeg 9 takes the colours for those of an old TV, and white comes out grey.

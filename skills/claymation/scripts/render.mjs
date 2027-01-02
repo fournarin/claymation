@@ -43,8 +43,8 @@
 // --draft is for judging movement: the same poses at the same times, small (360 on the short side) and roughly sculpted,
 // in about a third of the time. Use it with --mp4 or --sheet until the acting is right, then render once without it.
 // --silent leaves the sound out of the MP4 (a scene has one when build() returns `sound`: see ../assets/lib/claysound.js).
-// What is said is written into the MP4, WebP and GIF when build() returns `captions` (see ../assets/lib/claycaptions.js). Stills and
-// --frames have none, and the ffmpeg needs libass: on a Mac that is Homebrew's ffmpeg-full.
+// What is said is written into the MP4, WebP and GIF when build() returns `captions` (see ../assets/lib/claycaptions.js), and next to the
+// MP4 as <out>.srt. Stills and --frames have none, and the ffmpeg needs libass: on a Mac that is Homebrew's ffmpeg-full.
 // --stats lists the pieces that cost most to sculpt and to draw, so you know which to make cheaper.
 //
 // --glb writes a binary glTF with the camera and the loop as stop-motion keyframes (or one pose with --at);
@@ -1104,9 +1104,9 @@ if (still != null) {
   // What is said is drawn on by ffmpeg (see claycaptions.js). It tries every caption on black first, one a second, so that a filter or a font
   // that is missing stops the film before it is rendered, and letters that are wider on this machine are made smaller.
   // ffmpeg runs in the folder of words.ass, because a whole path inside a filter has to be escaped twice.
-  let words = '', wordsDir;
+  let words = '', wordsDir, spoken;
   if (stage.live.captions && (wantMp4 || wantWebp || wantGif)) {
-    const { captions, subtitles } = await import('../assets/lib/claycaptions.js');
+    const { captions, subtitles, srt } = await import('../assets/lib/claycaptions.js');
     const film = { width: W, height: H, seconds: frames / fps, every: stage.meta.loop ? stage.meta.seconds : 0 }, list = captions(stage.live.captions, film);
     wordsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-words-')); process.on('exit', () => fs.rmSync(wordsDir, { recursive: true, force: true }));
     const write = (...a) => fs.writeFileSync(path.join(wordsDir, 'words.ass'), subtitles(...a)), stop = (why) => { console.error(`captions: ${why}`); exit(1); };
@@ -1118,7 +1118,7 @@ if (still != null) {
     const missing = new Set(all(/(?:any fallback with glyph|Glyph) 0x(\w+) (?:for|not found in) font/g).map((hex) => String.fromCodePoint(parseInt(hex, 16))));
     if (missing.size) stop(`ffmpeg finds no font here that it can draw ${[...missing].join('')} with. Install one (Noto is free and has every script), or say it without`);
     write(list, film, Math.max(0, ...all(/ w:(\d+) h:\d+ crop=/g)));
-    words = 'ass=f=words.ass:alpha=1,';
+    words = 'ass=f=words.ass:alpha=1,'; spoken = srt(list);
   }
   // H.264 takes even sizes only, so an odd one (1200x675) loses its last row or column.
   const even = W % 2 || H % 2 ? ',crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0' : '';
@@ -1251,6 +1251,7 @@ if (still != null) {
     for (const e of encoders) {
       if (e.ok) console.log(e.label);
       else fs.rmSync(e.file, { force: true });
+      if (e.ok && spoken && e.file === `${out}.mp4`) { fs.writeFileSync(`${out}.srt`, spoken); console.log(`srt ${out}.srt`); }
     }
     if (signalExit == null) {
       const fatal = encoders.find((e) => e.err);
