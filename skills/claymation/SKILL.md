@@ -123,7 +123,7 @@ Then check every item of the checklist below. Zoom into joins, eyes and edges wi
 
 For one part you suspect but keep talking yourself out of, get fresh eyes: give a new subagent (or the user) that PNG and one yes-or-no question about how the part looks ("Do the waves read as water rolling in?"), and nothing else. It catches a flaw only when the question names it. A NO is the next fix. If the same question fails twice and the references don't cover it, deliver and say what does not read yet.
 
-If `gl` will not load and you are on npm 12 or newer, run `npm install-scripts approve gl` and then `npm rebuild gl` in the skill folder. If the headless renderer still cannot run (Node older than 22, or no `gl` build for the platform), say so. Then deliver the browser viewer and ask the user to look: `assets/stage/index.html?scene=<url of the scene>`, served over http.
+If `gl` will not load and you are on npm 12 or newer, run `npm install-scripts approve gl` and then `npm rebuild gl` in the skill folder. If the headless renderer still cannot run (Node older than 24, or no `gl` build for the platform), say so. Then deliver the browser viewer and ask the user to look: `assets/stage/index.html?scene=<url of the scene>`, served over http.
 
 ### 5. Deliver
 
