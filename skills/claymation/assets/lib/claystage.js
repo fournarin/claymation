@@ -27,7 +27,7 @@ const kit = { ...claykit, ...claytext, ...claydoodle, STICKERS, fitting, spellin
 export const LATER = {
   './clayfolk.js': ['MOODS', 'POSES', 'sitting', 'mouthing', 'person'],
   './claysets.js': ['ground', 'hill', 'tree', 'bush', 'tuft', 'flower', 'rock', 'cloud', 'fence', 'lamp', 'house', 'room', 'chair', 'sofa', 'table', 'bed', 'rug', 'picture', 'mug', 'scatter'],
-  './clayfx.js': ['splash', 'sparkle', 'puff', 'sign'],
+  './clayfx.js': ['splash', 'sparkle', 'puff', 'sign', 'weather'],
 };
 class Later extends Error { constructor(name) { super(`kit.${name} has to be named inside build() or the update() it returns, so that it is loaded before the film starts`); } }
 for (const name of Object.values(LATER).flat()) Object.defineProperty(kit, name, { configurable: true, enumerable: true, get() { throw new Later(name); } });

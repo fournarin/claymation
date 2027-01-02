@@ -861,14 +861,14 @@ if (exporting) {
 if (opt('stats', false)) {
   // What a browser will have to carry: sculpt time (this machine), draw calls and triangles in view at t = 1.
   stage.shoot(Math.min(1, seconds)); let draws = 0, tris = 0;
-  stage.scene.traverse((o) => { if (o.isMesh && o.visible && o.parent?.visible !== false) { draws++; const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
+  stage.scene.traverse((o) => { if (o.isMesh && o.visible && o.parent?.visible !== false) { draws++; const g = o.geometry; tris += ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1); } });
   console.log(`build ${buildSeconds.toFixed(1)} s, ${draws} meshes, ${(tris / 1e6).toFixed(2)} M triangles`);
   // Where that goes. Clones share one geometry: sculpted once, drawn as many times as there are copies.
   const byGeo = new Map();
   stage.scene.traverse((o) => {
     if (!o.isMesh || !o.geometry) return;
     const g = o.geometry, e = byGeo.get(g) || { copies: 0, mesh: o, cost: sculptCost(g), near: Infinity };
-    e.copies++; byGeo.set(g, e);
+    e.copies += o.isInstancedMesh ? o.count : 1; byGeo.set(g, e);
     // How close the nearest copy comes to the lens, for the size of one sculpting cell on screen.
     if (!g.boundingSphere) g.computeBoundingSphere();
     const c = g.boundingSphere.center.clone().applyMatrix4(o.matrixWorld), sc = new THREE.Vector3().setFromMatrixScale(o.matrixWorld);

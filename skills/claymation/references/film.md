@@ -63,8 +63,11 @@ Each is a group. Make it and place it in `build()`, then `play(t - when)` in `up
 | `kit.puff({ color, size })` | dust from a landing, a skid, a quick start |
 | `kit.sparkle({ color, size })` | a glint with a glow. It faces +z: copy `camera.quaternion` in a turned shot |
 | `kit.sign(kind, { size, count, length })` | over a head: `heart` `star` (dizzy, they go round) `question` `exclaim` `note` `z` `drop` (sweat, tears) |
+| `kit.weather(kind, { seconds, count, speed, wind, width, height, depth, color, size })` | `snow` `rain` `hail` (it jumps) `leaves` (autumn) `sand` (a storm), over an area round the group and down to its floor. It goes on all the time: give it `seconds: meta.seconds` and it closes with the loop, then `play(t)` |
 
 One sign says what a face can't at the size of a phone. Two in one film is the limit. Put it inside the frame of its shot, beside the head rather than high above it.
+
+`wind` blows the weather to the right, below 0 to the left. Make its area wider than the shot, and keep it in front of a house: it falls through roofs. `ambient: 'rain'` or `'wind'` is the sound to go with it.
 
 ## Rendering it
 

@@ -93,6 +93,28 @@ test('an effect shows only while it plays', () => {
   const long = fx.splash().play(1.5, 3); assert.ok(long.children.some((m) => m.visible)); assert.throws(() => fx.sign('skull'), /heart/);
 });
 
+test('weather closes at any length, and is the same every time', () => {
+  const rows = ({ children: [m] }) => Array.from({ length: m.count }, (_, i) => [...m.instanceMatrix.array.subarray(i * 16, i * 16 + 16), ...m.instanceColor.array.subarray(i * 3, i * 3 + 3)]);
+  const bits = (sky) => rows(sky).sort((a, b) => a[13] - b[13]), apart = (a, b) => Math.max(...a.map((row, i) => Math.max(...row.map((x, k) => Math.abs(x - b[i][k])))));
+  const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1];
+  for (const kind of ['snow', 'rain', 'hail', 'leaves', 'sand']) for (const seconds of [0.5, 2.5, 4, 31]) {
+    const make = (o) => fx.weather(kind, { seconds, count: 200, ...o }), sky = make(), what = `${kind}, ${seconds} s`;
+    assert.equal(sky.children.length, 1); assert.ok(sky.children[0].isInstancedMesh && Math.abs(sky.children[0].count - 200) < 10, what);
+    for (const t of [0, seconds * 0.37]) {
+      const now = bits(sky.play(t)); assert.ok(apart(now, bits(sky.play(t + seconds))) < 1e-4, `${what}: the last frame does not meet the first`);
+      assert.equal(apart(now, bits(make().play(t))), 0, what); assert.ok(apart(now, bits(make({ seed: 2 }).play(t))) > 0.1, what);
+      assert.ok(now.every((m) => Math.abs(m[12]) <= 3 && m[13] >= 0 && m[13] <= 4), `${what}: outside its area`);
+    }
+    // As fast as it was told to be, also where one fall takes longer than the whole loop.
+    const blown = make({ speed: 1.5, wind: -2 }), a = rows(blown.play(0)), b = rows(blown.play(0.05)), moved = (k) => a.map((m, i) => (b[i][k] - m[k]) / 0.05);
+    const down = -middle(moved(13).filter((v) => v < 0)); assert.ok(down > 1 && down < 2, `${what}: ${down} a second and not 1.5`);
+    assert.ok(Math.abs(middle(moved(12)) + 2) < 0.5, `${what}: the wind does not blow`);
+  }
+  const still = fx.weather('sand', { seconds: 4, speed: 0, count: 50 }).play(1); assert.equal(still.children[0].count, 50); assert.ok(still.children[0].instanceMatrix.array.every(Number.isFinite));
+  globalThis.CLAY_DRAFT = 0.5; try { for (const kind of ['snow', 'rain', 'hail', 'leaves', 'sand']) assert.ok(fx.weather(kind, { seconds: 4 }).children[0].geometry.index.count > 0, `nothing is left of ${kind} in a --draft`); } finally { delete globalThis.CLAY_DRAFT; }
+  assert.throws(() => fx.weather('fog', { seconds: 4 }), /snow, rain, hail, leaves, sand/); assert.throws(() => fx.weather('snow'), /meta\.seconds/);
+});
+
 test('every sound can be heard, does not clip, and the instruments are in tune', () => {
   for (const name of Object.keys(sound.SOUNDS)) { const [l, r] = sound.soundtrack([[0.05, name]], 1.5); let top = 0; for (const b of [l, r]) for (const x of b) { assert.ok(Number.isFinite(x), name); top = Math.max(top, Math.abs(x)); } assert.ok(top > 0.3 && top <= 1, `${name} peaks at ${top}`); }
   const r = (() => { let a = 1; return () => (a = (a * 16807) % 2147483647) / 2147483647; })(), hz = 440 * 2 ** (-9 / 12);
