@@ -67,9 +67,9 @@ const clock = (s) => new Date(Math.round(s * 1000)).toISOString().slice(11, 23);
 // A player takes <b> for bold and leaves out what it does not know, and SubRip has no way to say otherwise. The character after the < is one that nobody sees.
 export const srt = (list) => list.map(({ from, to, lines }, i) => `${i + 1}\n${[from, to].map((t) => clock(t).replace('.', ',')).join(' --> ')}\n${lines.join('\n').replace(/<(?=[^<>]*>)/g, '<\u2060')}\n\n`).join('');
 
-// `scale` is below 1 when a line would leave its place at full size: render.mjs measures that, and all the letters are made smaller.
-export function subtitles(list, film, scale = 1) {
-  const { size, left, right, bottom, top } = place(film), px = (look) => look.size * size * scale, at = (s) => clock(s).slice(0, -1);
+// render.mjs measures them first, and lowers the `size` of one that is wider than its place.
+export function subtitles(list, film) {
+  const { size, left, right, bottom, top } = place(film), px = (look) => look.size * size, at = (s) => clock(s).slice(0, -1);
   const bgr = (c) => `&H00${colour(c).replace(/(..)(..)(..)/, '$3$2$1')}`;
   // A { or a \ in the words would be read as an order, and the word joiner (U+2060) parts the \ from what follows.
   const plain = (line, px) => line.replace(/\\/g, '\\\u2060').replace(/[{}]/g, '\\$&').replace(/\s+/g, ' ').replace(SMALL, (run) => `{\\fs${px * (/\p{Script=Myanmar}/u.test(run) ? 1.7 : 1.3)}}${run}{\\fs${px}}`);

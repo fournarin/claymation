@@ -1102,20 +1102,20 @@ if (still != null) {
     fs.writeFileSync(soundFile, wav(soundtrack(score, frames / fps, { every: stage.meta.loop ? stage.meta.seconds : 0 })));
   }
   // What is said is drawn on by ffmpeg (see claycaptions.js). It tries every caption on black first, one a second, so that a filter or a font
-  // that is missing stops the film before it is rendered, and the letters are made smaller until the longest line is in its place. A long word can
-  // take a few tries, because ffmpeg measures only what is inside the picture.
+  // that is missing stops the film before it is rendered, and a caption that is wider than its place gets smaller letters. A long word can take a few
+  // tries, because ffmpeg measures only what is inside the picture.
   // ffmpeg runs in the folder of words.ass, because a whole path inside a filter has to be escaped twice.
   let words = '', wordsDir, spoken;
   if (stage.live.captions && (wantMp4 || wantWebp || wantGif)) {
     const { captions, place, subtitles, srt } = await import('../assets/lib/claycaptions.js');
     const film = { width: W, height: H, seconds: frames / fps, every: stage.meta.loop ? stage.meta.seconds : 0 }, list = captions(stage.live.captions, film), { room } = place(film);
     wordsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-words-')); process.on('exit', () => fs.rmSync(wordsDir, { recursive: true, force: true }));
-    const write = (...a) => fs.writeFileSync(path.join(wordsDir, 'words.ass'), subtitles(...a)), stop = (why) => { console.error(`captions: ${why}`); exit(1); };
-    let scale = 1, widest;
+    const write = (said) => fs.writeFileSync(path.join(wordsDir, 'words.ass'), subtitles(said, film)), stop = (why) => { console.error(`captions: ${why}`); exit(1); };
+    let wide;
     const NONE = 'nobody has this font';
     do {
-      write([...list, { lines: ['A'], look: { font: NONE, size: 1 } }].map((c, i) => ({ ...c, from: i, to: i + 1, look: { ...c.look, color: 0xffffff, edge: 0xffffff } })), film, scale);      // it sees nothing dark on black
-      const tried = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-loglevel', 'level+info', '-f', 'lavfi', '-i', `color=black:s=${W}x${H}:r=1:d=${list.length + 1}`, '-vf', 'ass=f=words.ass,bbox', '-f', 'null', '-'], { cwd: wordsDir, encoding: 'utf8', maxBuffer: 1 << 28 });
+      write([...list, { lines: ['A'], look: { font: NONE, size: 1 } }].map((c, i) => ({ ...c, from: i, to: i + 1, look: { ...c.look, color: 0xffffff, edge: 0xffffff } })));      // it sees nothing dark on black
+      const tried = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-loglevel', 'level+info', '-f', 'lavfi', '-i', `color=black:s=${W}x${H}:r=1:d=${list.length + 1}`, '-vf', 'ass=f=words.ass,bbox,metadata=print:file=-', '-f', 'null', '-'], { cwd: wordsDir, encoding: 'utf8', maxBuffer: 1 << 28 });
       if (tried.error) throw tried.error;
       const all = (find) => [...tried.stderr.matchAll(find)].map((m) => m[1]);
       if (tried.status !== 0) stop(`ffmpeg cannot draw them (does it have libass?): ${all(/\[(?:error|fatal)\] (.*)/g)[0] ?? tried.signal}. Homebrew's plain ffmpeg has none: brew install ffmpeg-full, and put $(brew --prefix ffmpeg-full)/bin first on the PATH`);
@@ -1126,9 +1126,10 @@ if (still != null) {
       for (const [asked, got] of Object.entries(took)) if (asked !== 'Arial' && got === other && bare(got) !== bare(asked)) stop(`ffmpeg finds no font called "${asked}" here, and would take ${got.split(', ').at(-1)}. Install it, or name one that is there`);
       const missing = new Set(all(/(?:any fallback with glyph|Glyph) 0x(\w+) (?:for|not found in) font/g).map((hex) => String.fromCodePoint(parseInt(hex, 16))));
       if (missing.size) stop(`ffmpeg finds no font here that it can draw ${[...missing].join('')} with. Install one (Noto is free and has every script), or say it without`);
-      widest = Math.max(0, ...all(/ w:(\d+) h:\d+ crop=/g)); scale *= Math.min(1, room / widest);
-    } while (widest > room + 1);      // it counts whole pixels
-    write(list, film, scale);
+      wide = [...tried.stdout.matchAll(/^frame:(\d+)[^]*?bbox\.w=(\d+)/gm)].filter(([, , w]) => w > room + 1);      // it counts whole pixels
+      for (const [, i, w] of wide) { const { look } = list[i]; list[i] = { ...list[i], look: { ...look, size: (look.size * room) / w } }; }
+    } while (wide.length);
+    write(list);
     spoken = srt(list); words = spoken && 'ass=f=words.ass:alpha=1,';
   }
   // H.264 takes even sizes only, so an odd one (1200x675) loses its last row or column.
