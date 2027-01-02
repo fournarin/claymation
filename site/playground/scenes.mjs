@@ -11,7 +11,7 @@ const NOT_HERE = ['giraffe', 'kite', 'pie'];      // ship with the skill, and ar
 const named = (f) => (f[0].toUpperCase() + f.slice(1)).replaceAll('-', ' ');
 export function scenes(dir = path.join(import.meta.dirname, '../../skills/claymation/assets/scenes')) {
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3)).sort();
-  const fresh = files.filter((f) => !(f in FIRST) && !(f in LAST) && !NOT_HERE.includes(f));
+  const fresh = files.filter((f) => !Object.hasOwn(FIRST, f) && !Object.hasOwn(LAST, f) && !NOT_HERE.includes(f));
   return [...Object.entries(FIRST), ...fresh.map((f) => [f, named(f)]), ...Object.entries(LAST)];
 }
 export const fillPicker = (html, list = scenes()) => html.replace(/^( *)<!-- scenes -->$/m, (_, pad) => list.map(([file, name]) => `${pad}<option value="${file}">${name}</option>`).join('\n'));

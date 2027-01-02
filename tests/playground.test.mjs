@@ -37,7 +37,7 @@ test('a damaged link fails with an error instead of loading garbage', async () =
 
 test('every link into the playground opens a scene the playground lists, and every listed scene exists', () => {
   for (const name of listed) assert.ok(fs.existsSync(path.join(repo, `skills/claymation/assets/scenes/${name}.js`)), `${name}.js exists`);
-  assert.deepEqual([...picker.matchAll(/<option value="([a-z-]+)">/g)].map((m) => m[1]).slice(0, listed.length), listed, 'the picker offers each listed scene, in order');
+  assert.deepEqual([...picker.matchAll(/<option value="([^"]+)">/g)].map((m) => m[1]).slice(0, listed.length), listed, 'the picker offers each listed scene, in order');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-scenes-')); fs.writeFileSync(path.join(dir, 'tin-robot.js'), ''); fs.writeFileSync(path.join(dir, 'pie.js'), '');
   assert.deepEqual(scenes(dir).find(([file]) => file === 'tin-robot'), ['tin-robot', 'Tin robot'], 'a new scene is offered by its file name'); fs.rmSync(dir, { recursive: true });
   const remix = [...read('site/showcase/index.html').matchAll(/href="\.\.\/playground\/#example=([a-z-]+)"/g)].map((m) => m[1]);
