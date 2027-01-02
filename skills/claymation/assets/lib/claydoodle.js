@@ -275,8 +275,8 @@ function markShift(m, x, y, z, out) {
 
 function makeEye(r, coat, seed, brow = 0, { ring, dot } = {}) {
   const lump = (geo, amount) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + amount * noise3(p.getX(i) / r * 1.3, p.getY(i) / r * 1.3, p.getZ(i) / r * 1.3, seed); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } geo.computeVertexNormals(); return geo; };
-  const white = new THREE.Mesh(lump(new THREE.SphereGeometry(r, 28, 20), 0.05), clay(ring === undefined || isPlain(ring) || ring === coat ? 0xf6f0e2 : ring, { detail: 0.5, prints: 0, boil: 0, shine: 0.7, scale: 1 / r }));
-  const pupil = new THREE.Mesh(lump(new THREE.SphereGeometry(r * 0.5, 22, 16), 0.04), new THREE.MeshPhysicalMaterial({ color: dot === undefined || dot === ring || isPlain(dot) ? 0x17120f : dot, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.25 }));
+  const white = new THREE.Mesh(lump(new THREE.SphereGeometry(r, 28, 20), 0.05), clay(ring === undefined || isPlain(ring) || kindred(ring, coat) ? 0xf6f0e2 : ring, { detail: 0.5, prints: 0, boil: 0, shine: 0.7, scale: 1 / r }));
+  const pupil = new THREE.Mesh(lump(new THREE.SphereGeometry(r * 0.5, 22, 16), 0.04), new THREE.MeshPhysicalMaterial({ color: dot === undefined || dot === ring || isPlain(dot) || kindred(dot, coat) ? 0x17120f : dot, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.25 }));
   const lid = new THREE.Mesh(lump(new THREE.SphereGeometry(r * 1.06, 28, 14, 0, PI * 2, 0, PI / 2), 0.03), clay(coat, { ...SURFACE, detail: 0.2, prints: 0, scale: 1 / r, side: THREE.DoubleSide }));
   const g = new THREE.Group(), cap = new THREE.Group(); white.scale.z = 0.8; cap.scale.z = 0.84; cap.add(lid); g.add(white, pupil, cap);
   let hair = null;
@@ -291,6 +291,9 @@ function makeEye(r, coat, seed, brow = 0, { ring, dot } = {}) {
 const isDark = (c) => { const { r, g, b } = new THREE.Color(c); return r + g + b < 0.12; };
 // Black, white, grey or bone: what eyes are drawn in, whatever the clay under them.
 const isPlain = (c) => { const n = new THREE.Color(c).getHex(), v = [n >> 16, (n >> 8) & 255, n & 255]; return isDark(c) || max(...v) - min(...v) < 75; };
+
+// The body's own clay or a shade of it: an eye drawn in the colour of the face is no coloured eye.
+const kindred = (a, b) => { const p = {}, q = {}; new THREE.Color(a).getHSL(p); new THREE.Color(b).getHSL(q); const h = abs(p.h - q.h); return min(h, 1 - h) < 0.025; };
 
 // look is [x, y] in -1..1; shut goes from 0 (wide open) to 1 (closed).
 function poseEye(e, look, shut, mouth) {
@@ -1301,8 +1304,30 @@ export function doodle(strokes = [], { seed = 1, line = 0.055, eyes = true, gpu 
     if (last.piece) { hull.remove(last.piece.mesh); last.piece.mesh.geometry.dispose(); last.piece.mesh.material.dispose(); d.pieces.splice(d.pieces.indexOf(last.piece), 1); refit(); reface(); settleAll(); }
     d.pose(); return true;
   };
+  // Take one thing off from anywhere in the pile, not only the last: o is its entry in d.done. What was drawn on it, and
+  // whatever hung on nothing else, comes off with it. Returns { gone, back }: where each of them was in d.done, in the
+  // order they went, and a function that puts them all back.
+  const lifted = new Set();                                  // off for now, and wanted again by back()
+  const touching = (a, b) => a.trace.some(([x, y]) => b.surface?.(x, y) > 0 || b.trace.some(([u, v]) => hypot(u - x, v - y) < line * 2)) || b.trace.some(([x, y]) => a.surface?.(x, y) > 0);
+  const takeOne = (o) => {
+    const i = d.done.indexOf(o), slot = (list, v) => { const k = list.indexOf(v); list.splice(k, 1); return () => list.splice(k, 0, v); }; if (i < 0) return null;
+    const backs = [slot(d.done, o)], was = seated;
+    if (o.piece) { backs.push(slot(d.pieces, o.piece)); hull.remove(o.piece.mesh); lifted.add(o.piece.mesh); if (seated === o.piece) seated = null; backs.push(() => { hull.add(o.piece.mesh); lifted.delete(o.piece.mesh); seated = was; }); }
+    if (o.pull) { backs.push(slot(d.pulls, o.pull)); build(body); backs.push(() => build(body)); }
+    if (o.mark) backs.push(slot(d.marks, o.mark));
+    if (o.stuck) { backs.push(slot(d.stuck, o.stuck)); for (const l of o.stuck.lumps.splice(0)) { hull.remove(l.mesh); l.mesh.geometry.dispose(); l.mesh.material.dispose(); } }
+    return { i, back: () => backs.forEach((f) => f()) };
+  };
+  const again = (marked) => { refit(); reface(); settleAll(); refit(); if (marked) d.remark(); d.pose(); };
+  d.takeOff = (o) => {
+    const went = [], off = (e) => { const one = takeOne(e); if (!one) return; went.push(one); if (!e.piece) return;
+      for (const s of d.stuck.filter((q) => q.lumps.some((l) => l.host === e.piece))) off(d.done.find((q) => q.stuck === s));
+      for (const p of [...d.pieces]) if (d.pieces.includes(p) && (p.on === e.piece || (p.over === e.piece && !p.on && !d.pieces.some((q) => q !== p && q.over !== p && q.on !== p && q.trace && touching(p, q))))) off(d.done.find((q) => q.piece === p)); };
+    off(o); again(o.mark);
+    return { gone: went.map((w) => w.i), back() { for (const w of went.slice().reverse()) w.back(); again(o.mark); } };
+  };
   d.current = () => P;
-  d.dispose = () => { for (const parts of cast.values()) for (const { g } of parts) g.dispose(); group.removeFromParent(); group.traverse((m) => { m.geometry?.dispose(); m.material?.dispose?.(); }); };
+  d.dispose = () => { for (const m of lifted) { m.geometry.dispose(); m.material.dispose(); } lifted.clear(); for (const parts of cast.values()) for (const { g } of parts) g.dispose(); group.removeFromParent(); group.traverse((m) => { m.geometry?.dispose(); m.material?.dispose?.(); }); };
   Object.defineProperty(d, 'body', { get: () => body });
   for (const s of strokes) d.add(s);
   return d;
