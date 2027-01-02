@@ -1,10 +1,10 @@
 name: Tick
 
-# Ticks checklists in issues when the work lands. scripts/tick.mjs decides, from main, never from a fork:
-# pull_request_target checks out the base branch, and nothing of the pull request is run.
+# Ticks checklists in issues when the work lands. scripts/tick.mjs decides, from main.
+# It starts from the push a merge makes: pull_request_target never got as far as a job here.
 on:
-  pull_request_target:
-    types: [closed]
+  push:
+    branches: [main]
   issues:
     types: [closed]
 
@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   tick:
-    if: ${{ github.event.pull_request.merged == true || github.event.issue.state_reason == 'completed' }}
+    if: ${{ github.event_name == 'push' || github.event.issue.state_reason == 'completed' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -24,6 +24,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event_name == 'push' && github.sha || '' }}
           ISSUE: ${{ github.event.issue.number }}
         run: node scripts/tick.mjs
