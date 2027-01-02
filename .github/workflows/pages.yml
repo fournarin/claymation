@@ -44,7 +44,7 @@ jobs:
             echo "on=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Pages is not set to GitHub Actions yet (Settings > Pages > Source), so nothing was published."
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.pages.outputs.on == 'true'
       - name: Get three.js, which the site serves itself
         if: steps.pages.outputs.on == 'true'
@@ -68,12 +68,12 @@ jobs:
           VOTES: votes.json
           FACTS: facts.json
         run: STARS=$(gh api "repos/${{ github.repository }}" --jq .stargazers_count || true) node site/build.mjs _site
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
         if: steps.pages.outputs.on == 'true'
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: steps.pages.outputs.on == 'true'
         with:
           path: _site
       - id: deployment
         if: steps.pages.outputs.on == 'true'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

@@ -39,10 +39,10 @@ jobs:
           - { os: macos-latest, node: 24, label: 'macOS, browser', part: browser }
           - { os: macos-latest, node: 24, label: 'macOS, the rest', part: rest }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2      # a pull request is checked out merged into its base, so its first parent is that base
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
       - name: See whether more than the README changed
@@ -100,7 +100,7 @@ jobs:
         run: |
           node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/starter.js --still 0.5 --out out/starter
           node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/starter.js --glb --out out/starter
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.changed.outputs.code == 'true' && runner.os == 'Linux'
         with:
           name: starter-node${{ matrix.node }}
