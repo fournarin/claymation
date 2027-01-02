@@ -64,7 +64,8 @@ export function captions(said, film) {
 
 const clock = (s) => new Date(Math.round(s * 1000)).toISOString().slice(11, 23);      // 00:00:03.200
 
-export const srt = (list) => list.map(({ from, to, lines }, i) => `${i + 1}\n${[from, to].map((t) => clock(t).replace('.', ',')).join(' --> ')}\n${lines.join('\n')}\n\n`).join('');
+// A player takes <b> for bold and leaves out what it does not know, and SubRip has no way to say otherwise. The character after the < is one that nobody sees.
+export const srt = (list) => list.map(({ from, to, lines }, i) => `${i + 1}\n${[from, to].map((t) => clock(t).replace('.', ',')).join(' --> ')}\n${lines.join('\n').replace(/<(?=[^<>]*>)/g, '<\u2060')}\n\n`).join('');
 
 // `scale` is below 1 when a line would leave its place at full size: render.mjs measures that, and all the letters are made smaller.
 export function subtitles(list, film, scale = 1) {

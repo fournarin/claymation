@@ -1126,7 +1126,7 @@ if (still != null) {
       widest = Math.max(0, ...all(/ w:(\d+) h:\d+ crop=/g)); scale *= Math.min(1, room / widest);
     } while (widest > room + 1);      // it counts whole pixels
     write(list, film, scale);
-    words = 'ass=f=words.ass:alpha=1,'; spoken = srt(list);
+    spoken = srt(list); words = spoken && 'ass=f=words.ass:alpha=1,';
   }
   // H.264 takes even sizes only, so an odd one (1200x675) loses its last row or column.
   const even = W % 2 || H % 2 ? ',crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0' : '';
@@ -1259,7 +1259,9 @@ if (still != null) {
     for (const e of encoders) {
       if (e.ok) console.log(e.label);
       else fs.rmSync(e.file, { force: true });
-      if (e.ok && spoken && e.file === `${out}.mp4`) { fs.writeFileSync(`${out}.srt`, spoken); console.log(`srt ${out}.srt`); }
+      if (!e.ok || e.file !== `${out}.mp4`) continue;
+      if (spoken) { fs.writeFileSync(`${out}.srt`, spoken); console.log(`srt ${out}.srt`); }
+      else if (fs.existsSync(`${out}.srt`)) console.log(`${out}.srt is from before, and this film has no captions. Players still show its words: delete it, unless somebody wrote it by hand`);
     }
     if (signalExit == null) {
       const fatal = encoders.find((e) => e.err);
