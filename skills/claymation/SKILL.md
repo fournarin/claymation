@@ -20,7 +20,7 @@ The kit in `assets/lib/` handles 2 to 4 for you, and has people, animals and pla
 | --- | --- |
 | `assets/lib/claykit.js` | Shapes (`sd`, `op`), `sculpt`, `piece`, `strip`, the `clay` and `bead` materials, `eye`, `claySet` with light presets, `Clock`, `squash`, `hop`, `ease` and `frame` |
 | `assets/lib/clayfolk.js`, `claypose.js` | `person`: people that act, walk, talk, sit and hold things. `act`, `path`, `rig` and `blink` for anything that moves |
-| `assets/lib/claysound.js`, `clayfx.js` | Music, sounds and voices for the MP4, all made by code; `splash`, `puff`, `sparkle`, `sign` and `weather` |
+| `assets/lib/claysound.js`, `claycaptions.js`, `clayfx.js` | Music, sounds and voices for the MP4, all made by code; what is said, as text in the film; `splash`, `puff`, `confetti`, `sparkle`, `sign` and `weather` |
 | `assets/lib/claysets.js` | Places: `ground`, `hill`, `tree`, `house`, `room`, furniture, `scatter` and more |
 | `assets/lib/claywasm.js`, `claypost.js`, `claystage.js` | The fast sculptor, the lens (`clayLens`) and the stage core (`createStage`) that the browser and the renderer share |
 | `assets/lib/claytext.js` | `text` (words rolled or cut from clay, one mesh per letter) and `logo` (any SVG path as a clay slab), plus `textShape` and `logoShape` for the shapes alone |
@@ -128,7 +128,7 @@ If `gl` will not load and you are on npm 12 or newer, run `npm install-scripts a
 ### 5. Deliver
 
 - **Still:** `--still t --size fullhd` (or `4k`). For the cleanest edges on a still up to full HD, add `--ss 3`.
-- **Clip:** `--mp4` (24 fps file, poses on twos, with the sound if there is any). For Reels, TikTok or Shorts, `--size reel --fps 15 --mp4-fps 30` makes a 30 fps file with each pose held for two frames. For a README or a post, use `--webp --width 640`. Animated WebP keeps the soft gradients that a GIF bands, at about a tenth of the size. Use `--gif` only where WebP is not accepted.
+- **Clip:** `--mp4` (24 fps file, poses on twos, with the sound and the captions if there are any, and a `.srt` of those). For Reels, TikTok or Shorts, `--size reel --fps 15 --mp4-fps 30` makes a 30 fps file with each pose held for two frames. For a README or a post, use `--webp --width 640`. Animated WebP keeps the soft gradients that a GIF bands, at about a tenth of the size. Use `--gif` only where WebP is not accepted.
 - **Web page or hero section:** copy `assets/lib/` and `assets/stage/stage.js` into the site, keeping `lib/` and `stage/` side by side, then call `mountStage` on a canvas. See `references/web-and-games.md` and the landing page example. Pages need an import map for three 0.162.0 and must be served over http, not opened as a file.
 - **Game:** follow `assets/games/pad-hop/`. Keep the rules in a pure module with tests, keep the clay view separate, and put the HUD in HTML.
 - **3D model** (for Blender, a game engine, AR or a 3D print): `--glb` writes the pieces, the camera and the loop as stop-motion keyframes; `--glb --at t` one pose; `--glb --shapes` also the clay that bends its own points, like a `doodle()` or a `sea()` (a big file, so keep the loop short); `--obj --at t` one pose with the colours baked into the vertices. Add `--scale 0.05` for a true-size miniature in metres. Tell the user the finger marks and the boil are drawn by the shader and do not come along; the lumps and dents do.
@@ -168,7 +168,7 @@ Look at the actual frames, not at the code.
 ## References (read when needed)
 
 - `references/characters.md`: `person`, `critter` in motion, acting, walking, talking, holding, and every ready-made place.
-- `references/film.md`: telling a story in shots, `kit.shots`, sound, small effects.
+- `references/film.md`: telling a story in shots, `kit.shots`, sound, captions, small effects.
 - `references/shapes.md`: every `sd` and `op` function, `sculpt`, `piece`, `strip`, materials, and the modelling lessons, with recipes for faces, food, plants, water, buildings and characters.
 - `references/motion.md`: `Clock`, on twos and ones, `hop`, `squash`, `ease`, walk cycles, loops that close, replacement-style effects (ripples, steam, splashes) and non-looping simulations.
 - `references/set-light-lens.md`: `claySet`, the light presets, `frame()` for any aspect, the lens settings, and fixing depth and shadow artefacts.

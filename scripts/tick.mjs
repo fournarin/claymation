@@ -17,13 +17,15 @@ export const named = (text) => [...new Set([...String(text || '').matchAll(/(?<!
 
 const gh = (...args) => execFileSync('gh', ['api', ...args], { encoding: 'utf8', maxBuffer: 1e7 });
 
-function main({ REPO, PR, ISSUE }) {
+function main({ REPO, SHA, ISSUE }) {
   let numbers = [Number(ISSUE)];
   let files;
-  if (PR) {
-    const pull = JSON.parse(gh(`repos/${REPO}/pulls/${PR}`));
+  if (SHA) {
+    // The pull request whose merge made this push. A push without one ticks nothing.
+    const pull = JSON.parse(gh(`repos/${REPO}/commits/${SHA}/pulls`)).find((p) => p.merged_at && p.merge_commit_sha === SHA);
+    if (!pull) return;
     numbers = named(pull.body);
-    files = gh('--paginate', `repos/${REPO}/pulls/${PR}/files`, '--jq', '.[].filename').split('\n').filter(Boolean);
+    files = gh('--paginate', `repos/${REPO}/pulls/${pull.number}/files`, '--jq', '.[].filename').split('\n').filter(Boolean);
   }
   for (const number of numbers) {
     let issue;

@@ -200,6 +200,7 @@ The acts it knows:
 | `shiver` | pulls in with its eyes half shut and trembles, then breathes out |
 | `cheer` | two quick little jumps with its arms up and a big smile |
 | `spin` | crouches, hops through one full turn with its arms out, then squashes on landing |
+| `dizzy` | sways round with its eyes circling, nearly falls, then shakes it off |
 | `sleep` | nods off, breathes slowly twice, then wakes with a start and looks round |
 | `hiccup` | three little jumps that take it by surprise, eyes wide while it waits for the next one, then relief |
 | `amazed` | pops up with its mouth open |
@@ -274,7 +275,8 @@ skills/claymation/
                            sculptor), claypost.js (lens), claystage.js (one stage for the browser and the
                            headless renderer), claytext.js (letters and logos), claydoodle.js and clayalive.js
                            (a drawn line becomes a creature, and acts), claypose.js, clayfolk.js and claysets.js (people
-                           and places), clayfx.js and claysound.js (small effects, sound), clayexport.js (GLB and OBJ)
+                           and places), clayfx.js, claysound.js and claycaptions.js (small effects, sound, what is said),
+                           clayexport.js (GLB and OBJ)
   assets/scenes/           ball.js (the shortest), bunny.js, starter.js, doodle.js (the front page's drawings) and more worked
                            scenes, each with what it shows on its first lines
   assets/games/pad-hop/    a complete game: pure rules, clay view, HTML input and HUD

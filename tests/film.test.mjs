@@ -1,4 +1,4 @@
-// People that act, places, shots, effects and sound: what a story film stands on.
+// People that act, places, shots, effects, sound and captions: what a story film stands on.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 globalThis.self = globalThis;
 const root = path.resolve(import.meta.dirname, '..'), skill = path.join(root, 'skills/claymation'), lib = (f) => import(pathToFileURL(path.join(skill, 'assets/lib', f)).href), run = promisify(execFile);
 const three = createRequire(path.join(skill, 'package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
-const THREE = await import(pathToFileURL(three).href), kit = await lib('claykit.js'), pose = await lib('claypose.js'), folk = await lib('clayfolk.js'), sets = await lib('claysets.js'), fx = await lib('clayfx.js'), sound = await lib('claysound.js'), stage = await lib('claystage.js');
+const THREE = await import(pathToFileURL(three).href), kit = await lib('claykit.js'), pose = await lib('claypose.js'), folk = await lib('clayfolk.js'), sets = await lib('claysets.js'), fx = await lib('clayfx.js'), sound = await lib('claysound.js'), said = await lib('claycaptions.js'), stage = await lib('claystage.js');
 
 test('a scene can ask for everything the later modules export', () => {
   for (const [file, mod] of [['./clayfolk.js', folk], ['./claysets.js', sets], ['./clayfx.js', fx]]) assert.deepEqual([...stage.LATER[file]].sort(), Object.keys(mod).sort(), file);
@@ -34,6 +34,16 @@ test('every pose, mood and animal can be struck, and a wrong name says what ther
   for (const mood of Object.keys(folk.MOODS)) who.pose({ mood });
   for (const animal of ['cat', 'dog', 'fox', 'raccoon', 'bear', 'mouse', 'rabbit', 'pig']) folk.person({ animal, detail: 16 }).pose('laugh');
   assert.throws(() => folk.person({ animal: 'goblin' }), /cat.*raccoon/); assert.throws(() => who.pose({ mood: 'cross-eyed' })); assert.throws(() => folk.person({ hairdo: 1 })); assert.throws(() => sets.ground({ size: 3 }), /size/);
+});
+
+test('the fist meets the door on each knock and then waits', () => {
+  const reach = (s) => folk.POSES.knock(s).handR[2];
+  for (const tap of [0, 0.19, 0.38]) {
+    assert.equal(folk.POSES.knock(tap).gripR, 'fist');
+    assert.ok(reach(tap) > reach(tap + 0.095));
+    if (tap > 0) assert.ok(reach(tap) > reach(tap - 0.095));
+  }
+  assert.deepEqual(folk.POSES.knock(0.5), folk.POSES.knock(1.2));
 });
 
 test('acting that loops ends where it begins', () => {
@@ -83,13 +93,22 @@ test('an animal nobody moves keeps its head where the scene puts it', () => {
   const cat = kit.critter({ pose: 'loaf', detail: 16 }); assert.equal(cat.head.parent, cat.group); cat.pose({ wag: 1 }); assert.notEqual(cat.head.parent, cat.group); assert.ok(cat.bones.rump);
 });
 
+test('a bench is as wide as asked and says how high to sit', () => {
+  const wide = (g) => new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()), one = sets.bench(), long = sets.bench({ width: 2.4, height: 0.3 }), box = new THREE.Box3().setFromObject(one);
+  assert.equal(one.name, 'bench'); assert.equal(one.userData.seat, sets.chair().userData.seat); assert.equal(long.userData.seat, 0.3);
+  assert.ok(Math.abs(wide(one).x - 1.1) < 0.08 && Math.abs(wide(long).x - 2.4) < 0.08, `${wide(one).x} and ${wide(long).x}`);
+  // It stands on the ground, and its back is behind and above the seat.
+  assert.ok(Math.abs(box.min.y) < 0.02 && box.max.y > one.userData.seat + 0.3 && box.min.z < -0.2 && box.max.z < 0.25);
+  assert.throws(() => sets.bench({ length: 2 }), /length/);
+});
+
 test('props stand on a ground that was moved', () => {
   const lawn = new THREE.Group(); lawn.userData.heightAt = (x) => x; lawn.position.set(1, 2, 0); const [m] = sets.scatter([new THREE.Group()], { count: 1, on: lawn }).children;
   assert.ok(Math.abs(m.position.y - (m.position.x - 1 + 2 - 0.01)) < 1e-9);
 });
 
 test('an effect shows only while it plays', () => {
-  for (const g of [fx.splash(), fx.puff(), fx.sparkle(), ...['heart', 'star', 'question', 'exclaim', 'note', 'z', 'drop'].map((k) => fx.sign(k))]) { g.play(-0.1); assert.equal(g.visible, false); g.play(0.3); assert.equal(g.visible, true); g.play(9); assert.equal(g.visible, false); }
+  for (const g of [fx.splash(), fx.puff(), fx.sparkle(), fx.confetti(), ...['heart', 'star', 'question', 'exclaim', 'note', 'z', 'drop'].map((k) => fx.sign(k))]) { g.play(-0.1); assert.equal(g.visible, false); g.play(0.3); assert.equal(g.visible, true); g.play(9); assert.equal(g.visible, false); }
   const long = fx.splash().play(1.5, 3); assert.ok(long.children.some((m) => m.visible)); assert.throws(() => fx.sign('skull'), /heart/);
 });
 
@@ -118,6 +137,24 @@ test('weather closes at any length, and is the same every time', () => {
   }
   globalThis.CLAY_DRAFT = 0.5; try { for (const kind of ['snow', 'rain', 'hail', 'leaves', 'sand']) assert.ok(fx.weather(kind, { seconds: 4 }).children[0].geometry.index.count > 0, `nothing is left of ${kind} in a --draft`); } finally { delete globalThis.CLAY_DRAFT; }
   assert.throws(() => fx.weather('fog', { seconds: 4 }), /snow, rain, hail, leaves, sand/); assert.throws(() => fx.weather('snow'), /meta\.seconds/);
+});
+
+test('confetti flies up and comes down, the same way for the same seed', () => {
+  const at = (g, s) => { g.play(s); return g.children.filter((m) => m.visible).map((m) => [...m.position.toArray(), ...m.rotation.toArray().slice(0, 3)]); }, top = (g, s) => Math.max(...at(g, s).map((p) => p[1]));
+  const one = fx.confetti({ seed: 4 }), same = fx.confetti({ seed: 4 }), other = fx.confetti({ seed: 5 });
+  assert.equal(one.children.length, 24); assert.equal(fx.confetti({ count: 9 }).children.length, 9);
+  for (const s of [0.1, 0.6, 1.2]) { assert.deepEqual(at(one, s), at(same, s)); assert.notDeepEqual(at(one, s), at(other, s)); }
+  // Up first, then down, and never under the ground it was thrown from.
+  assert.ok(top(one, 0.1) < top(one, 0.45)); assert.ok(top(one, 1.7) < top(one, 0.45));
+  for (let s = 0; s < 1.8; s += 0.05) for (const p of at(one, s)) assert.ok(p[1] >= 0 && p.every(Number.isFinite), `at ${s}`);
+  // They do not all land in one frame: there are fewer in the air near the end, and some until the end.
+  assert.ok(at(one, 1.4).length < at(one, 0.5).length); assert.ok(at(one, 1.75).length > 0);
+  // It turns over while it flies, in a few colours, and at the size it is given.
+  assert.notDeepEqual(at(one, 0.5)[0].slice(3), at(one, 0.6)[0].slice(3));
+  assert.equal(new Set(one.children.map((m) => m.material)).size, 5); assert.equal(new Set(fx.confetti({ colors: ['#ffffff', 0x222222] }).children.map((m) => m.material)).size, 2);
+  assert.ok(Math.abs(top(fx.confetti({ seed: 4, size: 2 }), 0.45) - 2 * top(one, 0.45)) < 1e-9);
+  assert.throws(() => fx.confetti({ colour: 1 }), /colour/); assert.throws(() => fx.confetti({ colors: [] }), /colors/);
+  globalThis.CLAY_DRAFT = 0.5; try { assert.ok(fx.confetti().children.every((m) => m.geometry.index.count > 0), 'nothing is left of confetti in a --draft'); } finally { delete globalThis.CLAY_DRAFT; }
 });
 
 test('every sound can be heard, does not clip, and the instruments are in tune', () => {
@@ -160,6 +197,25 @@ test('the music stops for a hush, is as long as the film, and a wrong name is re
   }
   const [twice] = sound.soundtrack([[0.1, 'thud']], 2, { every: 1 }), peak = (a, b) => twice.subarray(a * sound.RATE, b * sound.RATE).reduce((m, x) => Math.max(m, Math.abs(x)), 0); assert.ok(peak(1.1, 1.4) > 0.5 * peak(0.1, 0.4), 'a sound comes again with its picture');
   assert.throws(() => sound.soundtrack({ music: 'techno' }, 3), /playful/); assert.throws(() => sound.soundtrack([[0, 'kazoo']], 3), /laugh/); assert.throws(() => sound.soundtrack({ tune: 1 }, 3), /tune/);
+});
+
+test('a caption stays as long as it takes to read, makes way for the next one, and comes again with its picture', () => {
+  const up = (list, film) => said.captions(list, { width: 1080, height: 1920, seconds: 6, ...film }).map((c) => [c.from, c.to].map((t) => +t.toFixed(2)));
+  assert.deepEqual(up([[1, 'Who took my pie?'], [4, 'Not me.', { length: 1 }]]), [[1, 2.76], [4, 5]]);
+  assert.deepEqual(up([[2, 'Not me.'], [1, 'Who took my pie?'], [5.5, 'You have it on your nose!']]), [[1, 2], [2, 3.22], [5.5, 6]]);
+  assert.deepEqual(up([[0.5, 'Hop!', { length: 1 }], [2.8, 'Hop!']], { every: 3, seconds: 7 }), [[0.5, 1.5], [2.8, 3], [3.5, 4.5], [5.8, 6], [6.5, 7]]);
+});
+
+test('a caption breaks in two between words in any script, is drawn as it was written, and is refused when nobody could read it', () => {
+  const film = { width: 1080, height: 1920, seconds: 9 }, lines = (text, more) => said.captions([[0, text]], { ...film, ...more })[0].lines;
+  for (const s of ['It was right here!', 'Who took my pie? |It was right here!', 'No! I never |touched your pie.', 'من أكل فطيرتي؟ |كانت هنا للتو!', 'ใครกินพายของฉัน|มันเพิ่งอยู่ตรงนี้เอง', 'ไม่ใช่ฉันนะ |ฉันเพิ่งมาถึงเมื่อกี้นี้เอง', '私のパイを食べたのは誰？|さっきまであったのに！', '누가 내 파이 먹었어? |방금까지 있었는데!'])
+    assert.deepEqual(lines(s.replace('|', '')), s.split('|').map((l) => l.trim()));
+  assert.deepEqual(lines('one\ntwo'), ['one', 'two']); assert.equal(lines('Who took my pie? It was right here!', { height: 608 }).length, 1, 'a wide film has room for it in one line');
+  assert.match(said.subtitles([{ from: 0.5, to: 61, lines: ['{a} \\N', 'b'] }], film), /^Dialogue: 00:00:00\.50,00:01:01\.00,clay,\\{a\\} \\\u2060N\\Nb$/m);
+  assert.equal(said.srt([{ from: 0.4, to: 2.16, lines: ['Who took my pie?', 'It was right here...'] }, { from: 61, to: 3600, lines: ['Not me.'] }]), '1\n00:00:00,400 --> 00:00:02,160\nWho took my pie?\nIt was right here...\n\n2\n00:01:01,000 --> 01:00:00,000\nNot me.\n\n');
+  assert.match(said.srt([{ from: 0, to: 1, lines: ['I <3 <b>PIE</b>'] }]), /\nI <3 <\u2060b>PIE<\u2060\/b>\n/, 'words in <> are no tags for a player');
+  for (const [list, why] of [['Hop!', /list/], [[[0, '']], /list/], [[[-1, 'Hop!']], /list/], [[['1', 'Hop!']], /list/], [[[1, 'Hop!', { length: '2' }]], /number/], [[[0, 'Hop!', { big: 1 }]], /big.*length/], [[[1, 'a'], [1, 'b']], /no time/], [[[0, 'Who took my pie? '.repeat(3)]], /two captions/], [[[0, 'a\nb\nc']], /two captions/]])
+    assert.throws(() => said.captions(list, film), why);
 });
 
 test('--check finds clay in the air over a lake, and has nothing to fix in the film of the pie', async () => {

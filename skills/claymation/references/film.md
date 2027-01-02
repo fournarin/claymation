@@ -1,4 +1,4 @@
-# A film people share: shots, sound and small effects
+# A film people share: shots, sound, captions and small effects
 
 For anything with a story in it. `assets/scenes/pie.js` does all of this in 8 seconds: copy it.
 
@@ -53,6 +53,25 @@ sound: {
 
 Give a sound to everything that touches, and to every change of face. Put it on the exact frame of the contact, taken from the same constants that time the acting. `talk` goes with `kit.mouthing`. Too many at once is mud: one lead sound at a time.
 
+## Captions
+
+Most people watch with the sound off. Return what is said as `captions`, next to `sound`, and it is in the MP4, WebP and GIF:
+
+```js
+captions: [
+  [0.4, 'Who took my pie?'],
+  [3.2, 'Not me.', { length: 1 }],      // seconds. Without it a caption stays as long as it takes to read
+]
+```
+
+- **The browser preview does not show them**, and neither do stills, sheets and `--frames`: ffmpeg writes them over the finished film. To see one, take a picture out of the MP4 (`--draft` will do): `ffmpeg -ss 1 -i out/pie.mp4 -frames:v 1 out/look.png`.
+- Any language: ffmpeg finds a font that has the letters, and the render does not start if there is none. Leave emoji out: they come out as white line drawings, and on a Mac ffmpeg has no font for them.
+- Two lines at most: about 40 letters in a 9:16 film and 80 in a wide one, half as many in Chinese, Japanese or Korean. Say a longer one in two captions. `\n` begins the second line where you want it. A single word that is longer than a line, such as a link, makes the letters of all captions smaller.
+- The next caption takes the place of the last one, so nothing has to be timed twice.
+- In a 9:16 film they stand at the bottom of the window that `safe: true` keeps clear, 55 to 65 % of the way down. Keep faces, hands and props above that.
+- Next to the MP4 is a `.srt` with the same words and times, for YouTube and others that take subtitles as a file. VLC and mpv open it by themselves and show the words twice: move it away to see the film as it is.
+- The ffmpeg needs libass. Homebrew's plain `ffmpeg` has none: `brew install ffmpeg-full`, and put `$(brew --prefix ffmpeg-full)/bin` first on the PATH.
+
 ## Small effects
 
 Each is a group. Make it and place it in `build()`, then `play(t - when)` in `update`. It hides itself before and after.
@@ -61,6 +80,7 @@ Each is a group. Make it and place it in `build()`, then `play(t - when)` in `up
 | --- | --- |
 | `kit.splash({ color, size, length })` | a crown of water, drops and rings: for somebody falling in |
 | `kit.puff({ color, size })` | dust from a landing, a skid, a quick start |
+| `kit.confetti({ colors, size, count, length })` | flat bits in a few colours that fly up, turn over and fall: for the moment somebody wins. `seed` says where each one flies |
 | `kit.sparkle({ color, size })` | a glint with a glow. It faces +z: copy `camera.quaternion` in a turned shot |
 | `kit.sign(kind, { size, count, length })` | over a head: `heart` `star` (dizzy, they go round) `question` `exclaim` `note` `z` `drop` (sweat, tears) |
 | `kit.weather(kind, { seconds, count, speed, wind, width, height, depth, color, size })` | `snow` `rain` `hail` (it jumps) `leaves` (autumn) `sand` (a storm), over an area round the group and down to its floor. It goes on all the time: give it `seconds: meta.seconds` and it closes with the loop, then `play(t)` |

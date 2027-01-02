@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { pack, unpack } from '../site/playground/link.js';
 import { scenes, fillPicker } from '../site/playground/scenes.mjs';
+import { mine } from '../site/playground/mine.js';
 
 const repo = path.resolve(import.meta.dirname, '..');
 const read = (p) => fs.readFileSync(path.join(repo, p), 'utf8');
@@ -67,11 +68,14 @@ test('the light picker, the link loader and the types know every preset in kit.L
 
 test('no scene the playground opens has a piece cut flat by its box', async () => {
   const three = createRequire(path.join(repo, 'skills/claymation/package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
-  const THREE = await import(pathToFileURL(three).href), kit = await import('../skills/claymation/assets/lib/index.js'), cut = [];
+  const THREE = await import(pathToFileURL(three).href), cut = [];
+  // The whole kit, as the stage gives it to a scene: people, places and effects are not in index.js. Their own pieces
+  // are left out below, because a mouth is cut flat on purpose where it is pressed onto the face.
+  const kit = Object.assign({}, ...await Promise.all(['index', 'clayfolk', 'claysets', 'clayfx'].map((f) => import(`../skills/claymation/assets/lib/${f}.js`))));
   for (const name of listed) {
     const show = await import(`../skills/claymation/assets/scenes/${name}.js`), scene = new THREE.Scene();
     await show.build({ THREE, kit, scene, set: kit.claySet(scene, show.meta.set), camera: new THREE.PerspectiveCamera(), aspect: 16 / 9 });
-    scene.traverse((o) => { const cost = o.geometry && kit.sculptCost(o.geometry); if (cost?.cut) cut.push(`${name} ${cost.cut.join(' and ')}, line ${cost.stack.match(/scenes\/[a-z-]+\.js:(\d+)/)?.[1]}`); });
+    scene.traverse((o) => { const cost = o.geometry && kit.sculptCost(o.geometry); if (cost?.cut && !/lib[\\/]clay(folk|sets|fx)\.js/.test(cost.stack)) cut.push(`${name} ${cost.cut.join(' and ')}, line ${cost.stack.match(/scenes\/[a-z-]+\.js:(\d+)/)?.[1]}`); });
   }
   assert.deepEqual(cut, []);
 });
@@ -202,10 +206,11 @@ test('the frame buttons have names, pause first and wrap round the ends', () => 
   const html = read('site/playground/index.html'), js = read('site/playground/playground.js');
   assert.match(html, /<button[^>]*id="back"[^>]*aria-label="One frame back"/);
   assert.match(html, /<button[^>]*id="next"[^>]*aria-label="One frame forward"/);
-  const body = js.match(/function stepFrame\(by\) \{\n([\s\S]*?)\n\}/)[1];
+  const press = js.match(/function stepFrame\(by\) \{\n([\s\S]*?)\n\}/)[1], move = read('site/playground/preview.js').match(/  step\(\{ by \}\) \{\n([\s\S]*?)\n  \},/)[1];
   const step = (frame, by, { seconds = 2, fps = 12, playing = true } = {}) => {
-    const scrub = {}, did = [], stage = { clock: { frame }, pause: () => did.push('pause'), shoot: (t) => did.push(Math.round(t * fps)) };
-    new Function('by', 'stage', 'meta', 'playing', 'label', '$', body)(by, stage, { seconds, fps }, playing, () => {}, () => scrub);
+    const did = [], stage = { meta: { seconds, fps }, clock: { frame }, shoot: (t) => did.push(Math.round(t * fps)) };
+    const tell = (type, r) => (type === 'step' ? new Function('by', 'stage', 'report', move)(r.by, stage, () => {}) : did.push(type));
+    new Function('by', 'frame', 'playing', 'label', 'tell', press)(by, {}, playing, () => {}, tell);
     return did;
   };
   assert.deepEqual(step(5, 1), ['pause', 6]);
@@ -254,16 +259,14 @@ test('on phones and touch screens the transport buttons reach 44px', () => {
 });
 
 test('playground shortcuts only act when no control has focus', () => {
-  const js = read('site/playground/playground.js');
-  const body = js.match(/function playbackKey\(e\) \{([\s\S]*?)\n\}/)[1];
-  const handle = new Function('e', 'document', '$', 'stepFrame', body);
+  const js = read('site/playground/playground.js'), listens = /document\.addEventListener\('keydown', \(e\) => \{\n([\s\S]*?)\n\}\);/;
+  const act = new Function('key', 'repeat', '$', 'stepFrame', js.match(/function playback\(key, repeat\) \{\n([\s\S]*?)\n\}/)[1]);
+  const inPage = new Function('e', 'document', 'playback', js.match(listens)[1]), inPreview = new Function('e', 'document', 'report', read('site/playground/preview.js').match(listens)[1]);
   const page = { body: {} }, preview = { body: {} };
   const press = (key, extra = {}, doc = page) => {
-    const did = [];
-    handle({
-      key, code: key === ' ' ? 'Space' : '', target: doc.body, currentTarget: doc, ...extra,
-      preventDefault: () => did.push('prevent'), stopPropagation: () => did.push('stop'),
-    }, page, (id) => ({ click: () => did.push(id) }), (by) => did.push(by));
+    const did = [], play = (k, repeat) => act(k, repeat, (id) => ({ click: () => did.push(id) }), (by) => did.push(by));
+    const e = { key, code: key === ' ' ? 'Space' : '', target: doc.body, ...extra, preventDefault: () => did.push('prevent'), stopPropagation: () => did.push('stop') };
+    if (doc === page) inPage(e, doc, play); else inPreview(e, doc, (r) => play(r.key, r.repeat));
     return did;
   };
   for (const [key, action] of [[' ', 'play'], [',', -1], ['.', 1], ['s', 'snap'], ['f', 'full']]) {
@@ -273,14 +276,15 @@ test('playground shortcuts only act when no control has focus', () => {
       assert.deepEqual(press(key, { [flag]: true }), [], flag);
     }
   }
-  assert.deepEqual(press(' ', {}, preview), ['stop', 'play', 'prevent']);
+  // The preview tells the page which key it was, and the page does the rest.
+  assert.deepEqual(press(' ', {}, preview), ['stop', 'prevent', 'play']);
   assert.deepEqual(press(' ', { shiftKey: true }, preview), ['stop']);
   assert.deepEqual(press(' ', { repeat: true }), ['prevent']);
-  assert.deepEqual(press('s', {}, preview), ['stop', 'snap', 'prevent']);
+  assert.deepEqual(press('s', {}, preview), ['stop', 'prevent', 'snap']);
   assert.deepEqual(press('s', { repeat: true }, preview), ['stop', 'prevent']);
   assert.deepEqual(press('f', { repeat: true }), ['prevent']);
-  assert.deepEqual(press('f', {}, preview), ['full', 'prevent']);
-  assert.deepEqual(press('x'), []);
+  assert.deepEqual(press('f', {}, preview), ['prevent', 'full']);
+  assert.deepEqual([press('x'), press('x', {}, preview)], [[], []]);
 });
 
 test('a double click puts the divider back in the middle', () => {
@@ -344,4 +348,45 @@ test('the console remembers whether it was open, keeping Clear and aria-expanded
   assert.equal(closed.els.logs.hidden, true);
   assert.equal(closed.els['logs-clear'].hidden, true);
   assert.equal(closed.els['logs-toggle'].attrs['aria-expanded'], 'false');
+});
+
+test('scenes are kept by name beside the draft, and a browser that keeps nothing says so', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+  const source = read('site/playground/playground.js').match(/const store = (\{[\s\S]*?\n\});/)[1];
+  const over = (localStorage) => mine(new Function('localStorage', `return ${source}`)(localStorage));
+  const mem = new Map([['claymation.playground.draft', '// my draft']]), names = (k) => k.all().map((s) => s.name);
+  let full = false;
+  const kept = over({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { if (full) throw new Error('QuotaExceededError'); mem.set(k, v); } });
+
+  assert.deepEqual(kept.all(), [], 'nothing is kept to begin with');
+  assert.ok(kept.save('Frog', '// frog')); t.mock.timers.tick(1000); assert.ok(kept.save('ดินปั้น "2"', '// clay'));
+  assert.deepEqual(names(kept), ['ดินปั้น "2"', 'Frog'], 'the newest is first');
+  t.mock.timers.tick(1000); assert.ok(kept.save('Frog', '// a better frog'));
+  assert.deepEqual(kept.all()[1], { name: 'Frog', code: '// a better frog', at: 1000 }, 'the same name again replaces the code, not the time it was created');
+  assert.equal(kept.all().length, 2);
+  assert.ok(kept.rename('Frog', 'Toad'));
+  assert.deepEqual(kept.all(), [{ name: 'ดินปั้น "2"', code: '// clay', at: 2000 }, { name: 'Toad', code: '// a better frog', at: 1000 }], 'a new name, the same place, code and time');
+
+  full = true;
+  assert.equal(kept.save('Fox', '// fox'), false, 'a full browser is reported');
+  assert.equal(kept.rename('Toad', 'Frog'), false);
+  assert.deepEqual(names(kept), ['ดินปั้น "2"', 'Toad'], 'and what was there is still there');
+  full = false;
+  assert.ok(kept.remove('Toad')); assert.deepEqual(names(kept), ['ดินปั้น "2"']);
+  assert.equal(mem.get('claymation.playground.draft'), '// my draft', 'none of it touches the draft');
+  for (const broken of ['null', '{}', '[null, {"name":"Frog"}]', '[']) { mem.set('claymation.playground.scenes', broken); assert.deepEqual(kept.all(), [], `${broken} is no scene, and no error`); }
+
+  const no = () => { throw new Error('SecurityError'); }, blocked = over({ getItem: no, setItem: no });
+  assert.deepEqual(blocked.all(), []); assert.equal(blocked.save('Fox', '// fox'), false, 'blocked storage is reported, not thrown');
+});
+
+test('the clock is written when its text changes, not on every frame of the screen', () => {
+  const told = [], wrote = {}, tick = new Function('requestAnimationFrame', 'stage', 'report', `${read('site/playground/preview.js').match(/let told = '';\nfunction tick\(\) \{\n[\s\S]*?\n\}/)[0]} return tick;`);
+  const stage = { clock: { t: 0.25, frame: 3 } }, next = tick(() => {}, stage, (r) => told.push(r));
+  for (let i = 0; i < 5; i++) next();
+  assert.deepEqual(told, [{ type: 'clock', t: 0.25, frame: 3 }]);
+  stage.clock = { t: 4 / 12, frame: 4 }; next(); assert.equal(told.length, 2);
+  const show = new Function('r', 'playing', 'document', '$', `const { t, frame: at } = r; ${read('site/playground/playground.js').match(/function showClock\(\{ t, frame: at \}\) \{\n([\s\S]*?)\n\}/)[1]}`);
+  show(told[1], true, {}, (id) => (wrote[id] ??= {}));
+  assert.deepEqual([wrote.clock.textContent, wrote.scrub.value], ['0.33s f4', String(4 / 12)], 'the scrubber moves with it');
 });
