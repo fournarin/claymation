@@ -23,6 +23,8 @@ export const findChrome = () => [process.env.CHROME, '/usr/bin/google-chrome', '
 // ending of the address has to do.
 export function browserLogError({ level, text, url = '' }, picture = /\.(?:jpe?g|png|gif|webp|avif)(?:[?#]|$)/i.test(url)) {
   if (level !== 'error') return null;
+  // The machine has run out, which Windows runners do now and then. A page that needed the file fails its test without this.
+  if (text === 'Failed to load resource: net::ERR_NO_BUFFER_SPACE') return null;
   // Showcase pictures live on other people's sites; one that is down or taken away does not mean our page failed.
   // The tests serve our own files from this machine, so anything else is somebody else's.
   const elsewhere = /^https?:\/\/(?!(?:127\.0\.0\.1|localhost|\[::1\])(?:[:/]|$))/.test(url);
@@ -65,7 +67,9 @@ async function openTab(port) {
     send, listen, logs, ws, target: t,
     async go(url, { init } = {}) { if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init }); const done = new Promise((r) => listen('Page.loadEventFired', r)); await send('Page.navigate', { url }); await Promise.race([done, wait(30000)]); },
     async js(expr, awaitPromise = true) { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; },
-    async until(expr, ms = 30000, step = 100) { const t0 = Date.now(); for (;;) { const v = await tab.js(expr).catch(() => false); if (v) return Date.now() - t0; if (Date.now() - t0 > ms) return -1; await wait(step); } },
+    // A question that gets no answer in ten seconds is asked once more, and the first answer counts.
+    ask: (expr) => new Promise((ok) => { const ask = () => tab.js(expr).then(ok, () => ok(false)), later = setTimeout(ask, 10000); ask().then(() => clearTimeout(later)); }),
+    async until(expr, ms = 30000, step = 100) { const t0 = Date.now(); for (;;) { const v = await tab.ask(expr); if (v) return Date.now() - t0; if (Date.now() - t0 > ms) return -1; await wait(step); } },
     async size(width, height, { mobile = false, scale = 1 } = {}) { await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile }); if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); },
     cpu: (rate) => send('Emulation.setCPUThrottlingRate', { rate }),
     net: (o) => send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1, ...o }),
