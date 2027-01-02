@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.10.0 (2027-01-02)
 
 ### On the site
 - A drawing on paper gets up as clay. **Bring a paper drawing to life** takes a photo or opens one, and so does pasting a picture or dropping one on the page. It keeps its own colours and lines: a creature drawn alone is cut out whole, and a page full of things gets up as one slab, with a button to switch. It is read in the browser and never sent anywhere. A link holds the clay, not the photo. The film can begin with the photo.
@@ -26,6 +26,7 @@
 - It opens with a drawing getting up as clay, two buttons, and what to type to give the kit to an agent. Installing used to be three screens down. The translations open the same way.
 - Ways to support the work: a star, or a sponsorship. `npm fund` shows it too.
 - Three badges: [Trendshift](https://trendshift.io/repositories/435966), where claymation was the number one JavaScript repository of the day on 29 December 2026, and [Trendoday Rising](https://trendoday.com/github/rising/2026/12/28) and [Upstar](https://upstar.dev/r/fournarin/claymation), where it was number one on 28 December, among agent skills on Upstar.
+- The README in Turkish, by qwist1233-cpu (#433).
 
 ### Films with a story
 - People: `kit.person()` with hair, hats, clothes, five faces and fifteen moods. They act from pose to pose, walk without sliding, look at things, talk, sit and hold. `animal: 'raccoon'` (or cat, dog, fox, bear, mouse, rabbit, pig) makes an animal that does all of it on two legs.

@@ -1,5 +1,5 @@
 // A whole web page that plays a scene: what "Copy for a web page" puts on the clipboard, here and in the playground.
-const VERSION = '1.9.0', kit = `https://cdn.jsdelivr.net/npm/claymation@${VERSION}/skills/claymation/assets/`, three = 'https://cdn.jsdelivr.net/npm/three@0.162.0/';
+const VERSION = '1.10.0', kit = `https://cdn.jsdelivr.net/npm/claymation@${VERSION}/skills/claymation/assets/`, three = 'https://cdn.jsdelivr.net/npm/three@0.162.0/';
 
 // imports and body are lines of module code; scene is the expression that goes to mountStage.
 export const webPage = ({ imports = '', body = '', scene, shape = '16 / 9', paper = '#efe2cb' }) => `<!doctype html>
