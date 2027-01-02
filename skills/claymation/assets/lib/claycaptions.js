@@ -45,13 +45,13 @@ function split(text, most) {
 // `film` is { width, height, seconds, every }: the picture starts again after `every` seconds, and its captions with it.
 export function captions(said, film) {
   const { at: list, ...all } = Array.isArray(said) ? { at: said } : said;
-  if (!Array.isArray(list) || !list.every((c) => Number.isFinite(c?.[0]) && c[0] >= 0 && typeof c[1] === 'string' && c[1].trim())) throw new Error("captions: it is a list of [seconds, words], such as [[0.4, 'Who took my pie?']]");
+  if (!Array.isArray(list) || !list.every((c) => Number.isFinite(c?.[0]) && c[0] >= 0 && typeof c[1] === 'string' && c[1].trim())) throw new Error("captions: it is a list of [seconds, words], such as [[0.4, 'Who took my pie?']], or { font: 'Georgia', at: [...] } with that list in it");
   const { seconds, every = 0 } = film, { fits: usual } = place(film), lap = every > 0 ? Math.min(every, seconds) : seconds;
   const once = list.filter(([t]) => t < lap).sort((a, b) => a[0] - b[0]).map(([from, text, o = {}], i, next) => {
-    const { length = 0.8 + 0.06 * letters(text), ...look } = { ...LOOK, ...all, ...o }, bad = Object.keys(look).find((k) => !(k in LOOK)), odd = [look.color, look.edge].find((c) => !colour(c));
+    const { length = 0.8 + 0.06 * letters(text), ...look } = { ...LOOK, ...all, ...o }, bad = Object.keys(look).find((k) => !(k in LOOK)), odd = ['color', 'edge'].find((k) => !colour(look[k]));
     if (bad) throw new Error(`captions: there is no option "${bad}". There are length, ${Object.keys(LOOK).join(', ')}`);
-    if (odd !== undefined) throw new Error(`captions: ${odd} is no colour here. Write it as 0xffd84a or '#ffd84a'`);
-    if (!/^[^,\n]+$/.test(look.font)) throw new Error(`captions: font is the name of one font, such as 'Georgia', and not "${look.font}"`);
+    if (odd) throw new Error(`captions: ${odd} is ${JSON.stringify(look[odd])}. Write a colour as 0xffd84a or '#ffd84a'`);
+    if (!/^[^,\n]+$/.test(look.font ?? '')) throw new Error(`captions: font is the name of one font, such as 'Georgia', and not "${look.font}"`);
     if (!(look.size > 0)) throw new Error(`captions: size is ${look.size}. 1 is the usual, 1.2 a fifth larger`);
     const fits = Math.floor(usual / look.size), lines = split(text, fits / 2), to = Math.min(from + length, next[i + 1]?.[0] ?? lap, lap);
     if (typeof length !== 'number') throw new Error(`captions: the length of "${text}" has to be a number of seconds`);
