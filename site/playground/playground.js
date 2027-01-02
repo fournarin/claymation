@@ -365,8 +365,10 @@ $('glb').onclick = async () => {
     btn.disabled = false; btn.textContent = 'GLB';
   }
 };
-if (!box.requestFullscreen) $('full').hidden = true;
-$('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen());
+// A page that embeds the playground can keep it from going full screen. Then there is no button, and F does nothing.
+if (!box.requestFullscreen || !document.fullscreenEnabled) $('full').hidden = true;
+// The browser can still say no, to a script that clicks the button for instance. That is not an error in the scene.
+$('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen()).catch(() => {});
 // The button is a toggle, so its pressed state and name follow the document, not the click: Esc and the
 // browser's own controls leave full screen without touching the button.
 function fullLabel() {

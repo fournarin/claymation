@@ -200,6 +200,7 @@ The acts it knows:
 | `shiver` | pulls in with its eyes half shut and trembles, then breathes out |
 | `cheer` | two quick little jumps with its arms up and a big smile |
 | `spin` | crouches, hops through one full turn with its arms out, then squashes on landing |
+| `dizzy` | sways round with its eyes circling, nearly falls, then shakes it off |
 | `sleep` | nods off, breathes slowly twice, then wakes with a start and looks round |
 | `hiccup` | three little jumps that take it by surprise, eyes wide while it waits for the next one, then relief |
 | `amazed` | pops up with its mouth open |

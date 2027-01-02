@@ -22,7 +22,7 @@ const LOOK = { font: 'Arial', size: 1, color: 0xffffff, edge: 0x1d1a20, top: fal
 const colour = (c) => /^[\da-f]{6}$/i.exec(typeof c === 'number' ? c.toString(16).padStart(6, '0') : String(c).replace('#', ''))?.[0];
 
 // Where the lines stand, in pixels. In a 9:16 film that is the bottom of the window that `safe: true` of kit.frame keeps clear of the apps' buttons.
-function place({ width, height }) {
+export function place({ width, height }) {
   const tall = width / height < 0.65, size = Math.min(width, height) / 15, [left, right, bottom, top] = tall ? [0.111, 0.178, 0.35, 0.15] : [0.1, 0.1, 0.07, 0.07];
   const room = width * (1 - left - right);
   return { size, room, left: width * left, right: width * right, bottom: height * bottom + size / 6, top: height * top, fits: (4 * room) / size };      // size / 6: for the tail of a g
@@ -45,7 +45,7 @@ function split(text, most) {
 // `film` is { width, height, seconds, every }: the picture starts again after `every` seconds, and its captions with it.
 export function captions(said, film) {
   const { at: list, ...all } = Array.isArray(said) ? { at: said } : said;
-  if (!Array.isArray(list) || !list.every((c) => c?.[0] >= 0 && typeof c[1] === 'string' && c[1].trim())) throw new Error("captions: it is a list of [seconds, words], such as [[0.4, 'Who took my pie?']]");
+  if (!Array.isArray(list) || !list.every((c) => Number.isFinite(c?.[0]) && c[0] >= 0 && typeof c[1] === 'string' && c[1].trim())) throw new Error("captions: it is a list of [seconds, words], such as [[0.4, 'Who took my pie?']]");
   const { seconds, every = 0 } = film, { fits: usual } = place(film), lap = every > 0 ? Math.min(every, seconds) : seconds;
   const once = list.filter(([t]) => t < lap).sort((a, b) => a[0] - b[0]).map(([from, text, o = {}], i, next) => {
     const { length = 0.8 + 0.06 * letters(text), ...own } = o, look = { ...LOOK, ...all, ...own }, bad = Object.keys(look).find((k) => !(k in LOOK)), odd = [look.color, look.edge].find((c) => !colour(c));
@@ -54,6 +54,7 @@ export function captions(said, film) {
     if (!/^[^,\n]+$/.test(look.font)) throw new Error(`captions: font is the name of one font, such as 'Georgia', and not "${look.font}"`);
     if (!(look.size > 0)) throw new Error(`captions: size is ${look.size}. 1 is the usual, 1.2 a fifth larger`);
     const fits = Math.floor(usual / look.size), lines = split(text, fits / 2), to = Math.min(from + length, next[i + 1]?.[0] ?? lap, lap);
+    if (typeof length !== 'number') throw new Error(`captions: the length of "${text}" has to be a number of seconds`);
     if (lines.length > 2 || letters(text) > fits) throw new Error(`captions: "${text}" does not fit in two lines. They hold about ${fits} letters in a film of this shape, or ${Math.floor(fits / 1.8)} Chinese, Japanese or Korean ones: make two captions of it`);
     if (!(to > from)) throw new Error(`captions: "${text}" is up for no time at all. Give it a length above 0, and the next one a later start`);
     return { from, to, lines, look };
@@ -65,9 +66,9 @@ const clock = (s) => new Date(Math.round(s * 1000)).toISOString().slice(11, 23);
 
 export const srt = (list) => list.map(({ from, to, lines }, i) => `${i + 1}\n${[from, to].map((t) => clock(t).replace('.', ',')).join(' --> ')}\n${lines.join('\n')}\n\n`).join('');
 
-// `widest` is the longest line as it was measured, in pixels: if it would leave its place, all the letters are made smaller.
-export function subtitles(list, film, widest = 0) {
-  const { size, room, left, right, bottom, top } = place(film), px = (look) => look.size * size * Math.min(1, room / widest), at = (s) => clock(s).slice(0, -1);
+// `scale` is below 1 when a line would leave its place at full size: render.mjs measures that, and all the letters are made smaller.
+export function subtitles(list, film, scale = 1) {
+  const { size, left, right, bottom, top } = place(film), px = (look) => look.size * size * scale, at = (s) => clock(s).slice(0, -1);
   const bgr = (c) => `&H00${colour(c).replace(/(..)(..)(..)/, '$3$2$1')}`;
   // A { or a \ in the words would be read as an order, and the word joiner (U+2060) parts the \ from what follows.
   const plain = (line, px) => line.replace(/\\/g, '\\\u2060').replace(/[{}]/g, '\\$&').replace(/\s+/g, ' ').replace(SMALL, (run) => `{\\fs${px * (/\p{Script=Myanmar}/u.test(run) ? 1.7 : 1.3)}}${run}{\\fs${px}}`);

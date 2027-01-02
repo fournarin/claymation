@@ -67,11 +67,14 @@ test('the light picker, the link loader and the types know every preset in kit.L
 
 test('no scene the playground opens has a piece cut flat by its box', async () => {
   const three = createRequire(path.join(repo, 'skills/claymation/package.json')).resolve('three').replace(/three\.cjs$/, 'three.module.js');
-  const THREE = await import(pathToFileURL(three).href), kit = await import('../skills/claymation/assets/lib/index.js'), cut = [];
+  const THREE = await import(pathToFileURL(three).href), cut = [];
+  // The whole kit, as the stage gives it to a scene: people, places and effects are not in index.js. Their own pieces
+  // are left out below, because a mouth is cut flat on purpose where it is pressed onto the face.
+  const kit = Object.assign({}, ...await Promise.all(['index', 'clayfolk', 'claysets', 'clayfx'].map((f) => import(`../skills/claymation/assets/lib/${f}.js`))));
   for (const name of listed) {
     const show = await import(`../skills/claymation/assets/scenes/${name}.js`), scene = new THREE.Scene();
     await show.build({ THREE, kit, scene, set: kit.claySet(scene, show.meta.set), camera: new THREE.PerspectiveCamera(), aspect: 16 / 9 });
-    scene.traverse((o) => { const cost = o.geometry && kit.sculptCost(o.geometry); if (cost?.cut) cut.push(`${name} ${cost.cut.join(' and ')}, line ${cost.stack.match(/scenes\/[a-z-]+\.js:(\d+)/)?.[1]}`); });
+    scene.traverse((o) => { const cost = o.geometry && kit.sculptCost(o.geometry); if (cost?.cut && !/lib[\\/]clay(folk|sets|fx)\.js/.test(cost.stack)) cut.push(`${name} ${cost.cut.join(' and ')}, line ${cost.stack.match(/scenes\/[a-z-]+\.js:(\d+)/)?.[1]}`); });
   }
   assert.deepEqual(cut, []);
 });

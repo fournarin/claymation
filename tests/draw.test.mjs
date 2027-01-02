@@ -358,7 +358,7 @@ test('the worker counts the pieces out as it makes them, so the card can show th
 });
 
 test('a gift card says every step of making the film in its own language', async () => {
-  const { GIFT } = await load(path.join(out, 'draw/gift.js')), keys = Object.keys(GIFT.th);
+  const { GIFT, giftLang } = await load(path.join(out, 'draw/gift.js')), keys = Object.keys(GIFT.th);
   for (const step of ['making', 'light', 'pieces', 'slow', 'ready', 'failed', 'retry', 'later']) assert.ok(keys.includes(step), step);
   for (const [lang, words] of Object.entries(GIFT)) { assert.deepEqual(Object.keys(words).sort(), [...keys].sort(), lang); assert.ok(words.pieces.includes('#'), lang); }
   const page = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
@@ -374,8 +374,15 @@ test('a gift card says every step of making the film in its own language', async
   assert.match(page, /\bbn: \['কেউ/, 'the shared-film greeting has Bengali words');
   assert.ok(GIFT.uk, 'the gift card has Ukrainian words');
   assert.match(page, /\buk: \['Хтось/, 'the shared-film greeting has Ukrainian words');
-  assert.match(page, /dir\s*=\s*'rtl'/, 'the shared-film greeting sets dir="rtl" for RTL languages');
+  assert.ok(GIFT['zh-Hant'], 'the gift card has Traditional Chinese words');
+  assert.match(page, /'zh-Hant': \['有人為你做了這個/, 'the shared-film greeting has Traditional Chinese words');
+  for (const tag of ['zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant', 'zh-Hant-TW']) assert.equal(giftLang(tag), 'zh-Hant', tag);
+  for (const tag of ['zh', 'zh-CN', 'zh-SG', 'zh-Hans']) assert.equal(giftLang(tag), 'zh', tag);
+  assert.equal(giftLang('it-IT'), 'it', 'every other language opens as before');
+  assert.match(page, /langOf\(navigator\.language\)/, 'the greeting uses the same language lookup');
   const keepSrc = fs.readFileSync(path.join(out, 'draw/keep.js'), 'utf8');
+  assert.match(keepSrc, /giftLang\(navigator\.language\)/, 'the gift card uses the same language lookup');
+  assert.match(page, /dir\s*=\s*'rtl'/, 'the shared-film greeting sets dir="rtl" for RTL languages');
   assert.match(keepSrc, /shelf\.dir\s*=\s*'rtl'/, 'the gift card sets dir="rtl" for RTL languages');
   assert.match(keepSrc, /shelf\.removeAttribute\('dir'\)/, 'closing the gift card clears dir="rtl"');
   const cssSrc = fs.readFileSync(path.join(out, 'draw/draw.css'), 'utf8');

@@ -36,6 +36,16 @@ test('every pose, mood and animal can be struck, and a wrong name says what ther
   assert.throws(() => folk.person({ animal: 'goblin' }), /cat.*raccoon/); assert.throws(() => who.pose({ mood: 'cross-eyed' })); assert.throws(() => folk.person({ hairdo: 1 })); assert.throws(() => sets.ground({ size: 3 }), /size/);
 });
 
+test('the fist meets the door on each knock and then waits', () => {
+  const reach = (s) => folk.POSES.knock(s).handR[2];
+  for (const tap of [0, 0.19, 0.38]) {
+    assert.equal(folk.POSES.knock(tap).gripR, 'fist');
+    assert.ok(reach(tap) > reach(tap + 0.095));
+    if (tap > 0) assert.ok(reach(tap) > reach(tap - 0.095));
+  }
+  assert.deepEqual(folk.POSES.knock(0.5), folk.POSES.knock(1.2));
+});
+
 test('acting that loops ends where it begins', () => {
   const keys = [[0, { a: 0, v: [0, 0] }], [1, { a: 2, v: [1, 3] }], [2.4, { a: -1, v: [0, 1] }]], a = pose.act(0, keys, { loop: 4 }), b = pose.act(4, keys, { loop: 4 });
   assert.ok(Math.abs(a.a - b.a) < 1e-6 && Math.abs(a.v[1] - b.v[1]) < 1e-6);
@@ -81,6 +91,15 @@ test('a cup that is put down somewhere else stays there', () => {
 
 test('an animal nobody moves keeps its head where the scene puts it', () => {
   const cat = kit.critter({ pose: 'loaf', detail: 16 }); assert.equal(cat.head.parent, cat.group); cat.pose({ wag: 1 }); assert.notEqual(cat.head.parent, cat.group); assert.ok(cat.bones.rump);
+});
+
+test('a bench is as wide as asked and says how high to sit', () => {
+  const wide = (g) => new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()), one = sets.bench(), long = sets.bench({ width: 2.4, height: 0.3 }), box = new THREE.Box3().setFromObject(one);
+  assert.equal(one.name, 'bench'); assert.equal(one.userData.seat, sets.chair().userData.seat); assert.equal(long.userData.seat, 0.3);
+  assert.ok(Math.abs(wide(one).x - 1.1) < 0.08 && Math.abs(wide(long).x - 2.4) < 0.08, `${wide(one).x} and ${wide(long).x}`);
+  // It stands on the ground, and its back is behind and above the seat.
+  assert.ok(Math.abs(box.min.y) < 0.02 && box.max.y > one.userData.seat + 0.3 && box.min.z < -0.2 && box.max.z < 0.25);
+  assert.throws(() => sets.bench({ length: 2 }), /length/);
 });
 
 test('props stand on a ground that was moved', () => {
@@ -194,7 +213,7 @@ test('a caption breaks in two between words in any script, is drawn as it was wr
   assert.deepEqual(lines('one\ntwo'), ['one', 'two']); assert.equal(lines('Who took my pie? It was right here!', { height: 608 }).length, 1, 'a wide film has room for it in one line');
   assert.match(said.subtitles(said.captions([[0.5, '{a} \\N\nb', { length: 60.5 }]], { ...film, seconds: 99 }), film), /^Dialogue: 00:00:00\.50,00:01:01\.00,0,\\{a\\} \\\u2060N\\Nb$/m);
   assert.equal(said.srt([{ from: 0.4, to: 2.16, lines: ['Who took my pie?', 'It was right here...'] }, { from: 61, to: 3600, lines: ['Not me.'] }]), '1\n00:00:00,400 --> 00:00:02,160\nWho took my pie?\nIt was right here...\n\n2\n00:01:01,000 --> 01:00:00,000\nNot me.\n\n');
-  for (const [list, why] of [['Hop!', /list/], [[[0, '']], /list/], [[[-1, 'Hop!']], /list/], [[[0, 'Hop!', { big: 1 }]], /big.*length/], [[[1, 'a'], [1, 'b']], /no time/], [[[0, 'Who took my pie? '.repeat(3)]], /two captions/], [[[0, 'a\nb\nc']], /two captions/]])
+  for (const [list, why] of [['Hop!', /list/], [[[0, '']], /list/], [[[-1, 'Hop!']], /list/], [[['1', 'Hop!']], /list/], [[[1, 'Hop!', { length: '2' }]], /number/], [[[0, 'Hop!', { big: 1 }]], /big.*length/], [[[1, 'a'], [1, 'b']], /no time/], [[[0, 'Who took my pie? '.repeat(3)]], /two captions/], [[[0, 'a\nb\nc']], /two captions/]])
     assert.throws(() => said.captions(list, film), why);
 });
 

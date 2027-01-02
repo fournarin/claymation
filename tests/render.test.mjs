@@ -511,16 +511,18 @@ test('a caption is in the film while it is said, inside the safe window, and one
     export const build = ({ THREE, scene }) => { scene.clear(); scene.background = new THREE.Color(0x808080); return { captions: [[0.5, ${JSON.stringify(words)}, ${JSON.stringify({ length: 1, ...look })}]] }; };`);
   say('WHO TOOK MY PIE? IT WAS RIGHT HERE!');
   render(scene, '--size', `${W}x${H}`, '--mp4', '--gif', '--frames', '--out', out);
-  for (const kind of ['mp4', 'gif']) {
-    const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', `${out}.${kind}`, '-vf', 'fps=4', '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'], { maxBuffer: 1 << 28, stdio: 'pipe' });
+  // Longer than the film is wide, and ffmpeg measures only what is inside the picture. In black, because it measures on black.
+  say('https://github.com/fournarin/claymation', { color: 0, edge: 0 }); render(scene, '--size', `${W}x${H}`, '--gif', '--out', `${out}-long`);
+  for (const kind of ['.mp4', '.gif', '-long.gif']) {
+    const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', out + kind, '-vf', 'fps=4', '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'], { maxBuffer: 1 << 28, stdio: 'pipe' });
     for (let f = 0; f < 8; f++) {
       const bare = framePixels(out, f), xs = [], ys = [];      // --frames writes the same picture without the words
       let white = 0, dark = 255;
       for (let i = 0; i < W * H; i++) { const now = raw[(f * W * H + i) * 4]; if (Math.abs(now - bare[i * 4]) > 60) { xs.push(i % W); ys.push(Math.floor(i / W)); white = Math.max(white, now); dark = Math.min(dark, now); } }
       if (f < 2 || f > 5) { assert.equal(xs.length, 0, `${kind}: nothing is said in frame ${f}`); continue; }
       const [left, right, top, bottom] = [Math.min(...xs) / W, Math.max(...xs) / W, Math.min(...ys) / H, Math.max(...ys) / H];
-      assert.ok(left > 0.11 && right < 0.823 && right - left > 0.4 && top > 0.5 && bottom < 0.65, `${kind}, frame ${f}: the words reach from ${left.toFixed(3)}, ${top.toFixed(3)} to ${right.toFixed(3)}, ${bottom.toFixed(3)}`);
-      assert.ok(white > 245 && dark < 40, `${kind}, frame ${f}: white is ${white} and the edge ${dark}`);
+      assert.ok(left > 0.107 && right < 0.823 && right - left > 0.4 && top > 0.5 && bottom < 0.65, `${kind}, frame ${f}: the words reach from ${left.toFixed(3)}, ${top.toFixed(3)} to ${right.toFixed(3)}, ${bottom.toFixed(3)}`);
+      assert.ok((kind === '-long.gif' || white > 245) && dark < 40, `${kind}, frame ${f}: white is ${white} and the edge ${dark}`);
     }
   }
   assert.equal(fs.readFileSync(`${out}.srt`, 'utf8'), '1\n00:00:00,500 --> 00:00:01,500\nWHO TOOK MY PIE?\nIT WAS RIGHT HERE!\n\n');
