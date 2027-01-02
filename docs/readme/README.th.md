@@ -24,7 +24,7 @@ claymation คือชุดดินปั้นสำหรับ three.js �
 npx skills add fournarin/claymation
 ```
 
-ใช้ได้กับ Claude Code, Codex, Cursor และ<a href="https://github.com/vercel-labs/skills">เครื่องมืออื่นอีกมาก</a> ต้องมี Node 22.20 ขึ้นไป และต้องมี ffmpeg ถ้าจะทำวิดีโอ จากนั้นก็ขอได้เลย
+ใช้ได้กับ Claude Code, Codex, Cursor และ<a href="https://github.com/vercel-labs/skills">เครื่องมืออื่นอีกมาก</a> ต้องมี Node 24 ขึ้นไป และต้องมี ffmpeg ถ้าจะทำวิดีโอ จากนั้นก็ขอได้เลย
 
 > แมวดินปั้นนอนหลับริมหน้าต่าง ข้างนอกฝนไหลลงกระจก วนลูป 6 วินาที
 

@@ -22,7 +22,7 @@ Children use this too, so be kind and keep it suitable for them.
 
 ## Set up
 
-You need Node 22 or newer. ffmpeg is only needed for video output.
+You need Node 24 or newer. ffmpeg is only needed for video output.
 
 ```bash
 git clone https://github.com/fournarin/claymation

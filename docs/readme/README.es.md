@@ -24,7 +24,7 @@ claymation es un kit de plastilina para three.js, con una skill que le enseña a
 npx skills add fournarin/claymation
 ```
 
-Funciona en Claude Code, Codex, Cursor y <a href="https://github.com/vercel-labs/skills">muchos otros</a>. Necesitas Node 22.20 o posterior, y ffmpeg para el vídeo. Luego pide algo:
+Funciona en Claude Code, Codex, Cursor y <a href="https://github.com/vercel-labs/skills">muchos otros</a>. Necesitas Node 24 o posterior, y ffmpeg para el vídeo. Luego pide algo:
 
 > Un gato de plastilina dormido en una ventana mientras la lluvia cae por el cristal, en un bucle de 6 segundos.
 

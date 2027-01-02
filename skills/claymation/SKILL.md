@@ -104,7 +104,7 @@ Read `references/shapes.md` before modelling anything else. The short version:
 Measure first, then look. `--check` finds what code can measure (feet that slide, clay that hangs loose, things that pass through each other, an empty or cut frame, a face out of focus or under a phone app's buttons, a loop that jumps) and names the fix. Run it after every change until it says nothing is left to fix, at each shape you deliver. It can't tell whether the scene is any good, so then render a still and a contact sheet and look at them:
 
 ```bash
-cd <skill folder> && npm install            # once: three 0.162.0, gl (headless WebGL), pngjs. Needs Node 22+
+cd <skill folder> && npm install            # once: three 0.162.0, gl (headless WebGL), pngjs. Needs Node 24+
 node scripts/render.mjs path/to/scene.js --check                      # add --size reel for a 9:16 film, --json for findings a script can read
 node scripts/render.mjs path/to/scene.js --still 1.5 --out out/name   # no display needed, also on Linux
 node scripts/render.mjs path/to/scene.js --still 1.5 --fast --watch   # warm re-render on save with fast lossless PNG

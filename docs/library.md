@@ -254,7 +254,7 @@ cd skills/claymation/assets && npx serve .
 
 Add `?orbit` to look around, `?t=1.5` to hold a frame, and `?light=golden` (or `night`) to relight. On `/stage/`, `?safezone` shows a 9:16 frame with the parts that TikTok, Reels and Shorts cover shaded. Space pauses, and `s` saves a PNG.
 
-Headless rendering, which the agent uses to check its work, needs Node 22+ (ffmpeg too, for video). It needs no display or GPU:
+Headless rendering, which the agent uses to check its work, needs Node 24+ (ffmpeg too, for video). It needs no display or GPU:
 
 ```bash
 npm run setup                                   # three 0.162.0, headless-gl, pngjs

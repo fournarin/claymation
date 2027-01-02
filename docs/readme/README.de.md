@@ -24,7 +24,7 @@ claymation ist ein Knet-Set für three.js, mit einem Skill, der deinem Coding-Ag
 npx skills add fournarin/claymation
 ```
 
-Es funktioniert in Claude Code, Codex, Cursor und <a href="https://github.com/vercel-labs/skills">vielen anderen</a>. Du brauchst Node 22.20 oder neuer und ffmpeg für Videos. Dann frag nach etwas:
+Es funktioniert in Claude Code, Codex, Cursor und <a href="https://github.com/vercel-labs/skills">vielen anderen</a>. Du brauchst Node 24 oder neuer und ffmpeg für Videos. Dann frag nach etwas:
 
 > Eine Knetkatze, die auf einem Fenstersims schläft, während Regen an der Scheibe herunterläuft, als 6-Sekunden-Loop.
 

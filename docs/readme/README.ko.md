@@ -24,7 +24,7 @@ claymation은 three.js용 클레이 키트이고, 코딩 에이전트에게 사�
 npx skills add fournarin/claymation
 ```
 
-Claude Code, Codex, Cursor를 비롯한 <a href="https://github.com/vercel-labs/skills">여러 도구</a>에서 동작합니다. Node 22.20 이상이 필요하고, 영상에는 ffmpeg가 필요합니다. 그다음 이렇게 부탁해 보세요.
+Claude Code, Codex, Cursor를 비롯한 <a href="https://github.com/vercel-labs/skills">여러 도구</a>에서 동작합니다. Node 24 이상이 필요하고, 영상에는 ffmpeg가 필요합니다. 그다음 이렇게 부탁해 보세요.
 
 > 창턱에서 잠든 점토 고양이, 유리창에 빗물이 흐르는 6초 반복 영상.
 

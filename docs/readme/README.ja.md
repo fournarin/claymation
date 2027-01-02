@@ -24,7 +24,7 @@ claymation は three.js 用の粘土キットで、コーディングエージ�
 npx skills add fournarin/claymation
 ```
 
-Claude Code、Codex、Cursor など<a href="https://github.com/vercel-labs/skills">多くのツール</a>で使えます。Node 22.20 以降が必要で、動画の書き出しには ffmpeg も必要です。あとは頼むだけです。
+Claude Code、Codex、Cursor など<a href="https://github.com/vercel-labs/skills">多くのツール</a>で使えます。Node 24 以降が必要で、動画の書き出しには ffmpeg も必要です。あとは頼むだけです。
 
 > 雨がガラスを流れる窓辺で眠る粘土の猫を、6秒のループで。
 
