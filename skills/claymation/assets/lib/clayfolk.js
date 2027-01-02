@@ -48,6 +48,12 @@ export const POSES = {
   shrug: { handL: [0.33, -0.12, 0.13], handR: [0.33, -0.12, 0.13], palmL: [0, 1, 0.3], palmR: [0, 1, 0.3], fingersL: [1, 0.1, 0.5], fingersR: [1, 0.1, 0.5], gripL: 'open', gripR: 'open', shrug: 1, tilt: 0.16, mood: 'neutral', brows: [0.9, 0.3] },
   bow: { lean: 0.75, nod: 0.25, hips: [0, -0.01, -0.07], handL: [0.2, -0.3, 0.08], handR: [0.05, -0.2, 0.19], palmR: [0, 0, -1], fingersR: [-1, 0, 0], mood: 'happy', eyes: 'shut' },
   scared: (s) => ({ handL: [0.08, 0.0, 0.19], handR: [0.08, 0.0, 0.19], palmL: [0, 0, 1], palmR: [0, 0, 1], fingersL: [0, 1, 0.1], fingersR: [0, 1, 0.1], gripL: 'open', gripR: 'open', hips: [0.008 * beat(s, 5), -0.05, -0.03], lean: -0.12, shrug: 0.8, mood: 'scared' }),
+  knock: (s) => {
+    // Match the three taps in the knock sound, then leave the hand poised for an answer.
+    const t = Math.min(Math.max(s, 0), 2.5 * 0.19);
+    const pull = Math.abs(Math.sin((Math.PI * t) / 0.19));
+    return { handR: [0.15, 0.04, 0.31 - 0.12 * pull], gripR: 'fist', fingersR: [0, 1, 0], palmR: [-1, 0, 0] };
+  },
   clap: (s) => { const o = 0.05 + 0.09 * Math.abs(beat(s, 1.5)); return { handL: [o, -0.1, 0.25], handR: [o, -0.1, 0.25], fingersL: [0, 0.6, 1], fingersR: [0, 0.6, 1], gripL: 'open', gripR: 'open', mood: 'joy' }; },
   dance: (s) => { const b = beat(s, 1), u = Math.abs(b); return { hips: [0.05 * b, -0.05 * u, 0], sway: 0.16 * b, twist: 0.2 * b, tilt: -0.15 * b, handL: [0.28, -0.08 + 0.2 * b, 0.14], handR: [0.28, -0.08 - 0.2 * b, 0.14], palmL: UP, palmR: UP, footL: [0.11, 0.05 * Math.max(0, -b), 0], footR: [0.11, 0.05 * Math.max(0, b), 0], mood: 'joy' }; },
   jump: (s) => { const p = (s % 1) / 1, a = p < 0.25 ? Math.sin((p / 0.25) * R90) : p < 0.75 ? 0 : Math.sin(((p - 0.75) / 0.25) * Math.PI), q = p >= 0.25 && p < 0.75 ? (p - 0.25) / 0.5 : 0, y = 4 * q * (1 - q);
