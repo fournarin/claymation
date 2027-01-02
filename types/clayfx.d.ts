@@ -9,7 +9,7 @@ export declare function sparkle(options?: EffectOptions & { count?: number }): E
 export declare function puff(options?: EffectOptions & { count?: number }): Effect;
 /** Flat bits of clay in a few colours that fly up, turn over and fall: for the moment somebody wins. */
 export declare function confetti(options?: Omit<EffectOptions, 'color'> & { colors?: ColorLike[]; count?: number }): Effect;
-export declare function sign(kind?: 'heart' | 'star' | 'question' | 'exclaim' | 'note' | 'z' | 'drop', options?: Omit<EffectOptions, 'color'> & { color?: ColorLike | null; count?: number }): Effect;
+export declare function sign(kind?: 'heart' | 'star' | 'question' | 'exclaim' | 'bulb' | 'note' | 'z' | 'drop', options?: Omit<EffectOptions, 'color'> & { color?: ColorLike | null; count?: number }): Effect;
 
 export interface Weather extends THREE.Group { /** `seconds` is the time of the scene. It goes on all the time and closes after the `seconds` it was made with. */ play(seconds: number): Weather }
 export interface WeatherOptions {
