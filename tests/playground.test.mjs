@@ -194,6 +194,8 @@ test('the frame buttons have names, pause first and wrap round the ends', () => 
 
 test('the transport tooltips name their keys, and the play tooltip follows its state', () => {
   const html = read('site/playground/index.html'), js = read('site/playground/playground.js');
+  assert.match(html, /<button[^>]*id="snap"[^>]*title="Save a PNG of this frame \(S\)"/);
+  assert.match(html, /<button[^>]*id="full"[^>]*title="Full screen \(F\)"/);
   assert.match(html, /<button[^>]*id="play"[^>]*title="Pause \(Space\)"/);
   assert.match(html, /<button[^>]*id="back"[^>]*title="One frame back \(,\)"/);
   assert.match(html, /<button[^>]*id="next"[^>]*title="One frame forward \(\.\)"/);
@@ -217,8 +219,8 @@ test('the full screen button is a toggle whose state and name follow fullscreenc
     new Function('document', '$', body)({ fullscreenElement }, () => full);
     return [full['aria-pressed'], full['aria-label'], full.title];
   };
-  assert.deepEqual(label({}), ['true', 'Exit full screen', 'Exit full screen']);
-  assert.deepEqual(label(null), ['false', 'Full screen', 'Full screen']);
+  assert.deepEqual(label({}), ['true', 'Exit full screen', 'Exit full screen (F)']);
+  assert.deepEqual(label(null), ['false', 'Full screen', 'Full screen (F)']);
 });
 
 test('on phones and touch screens the transport buttons reach 44px', () => {
@@ -229,7 +231,7 @@ test('on phones and touch screens the transport buttons reach 44px', () => {
   assert.match(rule[1], /#glb \{[^}]*height: 44px;/);
 });
 
-test('Space toggles playback and comma and period step only when no control has focus', () => {
+test('playground shortcuts only act when no control has focus', () => {
   const js = read('site/playground/playground.js');
   const body = js.match(/function playbackKey\(e\) \{([\s\S]*?)\n\}/)[1];
   const handle = new Function('e', 'document', '$', 'stepFrame', body);
@@ -242,7 +244,7 @@ test('Space toggles playback and comma and period step only when no control has 
     }, page, (id) => ({ click: () => did.push(id) }), (by) => did.push(by));
     return did;
   };
-  for (const [key, action] of [[' ', 'play'], [',', -1], ['.', 1]]) {
+  for (const [key, action] of [[' ', 'play'], [',', -1], ['.', 1], ['s', 'snap'], ['f', 'full']]) {
     assert.deepEqual(press(key), [action, 'prevent']);
     assert.deepEqual(press(key, { target: {} }), [], 'a focused control keeps its keys');
     for (const flag of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey', 'isComposing', 'defaultPrevented']) {
@@ -252,7 +254,11 @@ test('Space toggles playback and comma and period step only when no control has 
   assert.deepEqual(press(' ', {}, preview), ['stop', 'play', 'prevent']);
   assert.deepEqual(press(' ', { shiftKey: true }, preview), ['stop']);
   assert.deepEqual(press(' ', { repeat: true }), ['prevent']);
-  assert.deepEqual(press('s'), []);
+  assert.deepEqual(press('s', {}, preview), ['stop', 'snap', 'prevent']);
+  assert.deepEqual(press('s', { repeat: true }, preview), ['stop', 'prevent']);
+  assert.deepEqual(press('f', { repeat: true }), ['prevent']);
+  assert.deepEqual(press('f', {}, preview), ['full', 'prevent']);
+  assert.deepEqual(press('x'), []);
 });
 
 test('a double click puts the divider back in the middle', () => {

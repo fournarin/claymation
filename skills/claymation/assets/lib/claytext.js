@@ -94,6 +94,9 @@ export const GLYPHS = {
   '%': [1.04, [[[0.3, 0], [0.74, 1]], arc(0.16, 0.82, 0.16, 0.16, 90, 450), arc(0.88, 0.18, 0.16, 0.16, -90, 270)]],
   '@': [1, [arc(0.5, 0.5, 0.5, 0.5, 0, 290), arc(0.5, 0.5, 0.2, 0.2, 0, 360), arc(0.85, 0.5, 0.15, 0.22, 180, 360)]],
 };
+// The Spanish marks are the others turned upside down.
+const turned = ([w, strokes]) => [w, strokes.map((st) => st.map(([x, y]) => [w - x, 1 - y]))];
+GLYPHS['¿'] = turned(GLYPHS['?']); GLYPHS['¡'] = turned(GLYPHS['!']);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Letters the font does not have: drawn small with the machine's own font, thinned to a line one pixel wide, and
@@ -155,6 +158,21 @@ function thai(ch) {
   for (const c of marks.sort((a, b) => VOWEL.test(b) - VOWEL.test(a))) { lines.push(...THAI[c].map((l) => l.map(([u, v]) => [right + u, y + v]))); y += /[ิึ]/.test(c) ? 0.4 : 0.58; }
   const x0 = Math.min(0, ...lines.flat().map((q) => q[0])); return [Math.max(...lines.flat().map((q) => q[0])) - x0, lines.map((l) => l.map(([x, v]) => [x - x0, v])), base[2]];
 }
+// Accents on Latin capitals: a letter from the font plus the marks that combine with it, drawn here as strokes around
+// x = 0 from their own foot (y = 0), and set over the top of the letter, or under it for the cedilla.
+const MARKS = {
+  '\u0300': [[[-0.14, 0.2], [0.06, 0]]], '\u0301': [[[-0.06, 0], [0.14, 0.2]]], '\u0302': [[[-0.16, 0], [0, 0.2], [0.16, 0]]], '\u030C': [[[-0.16, 0.2], [0, 0], [0.16, 0.2]]],
+  '\u0303': [[[-0.17, 0.05], [-0.09, 0.13], [0, 0.07], [0.09, 0.01], [0.17, 0.09]]],
+  '\u0304': [[[-0.16, 0.05], [0.16, 0.05]]], '\u0306': [arc(0, 0.16, 0.15, 0.13, 180, 360, 8)], '\u0307': [[[0, 0.04]]],
+  '\u0308': [[[-0.13, 0.04]], [[0.13, 0.04]]], '\u030A': [arc(0, 0.11, 0.1, 0.1, -90, 270)],
+  '\u0327': [cat([0, 0], arc(0.02, -0.07, 0.08, 0.07, 90, -150, 8))],
+};
+function accented(ch) {
+  const [letter, ...marks] = ch.normalize('NFD'), base = marks.length && marks.every((m) => MARKS[m]) && GLYPHS[letter.toUpperCase()]; if (!base) return null;
+  const lines = [...base[1]], mid = base[0] / 2, cedilla = marks.includes('\u0327');
+  for (const m of marks) lines.push(...MARKS[m].map((l) => l.map(([x, y]) => [mid + x, y + (m === '\u0327' ? 0 : 1.3)])));
+  return [base[0], lines, 1, cedilla];
+}
 function trace(ch) {
   if (traced.has(ch)) return traced.get(ch);
   const pic = /\p{Extended_Pictographic}|\p{Cc}/u.test(ch) || !canvasOf() ? null : picture(ch); let glyph = null;
@@ -165,7 +183,7 @@ function trace(ch) {
   }
   traced.set(ch, glyph); return glyph;
 }
-const glyphOf = (ch) => GLYPHS[ch] || GLYPHS[ch.toUpperCase()] || (/[\u0E00-\u0E7F]/.test(ch) && !/ำ/.test(ch) ? thai(ch) : trace(ch.toUpperCase()));
+const glyphOf = (ch) => GLYPHS[ch] || GLYPHS[ch.toUpperCase()] || (/[\u0E00-\u0E7F]/.test(ch) && !/ำ/.test(ch) ? thai(ch) : accented(ch) || trace(ch.toUpperCase()));
 // What one person would call a letter, with the marks above and below it. Scripts that are written joined up keep their words whole.
 const lettersOf = (line) => line.split(/( +)/).flatMap((word) => (JOINED.test(word) ? [word] : typeof Intl !== 'undefined' && Intl.Segmenter ? [...new Intl.Segmenter().segment(word.normalize('NFC'))].map((s) => s.segment) : [...word]));
 // Whether there is a clay letter for this, here: true for anything a browser can write, except emoji.
@@ -255,15 +273,15 @@ export function textShape(str, { size = 1, style = 'coil', weight = 0.09, depth 
       if (!ch.trim()) { x += ch.length * (0.34 + spacing) * size; continue; }
       const g = glyphOf(ch);
       if (!g) throw new Error(`claytext: no clay letter for "${ch}". The font has ${GLYPH_CHARS.trim()}. Other letters are traced from a font when the scene plays in a browser; to film them here, convert the word to an SVG path and use logo().`);
-      const [w, strokes, light = 1] = g;
-      row.push({ char: ch, w: w * size, strokes, light, x: x + (w * size) / 2, i: n++ });
+      const [w, strokes, light = 1, hangs = false] = g;
+      row.push({ char: ch, w: w * size, strokes, light, hangs, x: x + (w * size) / 2, i: n++ });
       x += w * size + 2 * r + spacing * size;
     }
     const lineW = Math.max(0, x - spacing * size - 2 * r);
     width = Math.max(width, lineW);
     const shift = align === 'left' ? 0 : align === 'right' ? -lineW : -lineW / 2;
     // A mark below the line, as in Thai, would be under the table: the whole line stands that much higher.
-    const down = Math.max(0, ...row.filter((l) => l.light < 1).flatMap((l) => l.strokes.flat().map(([, y]) => -y))) * size;
+    const down = Math.max(0, ...row.filter((l) => l.light < 1 || l.hangs).flatMap((l) => l.strokes.flat().map(([, y]) => -y))) * size;
     for (const l of row) { l.down = down; l.x += shift; l.y = -li * lineHeight * size; letters.push(l); }
   });
 

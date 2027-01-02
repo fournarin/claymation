@@ -27,6 +27,13 @@ export async function mountStage({ scene, canvas, params = new URLSearchParams()
   const mod = typeof scene === 'string' ? await import(new URL(scene, document.baseURI).href) : scene;
   const fullPage = !canvas;
   if (!canvas) { canvas = document.createElement('canvas'); document.body.prepend(canvas); }
+  // Without a size in CSS a canvas grows with its pixels, so every resize below would set off the next one. Doubling them shows it.
+  const { width, height } = canvas, box = () => `${canvas.clientWidth}x${canvas.clientHeight}`, was = box();
+  canvas.width = width * 2; canvas.height = height * 2;
+  const unsized = box() !== was;
+  canvas.width = width; canvas.height = height;
+  if (unsized && fullPage) { document.body.style.margin = '0'; Object.assign(canvas.style, { display: 'block', width: '100%', height: '100dvh' }); }
+  else if (unsized) Object.assign(canvas.style, { width: `${width}px`, aspectRatio: `${width} / ${height}` });
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: clear, antialias: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
   const size = () => [canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight];
   let quality = 1;   // lowered by the frame timer below when the GPU cannot keep up
@@ -110,9 +117,17 @@ export async function mountStage({ scene, canvas, params = new URLSearchParams()
   if (button && params.get('ui') !== '0') { button.hidden = false; button.onclick = () => (playing ? pause() : play()); label(); }
 
   const onKey = (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target.closest?.('input, textarea, select, button, a, dialog, [contenteditable]')) return;
     if (e.code === 'Space') { e.preventDefault(); playing ? pause() : play(); }
+    if (e.key === ',' || e.key === '.') {
+      e.preventDefault();
+      pause();
+      const { seconds, fps } = stage.meta;
+      const count = Math.max(1, Math.round(seconds * fps));
+      const by = e.key === ',' ? -1 : 1;
+      stage.shoot(((Math.max(0, stage.clock.frame) + by + count) % count) / fps);
+    }
     if (e.key === 's') { stage.redraw(); canvas.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `clay-${stage.clock.frame}.png`; a.click(); }); }
   };
   if (keys) addEventListener('keydown', onKey);

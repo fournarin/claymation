@@ -41,8 +41,13 @@ function fakePage({ width = 320, height = 180, reducedMotion = false } = {}) {
   globalThis.performance = { now: () => now };
   // Run animation frames: advance the fake clock by ms, one 60 Hz tick at a time.
   const run = (ms, step = 1000 / 60) => { for (let t = 0; t < ms; t += step) { now += step; const cbs = frames.splice(0); cbs.forEach((cb) => cb(now)); } };
-  const flush = async () => { for (let i = 0; i < 5; i++) { const cbs = frames.splice(0); cbs.forEach((cb) => cb(now)); await new Promise((r) => setTimeout(r, 0)); } };
-  const key = (k) => (listeners.keydown || []).forEach((fn) => fn({ key: k, code: k === ' ' ? 'Space' : 'Key' + k.toUpperCase(), target: {}, preventDefault() {} }));
+  // Run the waiting frames for five turns, and on until `loading` is there: on a slow computer the files of a page take
+  // longer than five turns. It gives up after 20 seconds.
+  const flush = async (loading) => {
+    let waits = Boolean(loading); const there = () => { waits = false; }; loading?.then(there, there);
+    for (let i = 0, t0 = Date.now(); i < 5 || (waits && Date.now() - t0 < 20000); i++) { const cbs = frames.splice(0); cbs.forEach((cb) => cb(now)); await new Promise((r) => setTimeout(r, 0)); }
+  };
+  const key = (k, options = {}) => (listeners.keydown || []).forEach((fn) => fn({ key: k, code: k === ' ' ? 'Space' : 'Key' + k.toUpperCase(), target: {}, preventDefault() {}, ...options }));
   // Run the waiting frames with a timestamp from before now, as a browser can after a long task.
   const stale = (ms) => { const cbs = frames.splice(0); cbs.forEach((cb) => cb(now - ms)); };
   const show = (on) => views.forEach((v) => v.cb([{ isIntersecting: on }]));      // scrolled into view, or away
@@ -52,7 +57,7 @@ function fakePage({ width = 320, height = 180, reducedMotion = false } = {}) {
 async function mount(page, params = '', scene = '../scenes/starter.js', options = {}) {
   const { mountStage } = await import(pathToFileURL(path.join(root, 'assets', 'stage', 'stage.js')).href);
   const p = mountStage({ scene, params: new URLSearchParams(params), ...options });
-  await page.flush();
+  await page.flush(p);
   return p;
 }
 
@@ -74,6 +79,24 @@ test('space pauses and plays; a paused page does not move', async () => {
   assert.equal(stage.clock.frame, f);
   page.key(' '); page.run(500);
   assert.ok(stage.clock.frame > f);
+  stage.dispose();
+});
+
+test('comma and period pause and step once around the loop unless the key is already in use', async () => {
+  const page = fakePage();
+  const stage = await mount(page, 'fps=8');
+  stage.shoot(0);
+  const last = Math.round(stage.meta.seconds * 8) - 1;
+  page.key(',');
+  page.run(500);
+  assert.equal(stage.clock.frame, last);
+  page.key('.');
+  assert.equal(stage.clock.frame, 0);
+  page.key('.');
+  assert.equal(stage.clock.frame, 1);
+  page.key('.', { defaultPrevented: true }); // the playground already stepped
+  page.key(',', { target: { closest: (selector) => selector.includes('input') } });
+  assert.equal(stage.clock.frame, 1);
   stage.dispose();
 });
 
@@ -180,6 +203,37 @@ test('a frame never has more than maxPixels, however sharp the screen', async ()
   stage.dispose();
 });
 
+// A canvas as a browser measures it: by its CSS, or by its pixels where there is none. The window is 320x180.
+function measured(canvas) {
+  const wide = () => { const w = canvas.style.width; return !w ? canvas.width : w.endsWith('px') ? parseFloat(w) : 320; };
+  const tall = () => { const [w, h] = (canvas.style.aspectRatio || '').split(' / '); return canvas.style.height ? 180 : h ? wide() * h / w : canvas.height; };
+  Object.defineProperties(canvas, { clientWidth: { get: wide }, clientHeight: { get: tall } });
+}
+
+test('a canvas without a size in CSS keeps one size, whatever its pixels', async () => {
+  const { mountStage } = await import(pathToFileURL(path.join(root, 'assets', 'stage', 'stage.js')).href);
+  for (const [passed, pixels, css] of [[false, [300, 150], [320, 180]], [true, [200, 100], [200, 100]]]) {
+    const page = fakePage(), { canvas } = page;
+    measured(canvas);
+    [canvas.width, canvas.height] = pixels;
+    const pending = mountStage({ scene: '../scenes/starter.js', ...(passed && { canvas }) });
+    await page.flush();
+    const stage = await pending;
+    for (let i = 0; i < 3; i++) page.observers.forEach((o) => o.cb());
+    assert.deepEqual([canvas.clientWidth, canvas.clientHeight], css);
+    assert.deepEqual([canvas.width, canvas.height], css.map((n) => n * 2), 'two pixels for each CSS pixel');
+    stage.dispose();
+  }
+});
+
+test('a canvas with a size in CSS keeps its style, even when its pixels match it', async () => {
+  const page = fakePage();
+  Object.assign(page.canvas, { width: 320, height: 180 });
+  const stage = await mount(page);
+  assert.deepEqual(page.canvas.style, {});
+  stage.dispose();
+});
+
 test('frames that run long lower the resolution, a step at a time', async () => {
   const page = fakePage();
   const stage = await mount(page);
@@ -230,7 +284,7 @@ test('a page can embed the stage in its own canvas and read the backdrop colour'
   const page = fakePage();
   const { mountStage } = await import(pathToFileURL(path.join(root, 'assets', 'stage', 'stage.js')).href);
   const pending = mountStage({ scene: '../scenes/balloon-hill.js', canvas: page.canvas, overrides: { lens: { vignette: 0 } } });
-  await page.flush();
+  await page.flush(pending);
   const stage = await pending;
   assert.equal(stage.meta.lens.vignette, 0);
   assert.equal(document.body.style.background, undefined, 'an embedded stage leaves the page background alone');
@@ -289,7 +343,7 @@ async function landing({ reducedMotion = false } = {}) {
   page.canvas.parentElement = { classList: { add() {} } };
   globalThis.location = { search: '' };
   const done = import(pathToFileURL(file).href);
-  await page.flush();
+  await page.flush(done);
   await done;
   const stage = globalThis.__stage;
   const moving = () => { const f = stage.clock.frame; page.run(400); return stage.clock.frame !== f; };

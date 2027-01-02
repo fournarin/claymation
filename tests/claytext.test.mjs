@@ -6,7 +6,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const lib = (f) => pathToFileURL(path.resolve(import.meta.dirname, '..', 'skills', 'claymation', 'assets', 'lib', f)).href;
-const { textShape, text, logoShape, logo, svgPolygons, GLYPH_CHARS } = await import(lib('claytext.js'));
+const { textShape, text, logoShape, logo, svgPolygons, canSpell, GLYPH_CHARS } = await import(lib('claytext.js'));
 const { sculpt } = await import(lib('claykit.js'));
 
 // Edges used by only one triangle: holes. (Surface nets can join two sheets at a pinch, an edge shared by four
@@ -37,6 +37,30 @@ test('every character the font lists has a letter, in every style, and lower cas
 
 test('a character the font does not have is a clear error that points to logo()', () => {
   assert.throws(() => textShape('สวัสดี'), /no clay letter.*logo\(\)/);
+});
+
+test('accented Latin capitals and the Spanish marks are spelled without a browser, in every style', () => {
+  const word = 'CAFÉ ÉÈÊËÑÜÇÃÅ ČŠŽ ¿¡ éñç';
+  assert.ok(canSpell(word));
+  for (const style of ['coil', 'slab', 'puffy']) {
+    const s = textShape(word, { style, wobble: 0 });
+    assert.equal(s.letters.map((l) => l.char).join(''), word.replace(/ /g, ''), style);
+    for (const l of s.letters) assert.ok(Number.isFinite(l.f(0, 0.5, 0)), `${style} ${l.char}`);
+  }
+  assert.deepEqual(textShape('É', { wobble: 0 }).letters[0].bounds.slice(0, 2), textShape('E', { wobble: 0 }).letters[0].bounds.slice(0, 2));
+  assert.ok(textShape('É', { wobble: 0 }).letters[0].bounds[4] > textShape('E', { wobble: 0 }).letters[0].bounds[4] + 0.2, 'the accent stands above the letter');
+  assert.deepEqual(textShape('E', { wobble: 0 }).letters[0].bounds, textShape('e', { wobble: 0 }).letters[0].bounds, 'plain letters are as they were');
+  assert.throws(() => textShape('Ж'), /no clay letter/);
+  assert.ok(!canSpell('Ж'));
+});
+
+test('an accented letter sculpts to one closed mesh per piece, and a cedilla stays off the floor', () => {
+  for (const style of ['coil', 'slab', 'puffy']) for (const ch of ['É', 'Ñ', 'Ç', 'Å', '¿']) {
+    const l = textShape(ch, { style, size: 0.6 }).letters[0], g = sculpt(l.f, l.bounds, { detail: 80, ao: 0 });
+    assert.ok(g.index.count > 300, `${style} ${ch} has a surface`);
+    assert.equal(openEdges(g), 0, `${style} ${ch} has no holes`);
+    assert.ok(yRange(g)[0] > -0.01, `${style} ${ch} is not under the floor (${yRange(g)[0]})`);
+  }
 });
 
 test('letters sculpt to meshes with no holes that stand on the floor, one mesh per letter', () => {

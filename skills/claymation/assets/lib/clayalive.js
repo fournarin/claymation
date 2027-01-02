@@ -13,6 +13,9 @@ import { REST } from './claydoodle.js';
 const S = (...rows) => rows;
 const hold = (row, n) => Array.from({ length: n }, () => row);
 const flip = (rows) => rows.map((r) => ({ ...r, ...(r.phase && { phase: -r.phase }), ...(r.bend && { bend: -r.bend }), ...(r.lean && { lean: -r.lean }), ...(r.roll && { roll: -r.roll }), ...(r.turn && { turn: -r.turn }), ...(r.twist && { twist: -r.twist }), ...(r.x && { x: -r.x }), ...(r.look && { look: [-r.look[0], r.look[1]] }) }));
+// One hiccup, and how somebody waits for the next: eyes wide, arms still, holding its breath.
+const hic = S({ squash: 1.18, y: 0.1, sway: 0.7, eyes: 1.25, mouth: 'oh' }, { squash: 1.06, y: 0.13, sway: 0.5, eyes: 1.25, mouth: 'oh' }, { squash: 0.86, sway: -0.3, eyes: 1.2, mouth: 'oh' });
+const waiting = { squash: 1.03, sway: 0, eyes: 1.15, mouth: 'flat' };
 
 export const ACTS = {
   // out of the paper: the line fills, puffs up past its size, settles, and the eyes come last
@@ -165,9 +168,21 @@ export const ACTS = {
     { shut: 1, look: [0.3, 0], twist: 0.1 },
     {},
   ),
+  // hiccups: each jump takes it by surprise, so nothing winds up before one. It waits for the next, and when no fourth
+  // comes it breathes out
+  hiccup: S(
+    ...hic, ...hold({ ...waiting, look: [0, -0.7] }, 3), ...hold({ ...waiting, look: [0.7, 0.1] }, 6),
+    ...hic, ...hold({ ...waiting, look: [-0.7, 0.1] }, 5),
+    ...hic, ...hold({ ...waiting, look: [0.7, 0.1] }, 5), ...hold({ ...waiting, look: [-0.7, 0.1] }, 5),
+    { squash: 1.06, shut: 0.3, sway: 0.2, mouth: 'oh' },
+    { squash: 0.97, shut: 0.7, mouth: 'oh' },
+    ...hold({ squash: 0.92, shut: 1, sway: -0.2 }, 5),
+    { squash: 0.98, shut: 0.4 },
+    {},
+  ),
   amazed: S({ squash: 0.9, mouth: 'oh' }, { squash: 1.12, mouth: 'oh' }, ...hold({ squash: 1.03, mouth: 'oh' }, 6), { shut: 1 }, {}),
 };
-const IDLE = ['look', 'hop', 'wave', 'peek', 'shy', 'dance', 'stretch', 'sneeze', 'puzzled', 'yawn', 'nod', 'no', 'shiver', 'cheer', 'spin', 'sleep', 'go'];
+const IDLE = ['look', 'hop', 'wave', 'peek', 'shy', 'dance', 'stretch', 'sneeze', 'puzzled', 'yawn', 'nod', 'no', 'shiver', 'cheer', 'spin', 'sleep', 'hiccup', 'go'];
 
 export function alive(d, { seed = 1, calm = false } = {}) {
   let s = (seed * 7919 + 17) % 2147483647, frame = 0, act = null, at = 0, wait = 10; const turns = [...IDLE];

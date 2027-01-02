@@ -304,11 +304,13 @@ $('back').onclick = () => stepFrame(-1);
 $('next').onclick = () => stepFrame(1);
 
 function playbackKey(e) {
-  // The preview's own Space handler would change playback without updating the button.
-  if (e.currentTarget !== document && e.code === 'Space') e.stopPropagation();
+  // The preview also handles Space and s. Only the playground should act on them.
+  if (e.currentTarget !== document && (e.code === 'Space' || e.key === 's')) e.stopPropagation();
   if (e.target !== e.currentTarget.body || e.defaultPrevented || e.isComposing) return;
   if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
   if (e.key === ' ') { if (!e.repeat) $('play').click(); }
+  else if (e.key === 's') { if (!e.repeat) $('snap').click(); }
+  else if (e.key === 'f' && !$('full').hidden) { if (!e.repeat) $('full').click(); }
   else if (e.key === ',') stepFrame(-1);
   else if (e.key === '.') stepFrame(1);
   else return;
@@ -371,7 +373,7 @@ function fullLabel() {
   const on = Boolean(document.fullscreenElement), full = $('full');
   full.setAttribute('aria-pressed', String(on));
   full.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
-  full.title = on ? 'Exit full screen' : 'Full screen';
+  full.title = on ? 'Exit full screen (F)' : 'Full screen (F)';
 }
 document.addEventListener('fullscreenchange', fullLabel);
 

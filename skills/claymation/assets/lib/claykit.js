@@ -2413,7 +2413,10 @@ export function claySet(scene, setOpts = {}) {
   root.add(key, key.target, fill, rim);
   const out = { root, key, fill, rim, backdrop: wall, exposure: 1 };
   out.setLight = (name) => {
-    const [kc, ki, kd, fs, fg, fi, rc, ri, ex] = LIGHTS[name] || name;
+    if (typeof name === 'string' && !Object.hasOwn(LIGHTS, name)) {
+      throw new Error(`Unknown light preset "${name}". Use ${Object.keys(LIGHTS).join(', ')}.`);
+    }
+    const [kc, ki, kd, fs, fg, fi, rc, ri, ex] = typeof name === 'string' ? LIGHTS[name] : name;
     key.color.set(kc); key.intensity = ki; key.position.set(kd[0], kd[1], kd[2]).multiplyScalar(size / 4);
     if (lampSize > 0) { const far = key.position.length(); Object.assign(key.shadow.camera, { near: Math.max(0.1, far - 1.6 * ss), far: far + 1.6 * ss }); key.shadow.camera.updateProjectionMatrix(); }
     fill.color.set(fs); fill.groundColor.set(fg); fill.intensity = fi;

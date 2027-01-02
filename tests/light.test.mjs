@@ -42,6 +42,27 @@ test('dusk sits between golden and night with a cool violet-blue fill and warm p
   assert.ok(sb > sr && sb > sg, 'cool violet-blue sky fill');
 });
 
+test('a misspelt scene light stops with a clear error listing the known presets', () => {
+  assert.throws(() => claySet(new THREE.Scene(), { light: 'goldn' }), (err) => {
+    assert.match(err.message, new RegExp(`Unknown light preset "goldn"\\. Use ${Object.keys(LIGHTS).join(', ')}\\.`));
+    return true;
+  });
+});
+
+test('scene lights keep the default, named presets and custom numeric arrays', () => {
+  const defaultSet = claySet(new THREE.Scene());
+  assert.equal(defaultSet.exposure, LIGHTS.studio[8]);
+
+  const namedSet = claySet(new THREE.Scene(), { light: 'golden' });
+  assert.equal(namedSet.exposure, LIGHTS.golden[8]);
+
+  const custom = [...LIGHTS.studio];
+  custom[8] = 0.75;
+  const customSet = claySet(new THREE.Scene(), { light: custom });
+  assert.equal(customSet.exposure, 0.75);
+  assert.equal(customSet.key.intensity, custom[1]);
+});
+
 test('a misspelt --light stops before rendering and lists the names it knows', () => {
   const out = path.join(tmp, 'typo');
   assert.throws(() => run('--still', '0', '--light', 'goldn', '--out', out), (e) => {

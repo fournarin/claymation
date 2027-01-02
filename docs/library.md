@@ -102,6 +102,29 @@ And in Svelte:
 
 Again, the scene is read on mount; wrap it in `{#key scene}` to swap scenes.
 
+In Next.js, with the App Router, save this as `app/clay.js`:
+
+```jsx
+'use client';
+
+import { useEffect, useRef } from 'react';
+import { mountStage } from 'claymation/mount';
+import * as island from 'claymation/scenes/balloon-hill.js';
+
+export default function Clay() {
+  const box = useRef(null);
+  useEffect(() => {
+    const canvas = box.current.appendChild(document.createElement('canvas'));
+    canvas.style.cssText = 'display: block; width: 100%; height: 100%';
+    const stage = mountStage({ scene: island, canvas, clear: true });
+    return () => { canvas.remove(); stage.then((s) => s.dispose()); };
+  }, []);
+  return <div ref={box} style={{ aspectRatio: '16 / 9' }} />;
+}
+```
+
+Then put `<Clay />` on any page, with `import Clay from './clay';` in `app/page.js`. `'use client'` lets the component use the browser, and the effect runs only there, so nothing is sculpted on the server. Import the scene in this file: a server page can't hand it over as a prop.
+
 People, places, cuts and sound are in the kit as well: `claymation/scenes/pie.js` is a whole film in five shots. What each can do is in [characters.md](../skills/claymation/references/characters.md) and [film.md](../skills/claymation/references/film.md).
 
 The pieces are there on their own too, for a three.js app of your own: `piece()`, `clay()`, `claySet()` and the rest from `claymation/kit`, the lens from `claymation/post`, `createStage()` from `claymation/stage`, people from `claymation/folk`, places from `claymation/sets`, and `soundtrack()` from `claymation/sound`. Types are included (add `@types/three@0.162` for three's own).
@@ -151,6 +174,7 @@ The acts it knows:
 | `cheer` | two quick little jumps with its arms up and a big smile |
 | `spin` | crouches, hops through one full turn with its arms out, then squashes on landing |
 | `sleep` | nods off, breathes slowly twice, then wakes with a start and looks round |
+| `hiccup` | three little jumps that take it by surprise, eyes wide while it waits for the next one, then relief |
 | `amazed` | pops up with its mouth open |
 | `go` | picks the walk that suits the body: `walk` with legs, `creep` if it is long and low, `waddle` for the rest |
 
@@ -175,7 +199,7 @@ npx claymation creature.js --size reel --fps 15 --mp4-fps 30   # for Reels, TikT
 
 ## Words and logos
 
-`text()` rolls letters from coils of clay, one mesh per letter, so each one can hop or wave on its own. Three styles: `coil` (rolled snakes), `slab` (cut from a pressed sheet) and `puffy`. The built-in font has A to Z, 0 to 9, common punctuation and $ € £ ¥ @ % =.
+`text()` rolls letters from coils of clay, one mesh per letter, so each one can hop or wave on its own. Three styles: `coil` (rolled snakes), `slab` (cut from a pressed sheet) and `puffy`. The built-in font has A to Z, 0 to 9, common punctuation and $ € £ ¥ @ % = ¿ ¡, and the Latin capitals with accents, like É È Ê Ë Ñ Ü Ç Ã Å Č. Lower case is drawn as upper case.
 
 ```js
 const sign = kit.text('OPEN', 0xf4e9d6, { style: 'slab', size: 0.6 });

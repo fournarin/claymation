@@ -119,6 +119,10 @@ if (watchMode && (serveMode || !hasOpt('still'))) { console.error('--watch requi
 if (serveMode || watchMode) process.env.CLAY_SCULPT_CACHE ??= '1';
 const scenePath = serveMode ? null : path.resolve(args[0]);
 if (!serveMode && !fs.existsSync(scenePath)) { console.error(`Scene file not found: ${scenePath}`); process.exit(1); }
+if (!serveMode && fs.statSync(scenePath).isDirectory()) {
+  console.error(`Scene path is a directory, not a scene file: ${scenePath}. A scene must export function build(ctx).`);
+  process.exit(1);
+}
 
 const SIZES = { hd: [1280, 720], fullhd: [1920, 1080], '4k': [3840, 2160], square: [1080, 1080], post: [1080, 1350], reel: [1080, 1920], small: [640, 360] };
 function parseSize(val) {
@@ -362,16 +366,19 @@ if (serveMode) {
       const sp = path.resolve(req.scene);
       if (!fs.existsSync(sp)) throw new Error(`Scene file not found: ${sp}`);
       const st = fs.statSync(sp);
+      if (st.isDirectory()) throw new Error(`Scene path is a directory, not a scene file: ${sp}. A scene must export function build(ctx).`);
       const statKey = `${st.mtimeMs}:${st.ctimeMs}:${st.size}:${st.ino}`;
       let cached = modCache.get(sp);
       if (!cached || cached.statKey !== statKey || req.reload) {
         // Always append a unique query token so a failed first import never poisons Node's bare-URL ESM cache.
         const url = `${pathToFileURL(sp).href}?v=${++importSeq}`;
         const mod = await import(url);
+        if (typeof mod.build !== 'function') throw new Error(`Not a claymation scene: ${sp}. A scene must export function build(ctx).`);
         cached = { statKey, mod };
         modCache.set(sp, cached);
       }
       const mod = cached.mod;
+      if (typeof mod.build !== 'function') throw new Error(`Not a claymation scene: ${sp}. A scene must export function build(ctx).`);
       const base = { ...DEFAULT_META, ...(mod.meta || {}) };
       const [W, H] = req.size != null ? parseSize(req.size) : (defaultSize ?? parseSize(base.size));
       if (!(Number.isInteger(W) && Number.isInteger(H) && W > 0 && H > 0)) throw new Error(`Invalid size ${req.size ?? base.size}`);
@@ -513,6 +520,10 @@ if (serveMode) {
 }
 
 const mod = await import(pathToFileURL(scenePath).href);
+if (typeof mod.build !== 'function') {
+  console.error(`Not a claymation scene: ${scenePath}. A scene must export function build(ctx).`);
+  process.exit(1);
+}
 const base = { ...DEFAULT_META, ...(mod.meta || {}) };
 const sizeArg = opt('size', null);
 const draft = hasOpt('draft') && !hasOpt('check');
@@ -956,7 +967,10 @@ if (still != null) {
       let nextStage = null;
       try {
         const tw0 = performance.now();
+        const sceneStat = fs.statSync(scenePath);
+        if (sceneStat.isDirectory()) throw new Error(`Scene path is a directory, not a scene file: ${scenePath}. A scene must export function build(ctx).`);
         const nextMod = await import(`${pathToFileURL(scenePath).href}?v=${++ver}`);
+        if (typeof nextMod.build !== 'function') throw new Error(`Not a claymation scene: ${scenePath}. A scene must export function build(ctx).`);
         const nextBase = { ...DEFAULT_META, ...(nextMod.meta || {}) };
         renderer.setRenderTarget(null);
         renderer.setClearColor(0x000000, 1);
@@ -1071,7 +1085,13 @@ if (still != null) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-sound-')); soundFile = path.join(dir, 'sound.wav'); process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
     fs.writeFileSync(soundFile, wav(soundtrack(score, frames / fps, { every: stage.meta.loop ? stage.meta.seconds : 0 })));
   }
-  if (wantMp4) startEncoder(`mp4 ${out}.mp4${score ? ', with sound' : ''}`, `${out}.mp4`, [...(soundFile ? ['-i', soundFile, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k'] : []), '-vf', `fps=${mp4Fps}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '17', '-movflags', '+faststart', `${out}.mp4`]);
+  // H.264 takes even sizes only, so an odd one (1200x675) loses its last row or column.
+  const even = W % 2 || H % 2 ? ',crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0' : '';
+  // ffmpeg converts RGB to BT.601 unless it is told otherwise, but players expect HD video to be BT.709.
+  // Older versions take the metadata from the options and newer ones take it from the frames, so both are set.
+  const mp4Filters = `fps=${mp4Fps}${even},scale=out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709`;
+  const mp4ColorMetadata = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'];
+  if (wantMp4) startEncoder(`mp4 ${out}.mp4${score ? ', with sound' : ''}`, `${out}.mp4`, [...(soundFile ? ['-i', soundFile, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k'] : []), '-vf', mp4Filters, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...mp4ColorMetadata, '-crf', '17', '-movflags', '+faststart', `${out}.mp4`]);
   if (wantWebp) {
     const scale = `scale=${small}:-2:flags=lanczos`;
     const vf = clear ? (small === W ? 'null' : `premultiply=inplace=1,${scale},unpremultiply=inplace=1`) : scale;

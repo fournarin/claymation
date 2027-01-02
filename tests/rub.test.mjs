@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { doodle, packPaint, unpackPaint } from '../skills/claymation/assets/lib/claydoodle.js';
 import { colorOf } from '../skills/claymation/assets/scenes/doodle.js';
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { after } from 'node:test';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { execFileSync } from 'node:child_process'; import { after } from 'node:test';
 
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-rub-')); execFileSync(process.execPath, [path.join(import.meta.dirname, '../site/build.mjs'), out]); after(() => fs.rmSync(out, { recursive: true, force: true }));
-const { cut, cutLine, heal, crosses } = await import(path.join(out, 'draw/rub.js'));
+const { cut, cutLine, heal, crosses } = await import(pathToFileURL(path.join(out, 'draw/rub.js')).href);
 const ring = (x, y, r, n = 40) => Array.from({ length: n }, (_, i) => [x + Math.cos(i / (n - 1) * 2 * Math.PI) * r, y + Math.sin(i / (n - 1) * 2 * Math.PI) * r]), area = (p) => Math.abs(p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return s + x * v - u * y; }, 0)) / 2;
 
 test('a shape rubbed in from its edge gets smaller, and one rubbed out is gone', () => {
@@ -28,6 +28,6 @@ test('one thing comes off from the middle of the pile with what was drawn on it,
   d.takeOff(done[3]).back(); assert.equal(d.stuck.length, 1); assert.ok(d.stuck[0].lumps.length); assert.ok(d.undo()); assert.equal(d.stuck.length, 0); d.dispose();
 });
 test('a link keeps any colour', async () => {
-  const { encode, decode, sceneCode } = await import(path.join(out, 'draw/recipe.js')), ops = [{ stroke: ring(0, 0.5, 0.5), color: '#19c2b8' }, { stroke: [[0, 0], [1, 1]], color: 'sky' }, { stroke: [[0, 0], [1, 1]], color: '#010203', width: 2 }, { sticker: 'star', at: [0, 1], size: 0.4, turn: 0, color: '#ffffff' }, { sticker: 'hat', at: [0, 1], size: 0.4, turn: 0 }].slice(0, 4);
+  const { encode, decode, sceneCode } = await import(pathToFileURL(path.join(out, 'draw/recipe.js')).href), ops = [{ stroke: ring(0, 0.5, 0.5), color: '#19c2b8' }, { stroke: [[0, 0], [1, 1]], color: 'sky' }, { stroke: [[0, 0], [1, 1]], color: '#010203', width: 2 }, { sticker: 'star', at: [0, 1], size: 0.4, turn: 0, color: '#ffffff' }, { sticker: 'hat', at: [0, 1], size: 0.4, turn: 0 }].slice(0, 4);
   assert.deepEqual(decode(encode([{ seed: 4, ops }]))[0].ops.map((o) => o.color), ops.map((o) => o.color)); assert.equal(colorOf('#19c2b8'), 0x19c2b8); assert.equal(colorOf('sky'), 0x3b84cc); assert.match(sceneCode([{ seed: 4, ops }]), /'#19c2b8'/);
 });

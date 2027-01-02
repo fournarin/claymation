@@ -39,14 +39,25 @@
 - On npm: `claymation/folk`, `/sets`, `/fx` and `/sound`. Pages that have no people or places in them don't download any of it.
 
 ### Added
+- The creatures can get the hiccups: three little jumps, a wait for a fourth that never comes, and relief. `life.play('hiccup')`. By mo0skoza (#416).
+- Comma and period step one frame back or forward in the stage viewer, and S and F save a picture and go full screen in the playground. By kami2k1 (#411, #413).
+- How to put a scene on a Next.js page, in `docs/library.md`. By morizhafi (#410).
 - The creatures can fall asleep: `life.play('sleep')`, and they nod off by themselves when left alone. By lschiaffino (#402).
 - `doodle().takeOff()` takes one thing off a creature from anywhere in the pile and can put it back, and the drawings in `claymation/doodle` take any colour as `'#rrggbb'`.
 - `doodle().add()` and the drawings in `claymation/doodle` take `paint`: a sheet of up to 8 clays laid over a shape. `packPaint()` makes one short enough for a link.
 
 ### Fixed
+- Words with accents, like CAFÉ, SEÑOR or ÇA, can be rolled from clay on the command line, and so can ¿ and ¡. The letters É È Ê Ë Ñ Ü Ç Ã Å and the other common Latin accents used to stop with "no clay letter" outside a browser. By MikeFTV (#409).
+- An MP4 plays in the colours it was made in. Films used to come out in the colours of old standard-definition video, so pink icing turned a bit orange. By denodell (#418).
+- `--mp4` takes an odd size such as 1200x675, and leaves out the last row or column. By patrick-immometrica (#415).
+- A canvas with no size in CSS keeps one size on a sharp screen. It used to grow with every resize. By patrick-immometrica (#414).
+- A typo in a scene's own `light` stops with the names it knows. By biggybird (#406).
+- A folder, or a file with no `build()`, gets one clear line instead of a stack trace. By biggybird (#408).
 - `--at` and `--scale` stop on a value that isn't a number, instead of writing a broken file, and `--gif-width` is named when it is the one that is wrong. By Krrishkumar125 (#401).
 
 ### Tests
+- They run on Windows and macOS too. By hdphuc201 (#405).
+- The browser tests wait until the page is ready, also on a slow computer. By mo0skoza (#419).
 - The photo reader is checked against light from one side, a dim room, a hand's shadow, ruled paper, a table round the sheet, sheets with nothing on them, a table's corner behind a hand, and white left inside what was coloured in.
 
 ## 1.9.0 (2027-01-01)

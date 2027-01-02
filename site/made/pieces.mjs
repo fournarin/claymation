@@ -38,11 +38,11 @@ export const PIECES = [
     picture: { bag: ['head/crown', 'chest/dragonskin-armor', 'hand/ornate-gauntlets', 'foot/silk-slippers', 'weapon/tome', 'waist/brightsilk-sash', 'neck/necklace', 'ring/gold-ring'].map((f) => `https://raw.githubusercontent.com/Raulonastool/clay-loot/main/assets/pictures/items/${f}.webp`), aspect: '16 / 9', alt: 'Eight clay things for an adventurer: a jewelled crown, green dragonskin armour, blue gauntlets, silk slippers, a heavy book, a yellow sash, a bead necklace and a gold ring' },   // X's still of the film is one candle in the dark
   },
   {
-    id: 'clayhack', title: 'ClayHack', front: 'ClayHack, all of NetHack in clay', by: 'Alex Melton', who: 'https://github.com/ammelto',
-    what: 'The whole of NetHack, the dungeon game from 1987, with a clay model for every monster, object and trap. Stand on something and the hero looks it over. You run it on your own computer.',
-    see: 'https://github.com/ammelto/clayhack', seeLabel: 'Get the game',
+    id: 'clayhack', title: 'ClayHack', front: 'ClayHack, all of NetHack in clay', by: 'Alex Melton', who: 'https://github.com/ammelto/clayhack',
+    what: 'The whole of NetHack, the dungeon game from 1987, with a clay model for every monster, object and trap. Stand on something and the hero looks it over. You can play it in your browser.',
+    see: 'https://clayhack.melton.io/', seeLabel: 'Play it',
     code: 'https://github.com/ammelto/clayhack/tree/main/src/models', colour: 'night',
-    picture: { still: 'clayhack.jpg', clip: 'clayhack.mp4', moving: 'clayhack.webp', aspect: '16 / 9', yes: 'https://github.com/ammelto/clayhack/blob/main/LICENSE.md', alt: 'ClayHack in fat clay letters on a stone floor. Below them stand a Valkyrie in a winged helmet, a kitten, a gnome in a red hat, a newt and two small monsters' },   // rendered by us from their title scene, under the game's own licence (CREDITS.md)
+    picture: { still: 'clayhack.jpg', aspect: '16 / 9', yes: 'https://github.com/ammelto/clayhack/blob/main/LICENSE.md', alt: 'ClayHack in fat clay letters at the back of a flat wooden box. In front of them all thirteen heroes of the game stand in two rows, each in a cell of their own, and behind the box are a dragon and a few other monsters' },   // rendered from the game's title scene by its maker, under the game's own licence (CREDITS.md)
   },
   {
     id: 'kite-fighting', title: 'Kite Fighting', front: 'Kite Fighting, a 30-second film', by: 'Javed', who: 'https://github.com/jjavedapr216',
