@@ -1256,7 +1256,9 @@ if (still != null) {
     for (const e of encoders) {
       if (e.ok) console.log(e.label);
       else fs.rmSync(e.file, { force: true });
-      if (e.ok && spoken && e.file === `${out}.mp4`) { fs.writeFileSync(`${out}.srt`, spoken); console.log(`srt ${out}.srt`); }
+      if (!e.ok || e.file !== `${out}.mp4`) continue;
+      if (spoken) { fs.writeFileSync(`${out}.srt`, spoken); console.log(`srt ${out}.srt`); }
+      else if (fs.existsSync(`${out}.srt`)) console.log(`${out}.srt is from before, and this film has no captions. Players still show its words: delete it, unless somebody wrote it by hand`);
     }
     if (signalExit == null) {
       const fatal = encoders.find((e) => e.err);

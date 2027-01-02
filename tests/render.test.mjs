@@ -508,7 +508,7 @@ test('a caption is in the film while it is said, inside the safe window, and one
   try { assert.match(execFileSync('ffmpeg', ['-hide_banner', '-h', 'filter=ass'], { encoding: 'utf8', stdio: 'pipe' }), /^Filter ass/); } catch { t.skip('ffmpeg with libass not installed'); return; }
   const W = 270, H = 480, scene = path.join(tmp, 'said.mjs'), out = path.join(tmp, 'said');
   const say = (words) => fs.writeFileSync(scene, `export const meta = { seconds: 2, fps: 4, loop: false, lens: false };
-    export const build = ({ THREE, scene }) => { scene.clear(); scene.background = new THREE.Color(0x808080); return { captions: [[0.5, ${JSON.stringify(words)}, { length: 1 }]] }; };`);
+    export const build = ({ THREE, scene }) => { scene.clear(); scene.background = new THREE.Color(0x808080); return { captions: ${words ? `[[0.5, ${JSON.stringify(words)}, { length: 1 }]]` : '[]'} }; };`);
   say('WHO TOOK MY PIE? IT WAS RIGHT HERE!');
   render(scene, '--size', `${W}x${H}`, '--mp4', '--gif', '--frames', '--out', out);
   // Longer than the film is wide, and ffmpeg measures only what is inside the picture.
@@ -526,6 +526,9 @@ test('a caption is in the film while it is said, inside the safe window, and one
     }
   }
   assert.equal(fs.readFileSync(`${out}.srt`, 'utf8'), '1\n00:00:00,500 --> 00:00:01,500\nWHO TOOK MY PIE?\nIT WAS RIGHT HERE!\n\n');
+  // Without captions the words of the last time are still there. They may be somebody's own, so they stay.
+  say(''); assert.match(render(scene, '--size', `${W}x${H}`, '--mp4', '--out', out), /said\.srt is from before/);
+  assert.ok(fs.existsSync(`${out}.srt`));
   say('Pie \u{10fffd}');
   assert.throws(() => render(scene, '--size', `${W}x${H}`, '--mp4', '--out', `${out}-not`), /captions: ffmpeg finds no font/);
   for (const kind of ['mp4', 'srt']) assert.ok(!fs.existsSync(`${out}-not.${kind}`));
