@@ -3,6 +3,7 @@ export * from './claykit.js';
 export * from './claytext.js';
 export * from './claydoodle.js';
 export * from './clayalive.js';
+export * from './claypose.js';
 export { clayLens } from './claypost.js';
 export type { LensOptions, ClayLens } from './claypost.js';
 export { createStage, DEFAULT_META } from './claystage.js';

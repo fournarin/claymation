@@ -27,6 +27,17 @@
 - Ways to support the work: a star, or a sponsorship. `npm fund` shows it too.
 - Three badges: [Trendshift](https://trendshift.io/repositories/435966), where claymation was the number one JavaScript repository of the day on 29 December 2026, and [Trendoday Rising](https://trendoday.com/github/rising/2026/12/28) and [Upstar](https://upstar.dev/r/fournarin/claymation), where it was number one on 28 December, among agent skills on Upstar.
 
+### Films with a story
+- People: `kit.person()` with hair, hats, clothes, five faces and fifteen moods. They act from pose to pose, walk without sliding, look at things, talk, sit and hold. `animal: 'raccoon'` (or cat, dog, fox, bear, mouse, rabbit, pig) makes an animal that does all of it on two legs.
+- Places: `ground`, `hill`, `tree`, `house`, `room`, furniture and `scatter`.
+- `kit.shots()`: a film in several shots, with cuts, glides and a slow push in.
+- Sound in the MP4: return `sound` from `build()` for music in six moods, some fifty sounds and wordless voices, and the air of a place. All of it is made by code, so there is nothing to license.
+- `kit.splash()`, `puff()`, `sparkle()` and `sign()` for the small things that make an action land.
+- `--check` measures what first renders get wrong (feet that slide, clay in the air, a face out of focus or under a phone app's buttons) and says how to fix it. `--draft` renders small and rough, about three times as fast, to judge the timing.
+- `frame(..., { safe: true })` keeps the action clear of the buttons of Reels, Shorts and TikTok.
+- Two examples: `pie.js`, a film in five shots with sound, and `kite.js`, a loop.
+- On npm: `claymation/folk`, `/sets`, `/fx` and `/sound`. Pages that have no people or places in them don't download any of it.
+
 ### Added
 - The creatures can fall asleep: `life.play('sleep')`, and they nod off by themselves when left alone. By lschiaffino (#402).
 - `doodle().takeOff()` takes one thing off a creature from anywhere in the pile and can put it back, and the drawings in `claymation/doodle` take any colour as `'#rrggbb'`.

@@ -14,6 +14,10 @@
     "./kit": { "types": "./types/claykit.d.ts", "default": "./skills/claymation/assets/lib/claykit.js" },
     "./text": { "types": "./types/claytext.d.ts", "default": "./skills/claymation/assets/lib/claytext.js" },
     "./post": { "types": "./types/claypost.d.ts", "default": "./skills/claymation/assets/lib/claypost.js" },
+    "./folk": { "types": "./types/clayfolk.d.ts", "default": "./skills/claymation/assets/lib/clayfolk.js" },
+    "./sets": { "types": "./types/claysets.d.ts", "default": "./skills/claymation/assets/lib/claysets.js" },
+    "./fx": { "types": "./types/clayfx.d.ts", "default": "./skills/claymation/assets/lib/clayfx.js" },
+    "./sound": { "types": "./types/claysound.d.ts", "default": "./skills/claymation/assets/lib/claysound.js" },
     "./stage": { "types": "./types/claystage.d.ts", "default": "./skills/claymation/assets/lib/claystage.js" },
     "./export": { "types": "./types/clayexport.d.ts", "default": "./skills/claymation/assets/lib/clayexport.js" },
     "./mount": { "types": "./types/mount.d.ts", "default": "./skills/claymation/assets/stage/stage.js" },
@@ -28,6 +32,7 @@
     "skills/claymation/assets/stage/stage.js",
     "skills/claymation/assets/scenes/",
     "skills/claymation/scripts/render.mjs",
+    "skills/claymation/scripts/check.mjs",
     "skills/claymation/scripts/match.mjs",
     "types/*.d.ts"
   ],

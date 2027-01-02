@@ -1,0 +1,86 @@
+// People that act, places, shots, effects and sound: what a story film stands on.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import fs from 'node:fs';
+import os from 'node:os';
+
+globalThis.self = globalThis;
+const root = path.resolve(import.meta.dirname, '..'), skill = path.join(root, 'skills/claymation'), lib = (f) => import(path.join(skill, 'assets/lib', f)), run = promisify(execFile);
+const THREE = await import('three'), kit = await lib('claykit.js'), pose = await lib('claypose.js'), folk = await lib('clayfolk.js'), sets = await lib('claysets.js'), fx = await lib('clayfx.js'), sound = await lib('claysound.js'), stage = await lib('claystage.js');
+
+test('a scene can ask for everything the later modules export', () => {
+  for (const [file, mod] of [['./clayfolk.js', folk], ['./claysets.js', sets], ['./clayfx.js', fx]]) assert.deepEqual([...stage.LATER[file]].sort(), Object.keys(mod).sort(), file);
+});
+
+test('feet stay where they stand while somebody walks', () => {
+  const who = folk.person({ detail: 20 }), way = pose.path([[-2, 0], [0, 0.6], [2, 0]]), at = new THREE.Vector3(), was = {}, slid = [];
+  for (let d = 0.6; d < way.length - 0.6; d += 0.04) {
+    who.walkAlong(way, d); who.group.updateMatrixWorld(true);
+    for (const n of ['footL', 'footR']) { who.bones[n].getWorldPosition(at); const old = was[n]; if (old && old.low && at.y < 0.075) slid.push(Math.hypot(at.x - old.x, at.z - old.z)); was[n] = { x: at.x, z: at.z, low: at.y < 0.075 }; }
+  }
+  assert.ok(slid.length > 20, 'feet were on the floor'); slid.sort((a, b) => a - b);
+  assert.ok(slid[Math.floor(slid.length * 0.8)] < 0.02, `a planted foot moves ${slid[Math.floor(slid.length * 0.8)].toFixed(3)} a frame`);
+});
+
+test('every pose, mood and animal can be struck, and a wrong name says what there is', () => {
+  const who = folk.person({ detail: 16 });
+  for (const name of Object.keys(folk.POSES)) for (const s of [0, 0.4, 0.9]) who.pose(name, s);
+  for (const mood of Object.keys(folk.MOODS)) who.pose({ mood });
+  for (const animal of ['cat', 'dog', 'fox', 'raccoon', 'bear', 'mouse', 'rabbit', 'pig']) folk.person({ animal, detail: 16 }).pose('laugh');
+  assert.throws(() => folk.person({ animal: 'goblin' }), /cat.*raccoon/); assert.throws(() => who.pose({ mood: 'cross-eyed' })); assert.throws(() => folk.person({ hairdo: 1 })); assert.throws(() => sets.ground({ size: 3 }), /size/);
+});
+
+test('acting that loops ends where it begins', () => {
+  const keys = [[0, { a: 0, v: [0, 0] }], [1, { a: 2, v: [1, 3] }], [2.4, { a: -1, v: [0, 1] }]], a = pose.act(0, keys, { loop: 4 }), b = pose.act(4, keys, { loop: 4 });
+  assert.ok(Math.abs(a.a - b.a) < 1e-6 && Math.abs(a.v[1] - b.v[1]) < 1e-6);
+  let most = 0; for (let t = 1; t < 1.8; t += 1 / 24) most = Math.max(most, pose.act(t, keys, { loop: 4 }).a); assert.ok(most > 2, 'it goes a little too far before it settles');
+});
+
+test('the safe window of a 9:16 film is clear of what the apps lay over it', () => {
+  const cam = new THREE.PerspectiveCamera(), o = { target: [0, 1, 0], dir: [0, 0, 1], width: 2, height: 2 }; kit.frame(cam, 9 / 16, { ...o, safe: true }); cam.updateMatrixWorld(true);
+  for (const [x, y] of [[-1, 0], [1, 0], [-1, 2], [1, 2]]) { const p = new THREE.Vector3(x, y, 0).project(cam), px = (p.x + 1) * 540, py = (1 - p.y) * 960; assert.ok(px > 112 && px < 896 && py > 280 && py < 1256, `${Math.round(px)}, ${Math.round(py)}`); }
+});
+
+test('shots cut, glide and creep in, and turn the paper with the camera', () => {
+  const cam = new THREE.PerspectiveCamera(), set = { backdrop: { rotation: { y: 0 }, material: {} } };
+  const cut = pose.shots(cam, 16 / 9, [[0, { target: [0, 1, 0], dir: [0, 0, 1] }], [2, { target: [0, 1, 0], dir: [1, 0, 0], width: 1, height: 1, push: 1.2 }], [4, { target: [0, 1, 0], dir: [0, 0, 1], move: 1 }]], { set, seconds: 6 });
+  assert.equal(cut(1.95), 0); assert.ok(Math.abs(cam.position.x) < 1e-6);
+  assert.equal(cut(2), 1); const far = cam.position.x; assert.ok(far > 1 && Math.abs(set.backdrop.rotation.y - Math.PI / 2) < 1e-6);
+  cut(3.9); assert.ok(cam.position.x < far * 0.87); cut(4.5); assert.ok(cam.position.x > 0.05 && cam.position.z > 0.05); cut(5); assert.ok(Math.abs(cam.position.x) < 1e-6);
+  assert.throws(() => pose.shots(cam, 1, [[0, { zoom: 2 }]]), /zoom/);
+});
+
+test('an effect shows only while it plays', () => {
+  for (const g of [fx.splash(), fx.puff(), fx.sparkle(), ...['heart', 'star', 'question', 'exclaim', 'note', 'z', 'drop'].map((k) => fx.sign(k))]) { g.play(-0.1); assert.equal(g.visible, false); g.play(0.3); assert.equal(g.visible, true); g.play(9); assert.equal(g.visible, false); }
+  assert.throws(() => fx.sign('skull'), /heart/);
+});
+
+test('every sound can be heard, does not clip, and the instruments are in tune', () => {
+  for (const name of Object.keys(sound.SOUNDS)) { const [l, r] = sound.soundtrack([[0.05, name]], 1.5); let top = 0; for (const b of [l, r]) for (const x of b) { assert.ok(Number.isFinite(x), name); top = Math.max(top, Math.abs(x)); } assert.ok(top > 0.3 && top <= 1, `${name} peaks at ${top}`); }
+  const r = (() => { let a = 1; return () => (a = (a * 16807) % 2147483647) / 2147483647; })(), hz = 440 * 2 ** (-9 / 12);
+  const power = (b, f) => { let x = 0, y = 0; for (let i = 4000; i < 30000; i++) { x += b[i] * Math.cos((2 * Math.PI * f * i) / sound.RATE); y += b[i] * Math.sin((2 * Math.PI * f * i) / sound.RATE); } return x * x + y * y; };
+  for (const [name, up] of [['pluck', 1], ['marimba', 1], ['musicbox', 2], ['clarinet', 1]]) { const b = sound.INSTRUMENTS[name](60, 1, r), on = power(b, hz * up); for (const c of [-25, 25]) assert.ok(on > power(b, hz * up * 2 ** (c / 1200)), `${name} is off by over 12 cents`); }
+});
+
+test('the music stops for a hush, is as long as the film, and a wrong name is refused', () => {
+  for (const music of Object.keys(sound.MUSIC)) {
+    const [l, r] = sound.soundtrack({ music, hush: [[2, 3]] }, 5), loud = (a, b) => { let n = 0; for (let i = a * sound.RATE; i < b * sound.RATE; i++) n += l[i] ** 2; return Math.sqrt(n / ((b - a) * sound.RATE)); };
+    assert.equal(l.length, 5 * sound.RATE); assert.equal(r.length, l.length); assert.ok(loud(0.5, 2) > 0.02, `${music} plays`); assert.ok(loud(2.6, 2.95) < loud(0.5, 2) * 0.1, `${music} is quiet in the hush`);
+  }
+  assert.throws(() => sound.soundtrack({ music: 'techno' }, 3), /playful/); assert.throws(() => sound.soundtrack([[0, 'kazoo']], 3), /laugh/); assert.throws(() => sound.soundtrack({ tune: 1 }, 3), /tune/);
+});
+
+test('--check finds clay in the air over a lake, and has nothing to fix in the film of the pie', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clay-film-')), bad = path.join(dir, 'bad.mjs'), render = path.join(skill, 'scripts/render.mjs');
+  fs.writeFileSync(bad, `export const meta = { size: [320, 180], seconds: 1, set: { size: 12 } };
+    export function build({ kit, scene, camera }) { kit.frame(camera, 16 / 9, { target: [0, 0.6, 0], dir: [0.3, 0.3, 1], width: 5, height: 2.4 }); scene.add(kit.ground());
+      const boat = kit.piece(kit.sd.ellipsoid(0, 0.3, 0, 0.9, 0.25, 0.4), [-1, 0, -0.5, 1, 0.6, 0.5], 0xaa5533); boat.name = 'boat'; boat.position.y = 0.2; scene.add(boat); return { subject: boat }; }`);
+  const check = (scene) => run('node', [render, scene, '--check', '--out', path.join(dir, 'c')], { maxBuffer: 1e7 }).then((r) => [0, r.stdout], (e) => [e.code, e.stdout]);
+  try {
+    const [code, said] = await check(bad); assert.equal(code, 2); assert.match(said, /FIX\s+boat.*hovers/);
+    const [fine, film] = await check(path.join(skill, 'assets/scenes/pie.js')); assert.doesNotMatch(film, /^FIX/m); assert.equal(fine, 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

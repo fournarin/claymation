@@ -37,7 +37,7 @@ Render it, or take it into another program:
 
 ```bash
 npx claymation hello.js --still 1 --size 4k   # out/hello.png
-npx claymation hello.js --webp                # a loop for a README or a post (--mp4, --gif too)
+npx claymation hello.js --webp                # a loop for a README or a post (--mp4, with sound, and --gif too)
 npx claymation hello.js --glb                 # out/hello.glb, motion included
 npx claymation hello.js --obj --at 0.5        # one pose as .obj + .mtl, for a slicer or a sculpting app
 ```
@@ -102,7 +102,9 @@ And in Svelte:
 
 Again, the scene is read on mount; wrap it in `{#key scene}` to swap scenes.
 
-The pieces are there on their own too, for a three.js app of your own: `piece()`, `clay()`, `claySet()` and the rest from `claymation/kit`, the lens from `claymation/post`, and `createStage()` from `claymation/stage`. Types are included (add `@types/three@0.162` for three's own).
+People, places, cuts and sound are in the kit as well: `claymation/scenes/pie.js` is a whole film in five shots. What each can do is in [characters.md](../skills/claymation/references/characters.md) and [film.md](../skills/claymation/references/film.md).
+
+The pieces are there on their own too, for a three.js app of your own: `piece()`, `clay()`, `claySet()` and the rest from `claymation/kit`, the lens from `claymation/post`, `createStage()` from `claymation/stage`, people from `claymation/folk`, places from `claymation/sets`, and `soundtrack()` from `claymation/sound`. Types are included (add `@types/three@0.162` for three's own).
 
 ## Drawings that come alive
 
@@ -216,17 +218,18 @@ node skills/claymation/scripts/render.mjs skills/claymation/assets/scenes/lily-p
 ```
 skills/claymation/
   SKILL.md                 the workflow, the look rules and the checklist the agent follows
-  references/              shapes, motion, set-light-lens, web-and-games: detail it reads as needed
+  references/              characters, film, shapes, motion, set-light-lens, web-and-games: detail it reads as needed
   assets/lib/              claykit.js (shapes, sculpting, materials, set, clock), claywasm.js (WASM SIMD128
                            sculptor), claypost.js (lens), claystage.js (one stage for the browser and the
                            headless renderer), claytext.js (letters and logos), claydoodle.js and clayalive.js
-                           (a drawn line becomes a creature, and acts), clayexport.js (GLB and OBJ)
+                           (a drawn line becomes a creature, and acts), claypose.js, clayfolk.js and claysets.js (people
+                           and places), clayfx.js and claysound.js (small effects, sound), clayexport.js (GLB and OBJ)
   assets/scenes/           ball.js (the shortest), bunny.js, starter.js, doodle.js (the front page's drawings) and more worked
                            scenes, each named in SKILL.md
   assets/games/pad-hop/    a complete game: pure rules, clay view, HTML input and HUD
   assets/pages/landing/    a landing page with a live clay hero that blends into the page
   assets/stage/            mountStage() for any page, and a full-window viewer
-  scripts/render.mjs       headless renders: --still, --sheet, --mp4, --webp, --gif, --stats, --glb, --shapes, --obj
+  scripts/render.mjs       headless renders: --still, --sheet, --mp4, --webp, --gif, --check, --stats, --glb, --shapes, --obj
 types/                     TypeScript declarations for the npm package
 ```
 

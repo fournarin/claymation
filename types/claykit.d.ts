@@ -111,11 +111,17 @@ export declare function paintGeometry(geometry: THREE.BufferGeometry, paint: (x:
 export declare function baked(options?: { crust?: ColorLike; deep?: ColorLike; pale?: ColorLike; crumb?: ColorLike; flour?: number; cut?: Shape | null; seed?: number }): (x: number, y: number, z: number, normal: THREE.Vector3) => THREE.Color;
 /** A four-legged clay animal facing +x, about 1 unit nose to rump. head pivots at the skull; body is body, legs and tail. */
 export declare function critter(options?: {
-  pose?: 'stand' | 'sit' | 'loaf' | 'curl'; ears?: 'cat' | 'fox' | 'round' | 'floppy' | 'none'; muzzle?: number;
+  pose?: 'stand' | 'sit' | 'loaf' | 'curl'; ears?: 'cat' | 'fox' | 'round' | 'floppy' | 'long' | 'none'; muzzle?: number;
   tail?: 'thin' | 'brush' | 'stub' | 'none'; eyes?: 'open' | 'closed' | 'none'; legs?: number; plump?: number; stripes?: number;
   colors?: { coat?: ColorLike; belly?: ColorLike; points?: ColorLike | null; nose?: ColorLike; eye?: ColorLike; iris?: ColorLike | null; stripe?: ColorLike | null; ear?: ColorLike | null };
   seed?: number; detail?: number; material?: ClayOptions;
-}): { group: THREE.Group; head: THREE.Group; body: THREE.Mesh };
+}): {
+  group: THREE.Group; head: THREE.Group; body: THREE.Mesh;
+  /** Moves a critter made with `pose: 'stand'`. Lengths are its own, before its group is scaled. */
+  pose?(options?: { y?: number; pitch?: number; bend?: number; turn?: number; neck?: number; wag?: number; tail?: number; blink?: number; feet?: Record<string, Vec3>; [key: string]: unknown }): any;
+  walk?(distance: number, options?: { gait?: 'walk' | 'trot' | 'run'; wag?: number; [key: string]: unknown }): any;
+  walkAlong?(path: any, distance: number, options?: { gait?: 'walk' | 'trot' | 'run'; wag?: number; [key: string]: unknown }): any;
+};
 /** Share (0..1) of back's on-screen box that front's box covers. Keep it under about 0.3 where characters are level. */
 export declare function overlap(camera: THREE.PerspectiveCamera, front: THREE.Object3D, back: THREE.Object3D): number;
 export declare function bead(color?: ColorLike, options?: { gloss?: number }): THREE.MeshPhysicalMaterial;
@@ -130,7 +136,7 @@ export interface StripOptions { start?: number; lumps?: number; size?: number; s
 export declare function strip(profile: [number, number][], length: number, options?: StripOptions): THREE.BufferGeometry;
 export declare function roundedProfile(width: number, height: number, roll?: number, steps?: number): [number, number][];
 
-export type LightName = 'studio' | 'morning' | 'golden' | 'dusk' | 'overcast' | 'rainy' | 'underwater' | 'night' | 'candle' | 'snow';
+export type LightName = 'studio' | 'morning' | 'golden' | 'dusk' | 'overcast' | 'rainy' | 'underwater' | 'night' | 'lamplight' | 'candle' | 'snow';
 export type LightPreset = [number, number, Vec3, number, number, number, number, number, number];
 export declare const LIGHTS: Record<LightName, LightPreset>;
 
@@ -174,7 +180,7 @@ export declare function squash(obj: THREE.Object3D, s: number): void;
 export declare const ease: { inOut(t: number): number; out(t: number): number; back(t: number): number };
 export declare function hop(t: number, dur?: number, height?: number): { y: number; s: number };
 
-export interface FrameOptions {
+export interface FrameOptions { /** Keep the window clear of the buttons and captions of Reels, Shorts and TikTok. */ safe?: boolean;
   target?: Vec3; dir?: Vec3; width?: number; height?: number; fov?: number;
   /** Used instead of the above when the screen is taller than wide (aspect < 1). */
   tallDir?: Vec3 | null; tallTarget?: Vec3 | null; tallWidth?: number | null; tallHeight?: number | null; tallFov?: number;

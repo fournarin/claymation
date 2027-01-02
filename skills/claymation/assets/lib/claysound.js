@@ -182,4 +182,4 @@ export function wav([L, R]) {
   return new Uint8Array(b);
 }
 
-export const _instruments = { pluck, marimba, musicbox, clarinet, tuba, pad };
+export const INSTRUMENTS = { pluck, marimba, musicbox, clarinet, tuba, pad };
