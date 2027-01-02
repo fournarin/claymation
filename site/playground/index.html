@@ -83,16 +83,18 @@
     #mine-box::backdrop { background: #2b242299; overflow: hidden; overscroll-behavior: contain; }
     #mine-box form, #mine-list li { display: flex; align-items: center; gap: 6px; }
     #mine-box h2 { flex: 1; margin: 0; font-size: 21px; font-weight: 900; font-stretch: 75%; }
+    #mine-close { width: 44px; margin-right: -12px; padding: 0; justify-content: center; font-size: 26px; }
     #mine-form { flex-wrap: wrap; margin-top: 6px; }
     #mine-form label { flex: 1 0 100%; font-weight: 700; }
     #mine-name { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--soft); border-radius: 10px; background: #fff; color: inherit; font: inherit; font-size: 16px; }   /* under 16px an iPhone zooms in */
-    #mine-box p { margin: 10px 0 0; font-size: 13.5px; color: var(--soft); }
-    #mine-box #mine-note { color: var(--ink); font-weight: 700; }
+    #mine-note { margin: 10px 0 0; font-size: 13.5px; font-weight: 700; }
     #mine-list { list-style: none; margin: 10px 0 0; padding: 0; }
     #mine-list:empty::before { content: "Nothing here yet. Save this scene and it waits for you here."; color: var(--soft); }
     #mine-list li { border-top: 1px solid var(--line); }
     #mine-list .btn { padding: 0 8px; }
-    #mine-list [data-act=open] { display: block; flex: 1; min-width: 0; padding-left: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; text-decoration: underline; text-underline-offset: .25em; }
+    #mine-list [data-act=open] { display: block; flex: 1; min-width: 0; padding: 4px 0; text-align: left; text-decoration: none; }
+    #mine-list span { display: block; overflow: hidden; text-overflow: ellipsis; text-decoration: underline; text-underline-offset: .25em; }
+    #mine-list small { display: block; font-size: 12px; font-weight: 400; color: var(--soft); white-space: normal; }
 
     /* Editor colours: the same warm palette as the rest of the site. */
     .cm-editor { font: 13.5px/1.55 var(--mono); background: var(--cream); }
@@ -182,7 +184,7 @@
     </section>
   </main>
   <dialog id="mine-box" closedby="any" aria-labelledby="mine-title">
-    <form method="dialog"><h2 id="mine-title">My scenes</h2><button class="btn" id="mine-close">Close</button></form>
+    <form method="dialog"><h2 id="mine-title">My scenes</h2><button class="btn" id="mine-close" aria-label="Close" title="Close">×</button></form>
     <form id="mine-form">
       <label for="mine-name">Save this scene as</label>
       <input id="mine-name" required maxlength="60" autocomplete="off">
@@ -190,7 +192,6 @@
     </form>
     <p id="mine-note" role="status"></p>
     <ul id="mine-list" aria-labelledby="mine-title"></ul>
-    <p>They stay in this browser, on this device.</p>
   </dialog>
   <div id="toast" role="status"></div>
 

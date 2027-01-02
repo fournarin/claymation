@@ -420,13 +420,14 @@ function showMine(note = '') {
   const list = kept.all();
   $('mine').textContent = list.length ? `My scenes (${list.length})` : 'My scenes';
   $('mine-note').textContent = note;
-  $('mine-list').replaceChildren(...list.map(({ name }) => {
-    const row = document.createElement('li');
+  $('mine-list').replaceChildren(...list.map(({ name, at }) => {
+    const row = document.createElement('li'), created = `Created ${new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`;
     row.dataset.name = name;
     for (const [act, text] of [['open', name], ['rename', 'Rename'], ['delete', 'Delete']]) {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'btn'; b.dataset.act = act; b.textContent = text;
-      b.setAttribute('aria-label', act === 'open' ? `Open ${name}` : `${text} ${name}`);
+      b.setAttribute('aria-label', act === 'open' ? `Open ${name}. ${created}` : `${text} ${name}`);
+      if (act === 'open') b.replaceChildren(...[['span', name], ['small', created]].map(([tag, textContent]) => Object.assign(document.createElement(tag), { textContent })));
       row.append(b);
     }
     return row;
@@ -443,7 +444,7 @@ $('mine-form').onsubmit = (e) => {
   showMine(ok ? `Saved as “${name}”.` : NOT_KEPT);
 };
 $('mine-list').onclick = (e) => {
-  const act = e.target.dataset.act, row = e.target.closest('li'), name = row?.dataset.name, list = kept.all();
+  const act = e.target.closest('button')?.dataset.act, row = e.target.closest('li'), name = row?.dataset.name, list = kept.all();
   if (!act) return;
   const scene = list.find((s) => s.name === name), at = [...$('mine-list').children].indexOf(row);
   if (!scene) return showMine(`“${name}” is no longer here.`);

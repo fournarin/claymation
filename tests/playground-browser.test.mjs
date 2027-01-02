@@ -15,14 +15,17 @@ after(() => { browser?.close(); srv?.close(); fs.rmSync(site, { recursive: true,
 
 // A playground with a draft from an earlier visit. `said` lists what the browser asked, `answer` is what it gets.
 const DRAFT = "// my draft\nexport const meta = { seconds: 1, fps: 12 };\nexport function build() {}";
-async function page({ draft = DRAFT, init = '', hash = '' } = {}) {
+async function start() {
   if (!browser) { execFileSync(process.execPath, [path.join(import.meta.dirname, '../site/build.mjs'), site]); srv = await serve(site); browser = await launch({ chrome }); }
+}
+async function page({ draft = DRAFT, init = '', hash = '', own } = {}) {
+  await start(); const at = `http://127.0.0.1:${(own ?? srv).address().port}`;
   const t = await browser.open(); t.said = []; t.answer = { accept: true };
   t.listen('Page.javascriptDialogOpening', (d) => { t.said.push(d.message); t.send('Page.handleJavaScriptDialog', t.answer); });
   await t.size(390, 844, { mobile: true });
-  await t.go(`http://127.0.0.1:${srv.address().port}/webpage.js`);      // any file of the site, to fill its storage before the playground opens
+  await t.go(`${at}/webpage.js`);      // any file of the site, to fill its storage before the playground opens
   await t.js(`localStorage.clear(); localStorage.setItem('claymation.playground.draft', ${JSON.stringify(draft)})`);
-  await t.go(`http://127.0.0.1:${srv.address().port}/playground/${hash}`, { init: undrawn + init });
+  await t.go(`${at}/playground/${hash}`, { init: undrawn + init });
   return t;
 }
 const code = `[...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\\n')`, note = `document.querySelector('#mine-note').textContent`;
@@ -38,14 +41,16 @@ test('a scene is kept by name, opened again, renamed and deleted with the keyboa
   await press(t, '#mine'); assert.ok(await t.js(`document.querySelector('#mine-box').matches(':modal')`));
   await name(t, '  Frog '); assert.deepEqual([await t.js(names), await t.js(note)], [['Frog'], 'Saved as “Frog”.']);
   assert.equal(await t.js(button), 'My scenes (1)');
+  assert.ok(await t.js(`document.querySelector('#mine-list small').textContent.startsWith('Created ' + new Date().toLocaleDateString([], { dateStyle: 'medium' }))`), 'the day it was created is under the name');
   const small = await t.js(`[...document.querySelectorAll('#mine-box button, #mine-name')].filter((b) => { const r = b.getBoundingClientRect(); return r.height < 44 || r.left < 0 || r.right > innerWidth; }).length`);
   assert.equal(small, 0, 'everything in it is big enough for a thumb and on the screen');
   await key(t, 'Escape'); assert.equal(await t.js(`document.activeElement.id`), 'mine', 'Escape goes back to the button');
+  await press(t, '#mine'); await t.click('#mine-close[aria-label=Close]'); assert.equal(await t.js(`document.querySelector('#mine-box').open`), false, 'and the cross closes it too');
 
   await t.js(`document.querySelector('#example').value = 'ball'; document.querySelector('#example').onchange()`);
   assert.ok((await t.until(`!${code}.includes('my draft')`)) >= 0); assert.deepEqual(t.said, [], 'a scene that is kept makes room without a question');
-  await press(t, '#mine'); await press(t, row('open'));
-  assert.equal(await t.js(code), DRAFT); assert.equal(await t.js(`document.querySelector('#mine-box').open`), false);
+  await press(t, '#mine'); await t.click(`${row('open')} small`);
+  assert.equal(await t.js(code), DRAFT, 'a tap on the time opens the scene too'); assert.equal(await t.js(`document.querySelector('#mine-box').open`), false);
 
   await t.js(`document.querySelector('.cm-content').focus()`); await t.send('Input.insertText', { text: '// edited ' });
   t.answer = { accept: false }; await press(t, '#mine'); await press(t, row('open'));
@@ -78,16 +83,17 @@ test('a browser that blocks storage, or is full, says so in one line and goes on
   }
 });
 
-test('the scene that is wanted starts before the other examples are there, and goes by its name once they are', { skip, timeout: 180000 }, async () => {
+test('the scene that is wanted starts before the other examples are there, and goes by its name once they are', { skip, timeout: 180000 }, async (c) => {
   const rocket = fs.readFileSync(path.join(import.meta.dirname, '../skills/claymation/assets/scenes/rocket.js'), 'utf8');
   let arrive; const held = new Promise((r) => { arrive = r; });
-  await page().then((t) => t.close()); srv.hold = (url) => url.endsWith('/scenes/rocket.js') && held;
-  const from = srv.hits.length, t = await page({ draft: rocket });
+  // A server of its own: a tab closed a moment ago can still ask the shared one for examples, and they would count here.
+  await start(); const own = await serve(site); c.after(() => own.close()); own.hold = (url) => url.endsWith('/scenes/rocket.js') && held;
+  const t = await page({ draft: rocket, own });
   assert.ok((await t.until(`/sculpted in/.test(document.querySelector('#status .msg').textContent)`, 60000)) >= 0, 'the draft is up while an example is still on its way');
   assert.equal(await t.js(`document.querySelector('#example').value`), '');
-  srv.hold = null; arrive();
+  arrive();
   assert.ok((await t.until(`document.querySelector('#example').value === 'rocket' && location.hash === '#example=rocket'`, 10000)) >= 0, 'a draft that is the same as an example is that example');
-  const hits = srv.hits.slice(from), three = hits.findLastIndex((h) => h.startsWith('/three-'));
+  const hits = own.hits, three = hits.findLastIndex((h) => h.startsWith('/three-'));
   assert.ok(three > 0 && hits.findIndex((h) => h.startsWith('/scenes/')) > three, 'no example is asked for before three.js is there');
   assert.deepEqual(t.logs, []); await t.close();
 });
