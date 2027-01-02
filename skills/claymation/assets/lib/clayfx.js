@@ -1,4 +1,4 @@
-// clayfx.js: the small things that make an action land: a splash, a puff of dust, a glint, hearts, stars round a head.
+// clayfx.js: the small things that make an action land: a splash, a puff of dust, a glint, confetti, hearts, stars round a head.
 // Each is a group with play(s): s is the seconds since it began. It shows nothing before 0 and when it is over.
 // Weather is the one that never ends: give its play() the time of the scene.
 //
@@ -47,6 +47,22 @@ export function puff({ color = 0xe9dcc6, size = 0.5, length = 0.7, count = 7, se
   const balls = Array.from({ length: count }, () => { const m = copy(ball); g.add(m); return m; }); return g;
 }
 
+// Somebody wins: flat bits of clay in a few colours fly up, turn over and come down, each at its own time.
+export function confetti({ colors = [0xd94f5c, 0xf2c33c, 0x4f9fd8, 0x62b36b, 0xf08fb0], size = 1, length = 1.8, count = 24, seed = 1, ...odd } = {}) {
+  sure('confetti', odd); if (!Array.isArray(colors) || !colors.length) throw new Error('confetti: colors is a list with at least one colour');
+  // A bit is sculpted four times its size and shown small: at its own thickness there is nothing left of it in a --draft.
+  const bits = colors.map((c, i) => lump(sd.box(0, 0, 0, 0.232, 0.032, 0.152, 0.028), [-0.3, -0.09, -0.22, 0.3, 0.09, 0.22], c, { seed: seed + i, lumps: 0.2, detail: 40, material: { shine: 0.4 } }));
+  const g = group('confetti', length, (s, k) => flakes.forEach((m, i) => {
+    // Each one lands at its own moment, none after the end of the effect. Up is quick, down is slow, as paper falls.
+    const q = k / (0.72 + 0.28 * odd1(seed + i * 7)), a = (i / count) * TAU + 1.3 * odd1(seed + i), out = 0.3 + 0.7 * odd1(seed + i * 3), high = 0.85 + 0.75 * odd1(seed + i * 5), spin = 5 + 6 * odd1(seed + i * 11);
+    m.visible = q < 1; if (!m.visible) return;
+    const up = q < 0.28 ? 1 - (1 - q / 0.28) ** 2 : 1 - ((q - 0.28) / 0.72) ** 1.4, r = out * (1 - (1 - q) ** 2) + 0.05 * Math.sin(s * 5 + i);
+    m.position.set(Math.cos(a) * r, high * up, Math.sin(a) * r).multiplyScalar(size); m.rotation.set(spin * s + i, a, 0.7 * spin * s + 2 * i);
+    m.scale.setScalar(Math.max(0.0025, 0.25 * size * (0.75 + 0.5 * odd1(i + seed * 2)) * pop(q * 8) * clamp((1 - q) * 10)));
+  }));
+  const flakes = Array.from({ length: count }, (_, i) => { const m = copy(bits[i % bits.length]); g.add(m); return m; }); return g;
+}
+
 const SIGNS = {
   heart: [0xd94f5c, () => op.blend(0.03, sd.capsule([0, -0.085, 0], [0.062, 0.045, 0], 0.022, 0.056), sd.capsule([0, -0.085, 0], [-0.062, 0.045, 0], 0.022, 0.056))],
   star: [0xf2c33c, () => op.blend(0.015, ...Array.from({ length: 5 }, (_, i) => { const a = (i / 5) * TAU + Math.PI / 2; return sd.capsule([0, 0, 0], [Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0], 0.046, 0.014); }))],
@@ -80,18 +96,20 @@ const WEATHER = {
 };
 // Snow, rain, hail, leaves or a sandstorm over an area standing on the group's y = 0. It goes on all the time and closes
 // after `seconds`. The bits come down in lanes of `n`, one behind the other. In one loop a lane moves on by `step` whole
-// bits, and the bit that takes another's place looks the same: so it closes at any length, and slow snow stays slow.
+// bits, and the bit that takes another's place looks the same: so it closes at any length, and slow snow stays slow. But
+// the slower it is, the more bits share a path: below a tenth of the way down in one loop, you would see them in rows.
 export function weather(kind = 'snow', { seconds, count, speed, width = 6, height = 4, depth = 4, wind, color, size = 1, seed = 1, ...odd } = {}) {
   sure('weather', odd); const w = WEATHER[kind]; if (!w) throw new Error(`weather: there is no "${kind}". There is ${Object.keys(WEATHER).join(', ')}`);
   if (!(seconds > 0)) throw new Error('weather: give it `seconds: meta.seconds`, or the last frame does not meet the first');
   const { sway = 0, tumble = 0, stretch = 0, hop = 0, fine = 1, detail = 75 } = w, blow = wind ?? w.wind ?? 0, far = height + hop, many = count ?? w.count;
-  const falls = ((speed ?? w.speed) * seconds) / far, lanes = Math.max(1, Math.round(many / Math.ceil(4 / falls))), n = Math.round(many / lanes), steps = Array.from({ length: lanes }, (_, l) => Math.max(1, Math.round(falls * n * (0.8 + 0.4 * odd1(seed + l * 2.3)))));
+  const falls = Math.max(0.1, ((speed || w.speed) * seconds) / far), lanes = Math.max(1, Math.round(many / Math.ceil(4 / falls))), n = Math.round(many / lanes), steps = Array.from({ length: lanes }, (_, l) => Math.max(1, Math.round(falls * n * (0.8 + 0.4 * odd1(seed + l * 2.3)))));
   const one = lump(w.f(), [-0.08, -0.11, -0.13, 0.08, 0.11, 0.13], 0xffffff, { seed, detail, material: w.material }), all = new THREE.InstancedMesh(one.geometry, one.material, lanes * n), colors = [color ?? w.color].flat().map((c) => new THREE.Color(c));
   all.castShadow = all.receiveShadow = true; all.userData.fx = all.userData.weather = true; all.frustumCulled = false;      // three measures the bits once, and they move
   for (let i = 0; i < all.count; i++) all.setColorAt(i, colors[Math.floor(i / n) % colors.length]);
   const at = new THREE.Vector3(), turn = new THREE.Euler(), q = new THREE.Quaternion(), big = new THREE.Vector3(), m = new THREE.Matrix4(), wrap = THREE.MathUtils.euclideanModulo;
   const g = new THREE.Group(); g.name = kind; g.userData.fx = true; g.add(all);
   g.play = (t) => {
+    if (speed === 0) t = 0;
     for (let i = 0; i < all.count; i++) {
       const lane = Math.floor(i / n), step = steps[lane], way = ((step * t) / seconds + (i % n) + odd1(seed + lane * 3.7)) / n, turns = Math.floor(way), who = wrap((i % n) - n * turns, step);
       const r = (k) => odd1(seed * 31 + lane * 1.618 + who * 0.7549 + k * 7.1), fast = (far * step) / (n * seconds), down = (way - turns) * far, s = down / fast, swing = s * 2.4 + TAU * r(1), spin = tumble * (s + TAU * r(2)), up = Math.max(0, (down - height) / (hop || 1));

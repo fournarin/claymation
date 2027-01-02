@@ -98,7 +98,7 @@ test('props stand on a ground that was moved', () => {
 });
 
 test('an effect shows only while it plays', () => {
-  for (const g of [fx.splash(), fx.puff(), fx.sparkle(), ...['heart', 'star', 'question', 'exclaim', 'note', 'z', 'drop'].map((k) => fx.sign(k))]) { g.play(-0.1); assert.equal(g.visible, false); g.play(0.3); assert.equal(g.visible, true); g.play(9); assert.equal(g.visible, false); }
+  for (const g of [fx.splash(), fx.puff(), fx.sparkle(), fx.confetti(), ...['heart', 'star', 'question', 'exclaim', 'note', 'z', 'drop'].map((k) => fx.sign(k))]) { g.play(-0.1); assert.equal(g.visible, false); g.play(0.3); assert.equal(g.visible, true); g.play(9); assert.equal(g.visible, false); }
   const long = fx.splash().play(1.5, 3); assert.ok(long.children.some((m) => m.visible)); assert.throws(() => fx.sign('skull'), /heart/);
 });
 
@@ -119,9 +119,32 @@ test('weather closes at any length, and is the same every time', () => {
     const down = -middle(moved(13).filter((v) => v < 0)); assert.ok(down > 1 && down < 2, `${what}: ${down} a second and not 1.5`);
     assert.ok(Math.abs(middle(moved(12)) + 2) < 0.5, `${what}: the wind does not blow`);
   }
-  const still = fx.weather('sand', { seconds: 4, speed: 0, count: 50 }).play(1); assert.equal(still.children[0].count, 50); assert.ok(still.children[0].instanceMatrix.array.every(Number.isFinite));
+  // However slow it is, it does not all come down in a row or two; at 0 it holds still.
+  for (const kind of ['snow', 'rain', 'hail', 'leaves', 'sand']) for (const speed of [0, 0.001, -1]) {
+    const sky = fx.weather(kind, { seconds: 4, speed, count: 200 }), places = new Set(rows(sky).map((m) => m[12].toFixed(1))).size;
+    assert.ok(places > 12, `${kind} at speed ${speed} is in ${places} places from left to right`);
+    if (!speed) assert.equal(apart(bits(sky.play(0)), bits(sky.play(1.3))), 0, `${kind} does not hold still at speed 0`);
+  }
   globalThis.CLAY_DRAFT = 0.5; try { for (const kind of ['snow', 'rain', 'hail', 'leaves', 'sand']) assert.ok(fx.weather(kind, { seconds: 4 }).children[0].geometry.index.count > 0, `nothing is left of ${kind} in a --draft`); } finally { delete globalThis.CLAY_DRAFT; }
   assert.throws(() => fx.weather('fog', { seconds: 4 }), /snow, rain, hail, leaves, sand/); assert.throws(() => fx.weather('snow'), /meta\.seconds/);
+});
+
+test('confetti flies up and comes down, the same way for the same seed', () => {
+  const at = (g, s) => { g.play(s); return g.children.filter((m) => m.visible).map((m) => [...m.position.toArray(), ...m.rotation.toArray().slice(0, 3)]); }, top = (g, s) => Math.max(...at(g, s).map((p) => p[1]));
+  const one = fx.confetti({ seed: 4 }), same = fx.confetti({ seed: 4 }), other = fx.confetti({ seed: 5 });
+  assert.equal(one.children.length, 24); assert.equal(fx.confetti({ count: 9 }).children.length, 9);
+  for (const s of [0.1, 0.6, 1.2]) { assert.deepEqual(at(one, s), at(same, s)); assert.notDeepEqual(at(one, s), at(other, s)); }
+  // Up first, then down, and never under the ground it was thrown from.
+  assert.ok(top(one, 0.1) < top(one, 0.45)); assert.ok(top(one, 1.7) < top(one, 0.45));
+  for (let s = 0; s < 1.8; s += 0.05) for (const p of at(one, s)) assert.ok(p[1] >= 0 && p.every(Number.isFinite), `at ${s}`);
+  // They do not all land in one frame: there are fewer in the air near the end, and some until the end.
+  assert.ok(at(one, 1.4).length < at(one, 0.5).length); assert.ok(at(one, 1.75).length > 0);
+  // It turns over while it flies, in a few colours, and at the size it is given.
+  assert.notDeepEqual(at(one, 0.5)[0].slice(3), at(one, 0.6)[0].slice(3));
+  assert.equal(new Set(one.children.map((m) => m.material)).size, 5); assert.equal(new Set(fx.confetti({ colors: ['#ffffff', 0x222222] }).children.map((m) => m.material)).size, 2);
+  assert.ok(Math.abs(top(fx.confetti({ seed: 4, size: 2 }), 0.45) - 2 * top(one, 0.45)) < 1e-9);
+  assert.throws(() => fx.confetti({ colour: 1 }), /colour/); assert.throws(() => fx.confetti({ colors: [] }), /colors/);
+  globalThis.CLAY_DRAFT = 0.5; try { assert.ok(fx.confetti().children.every((m) => m.geometry.index.count > 0), 'nothing is left of confetti in a --draft'); } finally { delete globalThis.CLAY_DRAFT; }
 });
 
 test('every sound can be heard, does not clip, and the instruments are in tune', () => {
@@ -171,12 +194,16 @@ test('--check finds clay in the air over a lake, and has nothing to fix in the f
   fs.writeFileSync(bad, `export const meta = { size: [320, 180], seconds: 1, set: { size: 12 } };
     export function build({ kit, scene, camera }) { kit.frame(camera, 16 / 9, { target: [0, 0.6, 0], dir: [0.3, 0.3, 1], width: 5, height: 2.4 }); scene.add(kit.ground());
       const boat = kit.piece(kit.sd.ellipsoid(0, 0.3, 0, 0.9, 0.25, 0.4), [-1, 0, -0.5, 1, 0.6, 0.5], 0xaa5533); boat.name = 'boat'; boat.position.y = 0.2; scene.add(boat); return { subject: boat }; }`);
-  const check = (scene) => run('node', [render, scene, '--check', '--out', path.join(dir, 'c')], { maxBuffer: 1e7 }).then((r) => [0, r.stdout], (e) => [e.code, e.stdout]);
+  const check = (scene, ...more) => run('node', [render, scene, '--check', '--out', path.join(dir, 'c'), ...more], { maxBuffer: 1e7 }).then((r) => [0, r.stdout], (e) => [e.code, e.stdout]);
   try {
     const [code, said] = await check(bad); assert.equal(code, 2); assert.match(said, /FIX\s+boat.*hovers/);
+    fs.writeFileSync(bad, fs.readFileSync(bad, 'utf8').replace('{ kit.frame', "{ console.log('building'); kit.frame"));
+    const [c3, line] = await check(bad, '--json'), told = JSON.parse(line); assert.equal(c3, 2); assert.equal(told.toFix, told.findings.filter((f) => f.level === 'FIX').length);
+    const boat = told.findings.find((f) => f.name === 'hovering'); assert.equal(boat.level, 'FIX'); assert.match(boat.what, /boat.*hovers/); assert.ok(boat.fix); assert.equal(boat.box.length, 4); assert.ok(boat.box.every((n) => n >= 0 && n <= 1)); assert.ok(fs.existsSync(told.picture));
     const game = path.join(dir, 'game.mjs'); fs.writeFileSync(game, `export const meta = { size: [320, 180], fps: 12, seconds: 9, loop: false };
       export function build({ kit, scene, camera }) { kit.frame(camera, 16 / 9, { target: [0, 0.4, 0], dir: [0, 0.3, 1], width: 3, height: 1.5 }); const b = kit.piece(kit.sd.sphere(0, 0.4, 0, 0.4), [-0.5, 0, -0.5, 0.5, 0.9, 0.5], 0xaa5533); scene.add(b); let next = 0; return { subject: b, update(t, f) { if (f !== next++) throw new Error('frame ' + f + ' came out of turn'); b.position.x = Math.sin(f * 0.2) * 0.4; } }; }`);
     const [c2, ran] = await check(game); assert.notEqual(c2, 1, ran);      // a game is played once, forwards
     const [fine, film] = await check(path.join(skill, 'assets/scenes/pie.js')); assert.doesNotMatch(film, /^FIX/m); assert.equal(fine, 0);
+    const [c4, clean] = await check(path.join(skill, 'assets/scenes/pie.js'), '--json'); assert.equal(c4, 0); assert.equal(JSON.parse(clean).toFix, 0);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

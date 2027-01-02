@@ -26,6 +26,21 @@ const render = (scene, ...args) => execFileSync(
   { encoding: 'utf8', stdio: 'pipe' },
 );
 const bunny = path.join(skill, 'assets/scenes/bunny.js');
+test('--stats counts every copy of an instanced mesh, none of a hidden one, and sizes the nearest', () => {
+  const sky = path.join(tmp, 'sky.mjs');
+  fs.writeFileSync(sky, `
+export const meta = { seconds: 4, size: [960, 540] };
+export function build({ kit, scene, camera }) {
+  scene.add(kit.weather('snow', { seconds: 4, size: 10 }));
+  const hail = kit.weather('hail', { seconds: 4 }); hail.visible = false; scene.add(hail);
+  camera.position.set(0, 2, 50); camera.lookAt(0, 2, 0);
+  return { update() {} };
+}
+`);
+  const out = render(sky, '--stats'), drawn = out.slice(out.indexOf('most triangles drawn:'));
+  assert.match(drawn, /k tris +snow .*\(x220\)/); assert.doesNotMatch(drawn, /hail/, 'hidden, so not drawn');
+  assert.doesNotMatch(out, /finer than the screen/, 'the flakes are ten times the size of the mesh they are copies of');
+});
 test('a file without build() and a directory both give one clear scene error', () => {
   const noBuild = path.join(tmp, 'not-a-scene.mjs');
   fs.writeFileSync(noBuild, 'export const meta = { seconds: 1 };\n');

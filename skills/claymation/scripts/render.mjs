@@ -8,7 +8,7 @@
 //                              [--light golden] [--nolens] [--grain 0] [--ss 2] [--frames] [--workers 4] [--stats]
 //                              [--still end] [--crop x,y,w,h] [--loopcheck] [--clear] [--fast] [--watch]
 //                              [--glb] [--shapes] [--obj] [--at 1.5] [--set] [--scale 0.05]
-//                              [--check] [--draft] [--silent]
+//                              [--check [--json]] [--draft] [--silent]
 //   node render.mjs --serve    [--size hd] [--fast]   (warm JSON-lines stdio renderer for rapid iterative stills)
 //   node render.mjs --version  (or -v; --help or -h prints this)
 //
@@ -29,6 +29,10 @@
 // nothing, feet that slide, things that pass through each other, a subject that is small, blurred, turned away or lost
 // against the backdrop, an empty frame, a loop that jumps. Writes <out>-check.png with the places boxed. Exits 2 if
 // there is anything to FIX. It does not say whether the picture is good: look at it as well.
+// --json with --check prints one JSON object and nothing else on stdout, for scripts and agents:
+//   { toFix, picture, findings: [{ name, level, what, fix, box }] }, where name is short and fixed ('hovering'), level is
+//   FIX, LOOK or INFO, what and fix are sentences that may change, picture is the PNG with the places boxed, and box is
+//   [left, top, right, bottom] as parts of the picture. What is missing is null.
 // --clear leaves out the paper behind the scene, so stills, --frames PNGs and WebP are see-through round the clay (MP4 cannot be,
 // and with no floor there are no shadows on it): for a logo or a title over a page of any colour.
 // --fast writes uncompressed lossless PNGs (zlib level 0) for rapid preview iteration.
@@ -83,7 +87,7 @@ if (args.includes('--version') || args.includes('-v')) {
 // Every option render.mjs understands. A misspelled one used to be quietly ignored, so
 // --szie 4k rendered at the normal size and --sill 1 rendered a whole video; now it stops.
 const KNOWN_OPTS = ['help', 'version', 'serve', 'still', 'sheet', 'mp4', 'mp4-fps', 'webp', 'gif', 'gif-width', 'width', 'out', 'size',
-  'seconds', 'fps', 'light', 'nolens', 'grain', 'ss', 'frames', 'workers', 'stats', 'crop', 'loopcheck', 'check',
+  'seconds', 'fps', 'light', 'nolens', 'grain', 'ss', 'frames', 'workers', 'stats', 'crop', 'loopcheck', 'check', 'json',
   'clear', 'fast', 'draft', 'silent', 'watch', 'glb', 'shapes', 'obj', 'at', 'set', 'scale'];
 const editDistance = (a, b) => {
   const row = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -116,6 +120,10 @@ const serveMode = hasOpt('serve');
 const watchMode = hasOpt('watch');
 const fastPng = hasOpt('fast');
 if (watchMode && (serveMode || !hasOpt('still'))) { console.error('--watch requires --still'); process.exit(1); }
+const json = hasOpt('json');
+if (json && !hasOpt('check')) { console.error('--json requires --check'); process.exit(1); }
+// Keep stdout for the one JSON object, whatever the scene prints.
+if (json) for (const k of ['log', 'info', 'debug', 'dir', 'table']) console[k] = (...a) => console.error(...a);
 if (serveMode || watchMode) process.env.CLAY_SCULPT_CACHE ??= '1';
 const scenePath = serveMode ? null : path.resolve(args[0]);
 if (!serveMode && !fs.existsSync(scenePath)) { console.error(`Scene file not found: ${scenePath}`); process.exit(1); }
@@ -860,20 +868,24 @@ if (exporting) {
 }
 if (opt('stats', false)) {
   // What a browser will have to carry: sculpt time (this machine), draw calls and triangles in view at t = 1.
+  const drawn = (o) => (!o.visible || o.parent?.visible === false ? 0 : o.isInstancedMesh ? o.count : 1);
   stage.shoot(Math.min(1, seconds)); let draws = 0, tris = 0;
-  stage.scene.traverse((o) => { if (o.isMesh && o.visible && o.parent?.visible !== false) { draws++; const g = o.geometry; tris += ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1); } });
+  stage.scene.traverse((o) => { if (o.isMesh && drawn(o)) { draws++; const g = o.geometry; tris += ((g.index ? g.index.count : g.attributes.position.count) / 3) * drawn(o); } });
   console.log(`build ${buildSeconds.toFixed(1)} s, ${draws} meshes, ${(tris / 1e6).toFixed(2)} M triangles`);
   // Where that goes. Clones share one geometry: sculpted once, drawn as many times as there are copies.
   const byGeo = new Map();
   stage.scene.traverse((o) => {
     if (!o.isMesh || !o.geometry) return;
     const g = o.geometry, e = byGeo.get(g) || { copies: 0, mesh: o, cost: sculptCost(g), near: Infinity };
-    e.copies += o.isInstancedMesh ? o.count : 1; byGeo.set(g, e);
+    e.copies += drawn(o); byGeo.set(g, e);
     // How close the nearest copy comes to the lens, for the size of one sculpting cell on screen.
     if (!g.boundingSphere) g.computeBoundingSphere();
-    const c = g.boundingSphere.center.clone().applyMatrix4(o.matrixWorld), sc = new THREE.Vector3().setFromMatrixScale(o.matrixWorld);
-    e.near = Math.min(e.near, Math.max(0.05, c.distanceTo(stage.camera.position) - g.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z)));
-    e.scale = Math.max(e.scale || 0, sc.x, sc.y, sc.z);
+    for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) {
+      const at = new THREE.Matrix4(); if (o.isInstancedMesh) o.getMatrixAt(i, at); at.premultiply(o.matrixWorld);
+      const c = g.boundingSphere.center.clone().applyMatrix4(at), sc = new THREE.Vector3().setFromMatrixScale(at);
+      e.near = Math.min(e.near, Math.max(0.05, c.distanceTo(stage.camera.position) - g.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z)));
+      e.scale = Math.max(e.scale || 0, sc.x, sc.y, sc.z);
+    }
   });
   const rows = [...byGeo.values()].map((e) => {
     const g = e.mesh.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3;
@@ -908,16 +920,18 @@ if (opt('stats', false)) {
 }
 if (want('check')) {
   const { checkStage } = await import('./check.mjs');
-  const { findings, boxes } = checkStage({ stage, renderer, gl, fps, seconds, buildSeconds });
+  const { findings } = checkStage({ stage, renderer, gl, fps, seconds, buildSeconds }), boxes = findings.flatMap((f) => f.box ? [f.box] : []);
   const shot = Buffer.from(shootCurrentRaw()), line = Math.max(2, Math.round(W / 480));
   for (const [x0, y0, x1, y1] of boxes) {
     const X0 = Math.floor(x0 * W), X1 = Math.ceil(x1 * W), Y0 = Math.floor(y0 * H), Y1 = Math.ceil(y1 * H);
     for (let y = Math.max(0, Y0); y < Math.min(H, Y1); y++) for (let x = Math.max(0, X0); x < Math.min(W, X1); x++) if (x < X0 + line || x >= X1 - line || y < Y0 + line || y >= Y1 - line) { const q = (y * W + x) * 4; shot[q] = 255; shot[q + 1] = 40; shot[q + 2] = 90; }
   }
-  for (const level of ['FIX', 'LOOK', 'INFO']) for (const f of findings) if (f.level === level) console.log(`${level.padEnd(5)}${f.what}${f.fix ? `\n      -> ${f.fix}` : ''}`);
+  const sorted = ['FIX', 'LOOK', 'INFO'].flatMap((level) => findings.filter((f) => f.level === level));
+  if (!json) for (const f of sorted) console.log(`${f.level.padEnd(5)}${f.what}${f.fix ? `\n      -> ${f.fix}` : ''}`);
   const fixes = findings.filter((f) => f.level === 'FIX').length;
-  if (boxes.length) { fs.writeFileSync(`${out}-check.png`, encodePNG(W, H, shot)); console.log(`places boxed in ${out}-check.png`); }
-  console.log(fixes ? `${fixes} to fix` : 'nothing to fix that can be measured: now look at it');
+  if (boxes.length) { fs.writeFileSync(`${out}-check.png`, encodePNG(W, H, shot)); if (!json) console.log(`places boxed in ${out}-check.png`); }
+  if (json) fs.writeSync(1, JSON.stringify({ toFix: fixes, picture: boxes.length ? `${out}-check.png` : null, findings: sorted.map(({ name, level, what, fix = null, box = null }) => ({ name, level, what, fix, box })) }) + '\n');
+  else console.log(fixes ? `${fixes} to fix` : 'nothing to fix that can be measured: now look at it');
   exit(fixes ? 2 : 0);
 }
 if (opt('loopcheck', false)) {
